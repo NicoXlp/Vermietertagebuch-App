@@ -5,6 +5,14 @@
 // Bitte keine Browser-APIs hier verwenden.
 export const NEWS = [
   {
+    id: '2026-11-29-neu-icon',
+    date: '2026-11-29',
+    label: '✨ Neue Funktionen',
+    items: [
+      { icon: '🏠', title: 'Neues App-Icon', text: 'Die App hat ein neues Icon bekommen: ein edles Tagebuch mit Kalender, Füller und goldenem Häuschen. Da das Vermietertagebuch eine Web-App ist, kann sich das Icon auf deinem Homescreen leider nicht automatisch aktualisieren. Damit du das neue Icon siehst, entferne die App einmal von deinem Homescreen und füge sie danach neu hinzu. Auf dem iPhone und iPad geht das in Safari über Teilen und „Zum Home-Bildschirm“. Halte dafür am besten den Einladungslink bereit, falls du dich danach erneut mit deinem Haus verbinden musst.' },
+    ],
+  },
+  {
     id: '2026-11-29-fixes',
     date: '2026-11-29',
     label: '🛠️ Bug-Fixes',
