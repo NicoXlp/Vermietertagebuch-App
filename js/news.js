@@ -5,6 +5,15 @@
 // Bitte keine Browser-APIs hier verwenden.
 export const NEWS = [
   {
+    id: '2026-11-29-fixes',
+    date: '2026-11-29',
+    label: '🛠️ Bug-Fixes',
+    items: [
+      { icon: '⚡', title: 'Die App läuft flüssiger', text: 'Die App zeichnet Seiten nur noch neu, wenn sich wirklich etwas geändert hat. Uhrzeiten und Daten werden schneller berechnet und die Navigationsleiste misst sich nicht mehr ständig neu aus. Dadurch fühlen sich Tabwechsel, Scrollen und Chats spürbar geschmeidiger an, besonders auf älteren Handys.' },
+      { icon: '📨', title: 'Kein versehentliches Senden', text: 'Im Privatchat wird eine Nachricht nur noch gesendet, wenn du den Senden-Knopf wirklich antippst. Wischt oder scrollst du dabei vom Knopf weg, passiert nichts mehr.' },
+    ],
+  },
+  {
     id: '2026-11-25-mic',
     date: '2026-11-25',
     label: '❗ Wichtiges',

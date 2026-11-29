@@ -28,8 +28,11 @@ const haptic = (ms = 8) => { try { navigator.vibrate?.(ms); } catch { /* egal */
 
 // Datum (immer lokale Kalendertage als 'YYYY-MM-DD')
 const today = () => iso(new Date());
-const clock = (ts) => (Number.isFinite(+ts) && ts ? new Intl.DateTimeFormat('de-DE', { hour: '2-digit', minute: '2-digit' }).format(new Date(ts)) : '');
-const fmt = (s, o) => new Intl.DateTimeFormat('de-DE', o).format(parseISO(s));
+// Formatierer nur einmal je Format erzeugen (schneller, besonders in langen Listen und Chats)
+const DTF_CACHE = new Map();
+const dtf = (o) => { const k = JSON.stringify(o); let f = DTF_CACHE.get(k); if (!f) { f = new Intl.DateTimeFormat('de-DE', o); DTF_CACHE.set(k, f); } return f; };
+const clock = (ts) => (Number.isFinite(+ts) && ts ? dtf({ hour: '2-digit', minute: '2-digit' }).format(new Date(ts)) : '');
+const fmt = (s, o) => dtf(o).format(parseISO(s));
 function fmtDay(s) {
   const n = daysBetween(today(), s);
   if (n === 0) return 'Heute';
@@ -50,7 +53,7 @@ function relTime(ts) {
   const d = Math.floor(s / 86400);
   if (d === 1) return 'gestern';
   if (d < 7) return `vor ${d} Tagen`;
-  return new Intl.DateTimeFormat('de-DE', { day: 'numeric', month: 'short' }).format(new Date(ts));
+  return dtf({ day: 'numeric', month: 'short' }).format(new Date(ts));
 }
 function greeting() {
   // Morgens 5–11 Uhr, tagsüber 11–18 Uhr, abends 18–5 Uhr
@@ -214,8 +217,8 @@ function lastSeenLabel(ts) {
   const n = daysBetween(d, today());
   if (n === 0) return `heute um ${t}`;
   if (n === 1) return `gestern um ${t}`;
-  if (n < 7) return `am ${new Intl.DateTimeFormat('de-DE', { weekday: 'long' }).format(new Date(ts))} um ${t}`;
-  return `am ${new Intl.DateTimeFormat('de-DE', { day: 'numeric', month: 'short' }).format(new Date(ts))}`;
+  if (n < 7) return `am ${dtf({ weekday: 'long' }).format(new Date(ts))} um ${t}`;
+  return `am ${dtf({ day: 'numeric', month: 'short' }).format(new Date(ts))}`;
 }
 /** HTML für die Statuszeile, leer wenn unbekannt/verborgen */
 function presenceText(id) {
@@ -434,7 +437,16 @@ document.addEventListener('focusout', () => setTimeout(syncKbOpen, 60));
 function keepKeyboardOnSend(btn, form) {
   if (!btn) return;
   btn.addEventListener('mousedown', (e) => e.preventDefault()); // Maus: Fokus im Eingabefeld lassen
-  btn.addEventListener('touchend', (e) => { e.preventDefault(); if (!btn.hidden && !btn.disabled) form.requestSubmit(); }, { passive: false });
+  // nur ein echter Tipp sendet – wer auf dem Knopf aufsetzt und wegwischt (z. B. zum Scrollen), sendet nicht
+  let t0 = null;
+  btn.addEventListener('touchstart', (e) => { const t = e.touches[0]; t0 = t ? { x: t.clientX, y: t.clientY } : null; }, { passive: true });
+  btn.addEventListener('touchend', (e) => {
+    e.preventDefault();
+    const t = e.changedTouches[0], r = btn.getBoundingClientRect();
+    const tap = t0 && t && Math.hypot(t.clientX - t0.x, t.clientY - t0.y) < 12 && t.clientX >= r.left - 8 && t.clientX <= r.right + 8 && t.clientY >= r.top - 8 && t.clientY <= r.bottom + 8;
+    t0 = null;
+    if (tap && !btn.hidden && !btn.disabled) form.requestSubmit();
+  }, { passive: false });
 }
 let settleTimer = 0;
 function settleViewport() {
@@ -901,7 +913,8 @@ function buildTabbar() {
   const vert = () => VERT.matches && !document.documentElement.classList.contains('phone-ua');
   const along = (e) => (vert() ? e.clientY : e.clientX);
   const start = (r) => (vert() ? r.top : r.left);
-  const len = () => (vert() ? bar.clientHeight : bar.clientWidth);
+  let barLen = 0; // gemerkte Größe – neu gemessen nur, wenn sich die Leiste wirklich ändert
+  const len = () => barLen || (barLen = vert() ? bar.clientHeight : bar.clientWidth);
   let lensX = 0;
   const setX = (x) => { lensX = x; lens.style.transform = vert() ? `translate3d(0,${x}px,0)` : `translate3d(${x}px,0,0)`; };
   const geom = () => {
@@ -909,8 +922,10 @@ function buildTabbar() {
     const pad = 4;
     return { pad, n, w: (len() - pad * 2) / n };
   };
+  let lensKey = '';
   const placeLens = (idx, animate = true) => {
     const { pad, w } = geom();
+    lensKey = `${idx}|${barLen}|${vert()}`;
     if (vert()) { lens.style.height = `${w}px`; lens.style.width = ''; } else { lens.style.width = `${w}px`; lens.style.height = ''; }
     if (!animate) lens.classList.add('no-anim');
     setX(pad + idx * w);
@@ -980,10 +995,14 @@ function buildTabbar() {
   if (window.chrome && CSS.supports('backdrop-filter', 'url(#lg-refract)')) document.documentElement.classList.add('refract');
 
   let placed = false;
+  // Leiste ändert ihre Größe (Drehen, Fenster, Wechsel unten/rechts) → neu messen und Regler setzen
+  tabbarResized = () => { barLen = 0; lensKey = ''; if (!dragging) placeLens(activeIdx(), false); };
+  try { new ResizeObserver(() => tabbarResized()).observe(bar); } catch { addEventListener('resize', () => tabbarResized()); }
   syncTabbar = () => {
     const ai = activeIdx();
     tabs().forEach((t, i) => { t.classList.toggle('active', i === ai); t.setAttribute('aria-current', i === ai ? 'page' : 'false'); });
-    if (!dragging) placeLens(ai, placed);
+    // Regler nur bewegen, wenn sich Tab oder Leistengröße geändert haben (sonst kein Layout-Zwang)
+    if (!dragging && (!placed || lensKey !== `${ai}|${len()}|${vert()}`)) placeLens(ai, placed);
     placed = true;
     const open = myOpenTasks().filter((t) => t.due && t.due <= today()).length;
     const tb = tabs()[1];
@@ -992,6 +1011,7 @@ function buildTabbar() {
   };
 }
 let syncTabbar = () => {};
+let tabbarResized = () => {};
 /** Ab Tablet-Größe (breit UND hoch genug – also nicht Handy quer): Navigationsleiste senkrecht rechts */
 const DOCK_VERTICAL_MQ = '(min-width: 700px) and (min-height: 500px)';
 
@@ -1044,7 +1064,7 @@ function onFab() {
 /* ═══════════════════════════════════════════════════════════════════════════
    Rendering
    ═══════════════════════════════════════════════════════════════════════════ */
-let queued = false;
+let queued = false, lastViewHtml = '';
 function render() {
   if (queued) return;
   queued = true;
@@ -1057,7 +1077,11 @@ function renderNow(animate) {
   syncViewportDiag();
   markChatTasksPrivate();
   const v = $('#view');
-  v.innerHTML = VIEWS[state.tab]();
+  const html = VIEWS[state.tab]();
+  // Unveränderter Inhalt → Seite stehen lassen (spart das komplette Neu-Aufbauen samt Glas-Effekten)
+  if (!animate && html === lastViewHtml && v.firstChild) { syncTabbar(); syncSnow(); sheets.forEach((s) => s.refresh?.(s)); return; }
+  lastViewHtml = html;
+  v.innerHTML = html;
   const ns = $('.news-scroll', v);
   if (ns && newsScrollTop) { ns.scrollTop = newsScrollTop; ns.classList.toggle('more', ns.scrollTop + ns.clientHeight < ns.scrollHeight - 4); }
   syncTabbar();
@@ -1065,7 +1089,7 @@ function renderNow(animate) {
   updateVoiceUI();
   hydrateMedia();
   settleSegs(v);
-  placeXmasEgg(v);
+  if ($('.xegg', v)) requestAnimationFrame(() => placeXmasEgg(v)); // erst messen, wenn der Browser ohnehin fertig gelayoutet hat
   sheets.forEach((s) => s.refresh?.(s));
 }
 /** Handys: Easter Egg genau mittig in die Lücke zwischen Namensende und Knöpfen setzen (falls genug Platz) */
@@ -1306,7 +1330,7 @@ function binDoneHistory(scope) {
     </div>`;
   const months = {};
   items.forEach((x) => (months[x.date.slice(0, 7)] ||= []).push(x));
-  const monthName = (ym) => new Intl.DateTimeFormat('de-DE', { month: 'long', year: 'numeric' }).format(parseISO(ym + '-01'));
+  const monthName = (ym) => dtf({ month: 'long', year: 'numeric' }).format(parseISO(ym + '-01'));
   return stats + Object.entries(months).map(([ym, xs]) => `
     <div class="group-label">${esc(monthName(ym))}</div>
     <div class="list card tight">${xs.map(({ bin, date, d }) => `
@@ -2009,7 +2033,7 @@ const VIEWS = {
       cells.push(`<div class="cal-day ${d.slice(0, 7) !== cm ? 'out' : ''} ${d === from ? 'today' : ''} ${dots.length ? 'has' : ''}" data-act="cal-day" data-v="${d}" role="button" aria-label="${esc(fmtLong(d))}">
         <span>${parseISO(d).getDate()}</span><span class="dots">${dots.map((c) => `<i style="--c:${esc(c)}"></i>`).join('')}</span></div>`);
     }
-    const monthName = new Intl.DateTimeFormat('de-DE', { month: 'long', year: 'numeric' }).format(first);
+    const monthName = dtf({ month: 'long', year: 'numeric' }).format(first);
 
     if (state.trash.length && state.binView === 'done') {
       return `${header('Abholplan', 'Müllabfuhr')}
@@ -2175,12 +2199,12 @@ function dmMarkRead(id) {
   state.messages.filter((m) => m.author === id && m.to === state.me && !m.read)
     .forEach((m) => mutate('messages', m.id, (x) => ({ ...x, read: true, readAt: Date.now() })));
 }
-const hhmm = (ts) => new Date(ts).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+const hhmm = (ts) => dtf({ hour: '2-digit', minute: '2-digit' }).format(new Date(ts));
 function shortTime(ts) {
   const d = iso(new Date(ts));
   if (d === today()) return hhmm(ts);
   if (d === addDays(today(), -1)) return 'Gestern';
-  return new Date(ts).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' });
+  return dtf({ day: '2-digit', month: '2-digit' }).format(new Date(ts));
 }
 function dmPreview(m) {
   const who = m.author === state.me ? 'Du: ' : '';
