@@ -2042,11 +2042,12 @@ html.xmas .profile-photo .av::before, html.xmas .profile-view .av::before { disp
 .splash .sp-lines i { background: color-mix(in srgb, var(--sp-ink) 22%, transparent); }
 /* Füller: gleitet über die Zeilen, während sie geschrieben werden */
 .sp-pen {
-  position: absolute; left: 6px; bottom: 18px; width: 12px; height: 104px; border-radius: 6px 6px 3px 3px; z-index: 4;
+  /* Spitze liegt genau am Anfang der ersten Zeile; gedreht/bewegt wird um die Spitze */
+  position: absolute; left: 28px; top: 49px; width: 12px; height: 104px; border-radius: 6px 6px 3px 3px; z-index: 4;
   background: linear-gradient(90deg, #102a52, #2e5a99 45%, #16335f);
   box-shadow: inset 0 0 0 1px rgba(233, 180, 76, .35), 2px 4px 8px rgba(0, 0, 0, .35);
-  transform-origin: 50% 100%; transform: rotate(-28deg);
-  animation: spPen 1s 1.05s cubic-bezier(.4, 0, .3, 1) both;
+  transform-origin: 6px 118px; transform: translate(-16px, 26px) rotate(-14deg);
+  animation: spPen 1.45s .85s linear both;
   will-change: transform, opacity; backface-visibility: hidden;
 }
 .sp-pen::before { /* goldener Clip und Ring */
@@ -2073,13 +2074,21 @@ html.xmas .profile-photo .av::before, html.xmas .profile-view .av::before { disp
 .splash .sp-check svg { width: 26px; height: 26px; }
 .splash .sp-check path { stroke-dasharray: 60; stroke-dashoffset: 60; }
 .splash .sp-check .sp-win { stroke-dasharray: 14; stroke-dashoffset: 14; animation: spDraw .25s 2s ease-out forwards; }
-@keyframes spPen {
-  0% { opacity: 0; transform: translate(40px, -30px) rotate(-28deg); }
-  25% { opacity: 1; transform: translate(26px, 0) rotate(-28deg); }
-  50% { transform: translate(78px, 4px) rotate(-24deg); }
-  75% { transform: translate(40px, 14px) rotate(-28deg); }
-  100% { opacity: 1; transform: translate(0, 0) rotate(-14deg); }
+@keyframes spPen { /* schreibt Zeile für Zeile auf dem Papier (Zeilen: 15px Abstand), legt sich danach an den Rand */
+  0% { opacity: 0; transform: translate(40px, -40px) rotate(-28deg); animation-timing-function: cubic-bezier(.3, 0, .2, 1); }
+  13.8% { opacity: 1; transform: translate(0, 0) rotate(-28deg); }
+  35.9% { transform: translate(132px, 0) rotate(-26deg); animation-timing-function: ease-in-out; }
+  41.4% { transform: translate(0, 15px) rotate(-28deg); }
+  60.7% { transform: translate(114px, 15px) rotate(-26deg); animation-timing-function: ease-in-out; }
+  65.5% { transform: translate(0, 30px) rotate(-28deg); }
+  80.7% { transform: translate(77px, 30px) rotate(-26deg); animation-timing-function: cubic-bezier(.4, 0, .2, 1); }
+  100% { opacity: 1; transform: translate(-16px, 26px) rotate(-14deg); }
 }
+/* Zeilen entstehen nacheinander genau unter der Füllerspitze */
+.splash .sp-lines i { animation-timing-function: linear; }
+.splash .sp-lines i:nth-child(1) { animation-delay: 1.05s; animation-duration: .32s; }
+.splash .sp-lines i:nth-child(2) { animation-delay: 1.45s; animation-duration: .28s; }
+.splash .sp-lines i:nth-child(3) { animation-delay: 1.8s; animation-duration: .22s; }
 @keyframes spRibbon { from { transform: scaleY(0); transform-origin: top; } }
 @media (prefers-reduced-motion: reduce) {
   .sp-pen, .sp-ribbon { animation: none !important; }
