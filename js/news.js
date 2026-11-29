@@ -20,7 +20,7 @@ export const NEWS = [
       { icon: '⚡', title: 'Die App läuft flüssiger', text: 'Die App zeichnet Seiten nur noch neu, wenn sich wirklich etwas geändert hat. Uhrzeiten und Daten werden schneller berechnet und die Navigationsleiste misst sich nicht mehr ständig neu aus. Dadurch fühlen sich Tabwechsel, Scrollen und Chats spürbar geschmeidiger an, besonders auf älteren Handys.' },
       { icon: '📨', title: 'Kein versehentliches Senden', text: 'Im Privatchat wird eine Nachricht nur noch gesendet, wenn du den Senden-Knopf wirklich antippst. Wischt oder scrollst du dabei vom Knopf weg, passiert nichts mehr.' },
       { icon: '🔔', title: 'Mitteilungen bleiben an', text: 'Mitteilungen sind jetzt für alle standardmäßig eingeschaltet und deine Einstellungen werden für dein Profil gesichert. Fügst du die App neu zum Homescreen hinzu, werden sie automatisch übernommen. Auf Android geht das meist ganz ohne Nachfragen. Auf dem iPhone und iPad musst du nur einmal kurz auf „Erlauben“ tippen, weil Apple das bei jeder neu hinzugefügten App verlangt.' },
-      { icon: '🗓️', title: 'Startanimation im neuen Look', text: 'Die Startanimation passt jetzt zum neuen App-Icon: ein dunkelblaues Tagebuch mit goldenen Ringen, einem Füller, der die Zeilen schreibt, einem Lesezeichen und dem goldenen Häuschen. Der Schneefall bleibt natürlich.' },
+      { icon: '🗓️', title: 'Startanimation im neuen Look', text: 'Die Startanimation passt jetzt zum neuen App-Icon: ein dunkelblaues Tagebuch mit goldenen Ringen, einem Füller, der die Zeilen schreibt, und einem goldenen Lesezeichen. Der Schneefall bleibt natürlich.' },
     ],
   },
   {
