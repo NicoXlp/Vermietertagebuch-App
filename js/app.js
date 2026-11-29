@@ -4465,7 +4465,9 @@ async function ensurePush() {
   if (!prefs.enabled) return;
   if (Notification.permission === 'granted') {
     await syncPushSub(true).catch((e) => console.warn('Push-Sync', e));
-    if (!LS.get('notify')) { LS.set('notify', prefs); backupPushPrefs(prefs); }
+    if (!LS.get('notify')) LS.set('notify', prefs);
+    // einmal je Gerät/Profil sichern, damit es nach einer Neuinstallation wiederhergestellt werden kann
+    if (LS.get('prefsBackedUp') !== state.me) { backupPushPrefs(prefs); LS.set('prefsBackedUp', state.me); }
     return;
   }
   if (Notification.permission !== 'default' || pushEnsured) return;
