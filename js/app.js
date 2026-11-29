@@ -5028,7 +5028,7 @@ function paletteHtml() {
   </div>`;
 }
 
-const LOGO = `<div class="logo"><img src="icons/icon.svg?v=3" alt=""></div>`;
+const LOGO = `<div class="logo"><img src="icons/icon-192.png?v=4" alt=""></div>`;
 
 function showWelcome() {
   $('#dock').hidden = true;
