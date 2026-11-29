@@ -2014,3 +2014,74 @@ html.xmas .profile-photo .av::before, html.xmas .profile-view .av::before { disp
 
 /* Handys: Easter Egg in der Lücke zwischen Name und Knöpfen (Position per JS) */
 .xegg.in-gap { bottom: auto; transform: none; }
+
+/* ─── Startanimation im Stil des App-Icons: dunkelblaues Tagebuch, goldene Ringe,
+   cremefarbene Seite, Füller, goldenes Häuschen und Lesezeichen ──────────────── */
+.splash .sp-card {
+  --sp-navy: #1b3a6b; --sp-navy-2: #0e264c; --sp-gold: #e9b44c; --sp-gold-2: #b9822a; --sp-cream: #fbf3e4; --sp-ink: #1b3a6b;
+  width: 200px; padding: 0 12px 16px; border-radius: 34px;
+  background: linear-gradient(160deg, var(--sp-navy), var(--sp-navy-2));
+  box-shadow: 0 22px 48px rgba(10, 30, 64, .38), inset 0 1px 0 rgba(255, 255, 255, .16), inset 0 -2px 0 rgba(0, 0, 0, .25);
+}
+.splash .sp-rings { top: -12px; gap: 70px; }
+.splash .sp-rings i {
+  width: 14px; height: 28px; border-radius: 8px;
+  background: linear-gradient(90deg, var(--sp-gold-2), #ffe3a1 45%, var(--sp-gold) 60%, var(--sp-gold-2));
+  box-shadow: 0 2px 4px rgba(0, 0, 0, .3);
+}
+.splash .sp-head { background: none; color: var(--sp-gold); padding: 22px 8px 10px; border-radius: 0; }
+.splash .sp-head #sp-wd { color: #f6dfae; }
+.sp-page {
+  position: relative; border-radius: 16px; padding-bottom: 14px;
+  background: linear-gradient(180deg, #fffaf0, var(--sp-cream));
+  box-shadow: 0 2px 0 #e7d7b8, 0 4px 0 #d9c49c, 0 6px 10px rgba(0, 0, 0, .25);
+}
+.splash .sp-num { color: var(--sp-ink); }
+.splash .sp-old { background: var(--sp-cream); border-radius: 16px 16px 14px 14px; }
+.splash .sp-lines { padding: 6px 22px 0; }
+.splash .sp-lines i { background: color-mix(in srgb, var(--sp-ink) 22%, transparent); }
+/* Füller: gleitet über die Zeilen, während sie geschrieben werden */
+.sp-pen {
+  position: absolute; left: 6px; bottom: 18px; width: 12px; height: 104px; border-radius: 6px 6px 3px 3px; z-index: 4;
+  background: linear-gradient(90deg, #102a52, #2e5a99 45%, #16335f);
+  box-shadow: inset 0 0 0 1px rgba(233, 180, 76, .35), 2px 4px 8px rgba(0, 0, 0, .35);
+  transform-origin: 50% 100%; transform: rotate(-28deg);
+  animation: spPen 1s 1.05s cubic-bezier(.4, 0, .3, 1) both;
+  will-change: transform, opacity; backface-visibility: hidden;
+}
+.sp-pen::before { /* goldener Clip und Ring */
+  content: ''; position: absolute; top: 10px; left: -2px; width: 4px; height: 30px; border-radius: 2px;
+  background: linear-gradient(180deg, #ffe3a1, var(--sp-gold-2));
+}
+.sp-pen::after { /* goldene Spitze */
+  content: ''; position: absolute; bottom: -14px; left: 1px; width: 10px; height: 16px;
+  background: linear-gradient(90deg, var(--sp-gold-2), #ffe3a1, var(--sp-gold)); clip-path: polygon(0 0, 100% 0, 50% 100%);
+}
+.sp-pen i { position: absolute; left: 0; right: 0; top: 62px; height: 4px; background: linear-gradient(90deg, var(--sp-gold-2), #ffe3a1, var(--sp-gold-2)); }
+/* Lesezeichen */
+.sp-ribbon {
+  position: absolute; left: 44px; bottom: -14px; width: 16px; height: 24px; z-index: 2;
+  background: linear-gradient(90deg, var(--sp-gold-2), var(--sp-gold)); clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 74%, 0 100%);
+  animation: spRibbon .4s .5s ease-out both;
+}
+/* Goldenes Häuschen statt Häkchen */
+.splash .sp-check {
+  right: -12px; bottom: -12px; width: 48px; height: 48px;
+  color: var(--sp-navy-2); background: radial-gradient(circle at 35% 30%, #ffe3a1, var(--sp-gold) 55%, var(--sp-gold-2));
+  box-shadow: 0 0 0 3px var(--sp-navy-2), 0 4px 12px rgba(0, 0, 0, .35);
+}
+.splash .sp-check svg { width: 26px; height: 26px; }
+.splash .sp-check path { stroke-dasharray: 60; stroke-dashoffset: 60; }
+.splash .sp-check .sp-win { stroke-dasharray: 14; stroke-dashoffset: 14; animation: spDraw .25s 2s ease-out forwards; }
+@keyframes spPen {
+  0% { opacity: 0; transform: translate(40px, -30px) rotate(-28deg); }
+  25% { opacity: 1; transform: translate(26px, 0) rotate(-28deg); }
+  50% { transform: translate(78px, 4px) rotate(-24deg); }
+  75% { transform: translate(40px, 14px) rotate(-28deg); }
+  100% { opacity: 1; transform: translate(0, 0) rotate(-14deg); }
+}
+@keyframes spRibbon { from { transform: scaleY(0); transform-origin: top; } }
+@media (prefers-reduced-motion: reduce) {
+  .sp-pen, .sp-ribbon { animation: none !important; }
+  .splash .sp-check path, .splash .sp-check .sp-win { animation: none; stroke-dashoffset: 0; }
+}

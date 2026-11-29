@@ -4232,7 +4232,8 @@ function postMenu(id) {
    – Sonst: Mitteilungen, solange die App geöffnet ist
    ═══════════════════════════════════════════════════════════════════════════ */
 const vapidKey = () => VAPID_PUBLIC_KEY || LS.get('vapid');
-const notifyPrefs = () => ({ ...DEFAULT_PREFS, enabled: false, ...LS.get('notify', {}) });
+// Standard: Mitteilungen an – wer sie nicht möchte, schaltet sie selbst aus
+const notifyPrefs = () => ({ ...DEFAULT_PREFS, ...LS.get('notify', {}) });
 const hasNotif = () => typeof Notification !== 'undefined' && 'serviceWorker' in navigator;
 const isIOS = () => /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const isStandalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
@@ -4388,6 +4389,7 @@ function notifySheet() {
 
 async function savePushPrefs(prefs) {
   LS.set('notify', prefs);
+  backupPushPrefs(prefs);
   if (!prefs.enabled) {
     await unsubscribePush();
     toast('🔕 Mitteilungen aus');
@@ -4440,6 +4442,52 @@ function showPushHelp(perm) {
       <p class="small muted">Danach hier noch einmal „Speichern“ tippen.</p>
       <div class="sheet-actions"><button class="btn primary" data-close>Verstanden</button></div>`,
   });
+}
+
+/* Einstellungen je Profil in der Cloud sichern → nach Neuinstallation (z. B. App neu zum
+   Home-Bildschirm hinzugefügt) werden sie automatisch übernommen. */
+function backupPushPrefs(prefs) {
+  if (store?.mode !== 'cloud' || !state.me) return;
+  store.set('notifyPrefs', state.me, { prefs, updatedAt: Date.now() }).catch(() => {});
+}
+/** Nach dem Start / Profilwahl: Mitteilungen ohne Zutun wieder einrichten.
+ *  – gespeicherte Einstellungen des Profils übernehmen
+ *  – Erlaubnis schon da (z. B. Android) → Push-Abo still neu anlegen
+ *  – sonst einmal freundlich um die Erlaubnis bitten (das System verlangt dafür ein Antippen) */
+let pushEnsured = false;
+async function ensurePush() {
+  if (!state.me || !hasNotif()) return;
+  if (!LS.get('notify') && store?.mode === 'cloud') {
+    const saved = await store.get('notifyPrefs', state.me).catch(() => null);
+    if (saved?.prefs) LS.set('notify', saved.prefs);
+  }
+  const prefs = notifyPrefs();
+  if (!prefs.enabled) return;
+  if (Notification.permission === 'granted') {
+    await syncPushSub(true).catch((e) => console.warn('Push-Sync', e));
+    if (!LS.get('notify')) { LS.set('notify', prefs); backupPushPrefs(prefs); }
+    return;
+  }
+  if (Notification.permission !== 'default' || pushEnsured) return;
+  if (isIOS() && !isStandalone()) return; // in Safari selbst gibt es keine Mitteilungen
+  if (Date.now() - (LS.get('pushAskedAt') || 0) < 3 * 864e5) return; // „Später“ → in 3 Tagen erneut
+  pushEnsured = true;
+  setTimeout(() => {
+    if (sheets.length) { pushEnsured = false; return; } // nicht über ein offenes Fenster legen
+    openSheet({
+      title: '🔔 Mitteilungen einschalten',
+      html: `<p style="margin-top:0">Damit du keine Aufgaben, Tonnen und Nachrichten verpasst, sind Mitteilungen bei dir schon eingeschaltet. Dein Gerät möchte nur noch einmal kurz deine Erlaubnis.</p>
+        <div class="sheet-actions"><button class="btn" data-close id="pa-later">Später</button><button class="btn primary" id="pa-ok">Erlauben</button></div>`,
+      onMount(api) {
+        $('#pa-later', api.el).onclick = () => LS.set('pushAskedAt', Date.now());
+        $('#pa-ok', api.el).onclick = async () => {
+          api.close();
+          if (!(await savePushPrefs({ ...notifyPrefs(), enabled: true }))) LS.set('pushAskedAt', Date.now());
+          render();
+        };
+      },
+    });
+  }, 1200);
 }
 
 /** Push-Abo beim Server (Firestore „subs“) anlegen/aktualisieren. Gibt true zurück, wenn Server-Push aktiv ist. */
@@ -5232,7 +5280,7 @@ function whoAreYou(switching = false) {
             if (api.closed) return;
           }
           state.me = pid; LS.set('me', state.me); api.close(); render(); beat(true);
-          syncPushSub().catch(() => {});
+          ensurePush();
           toast(`👋 Hallo ${member(state.me)?.name}!`);
           return;
         }
@@ -5249,6 +5297,7 @@ function whoAreYou(switching = false) {
         state.me = id; LS.set('me', id);
         api.close();
         setTimeout(() => beat(true), 300);
+        setTimeout(ensurePush, 1500);
         toast(`👋 Willkommen, ${val.name}!`);
       });
     },
@@ -5365,7 +5414,7 @@ async function connect(hid, { create } = {}) {
   beat(true);
   if (!state.me || !member(state.me)) whoAreYou();
   else {
-    syncPushSub().catch((e) => console.warn('Push-Sync', e));
+    ensurePush();
     if (pending.done) {
       const [bin, date] = pending.done.split(':');
       setTimeout(() => confirmFromNotification(bin, date), 400);
