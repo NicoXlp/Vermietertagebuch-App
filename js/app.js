@@ -4921,10 +4921,6 @@ const PALETTES = {
     light: ['#fbcfe8', '#f5d0fe', '#fecdd3', '#ddd6fe'], dark: ['#831843', '#701a75', '#881337', '#4c1d95'] },
   graphite: { name: 'Graphit', accent: ['#3f3f46', '#d4d4d8'], accent2: ['#52525b', '#a1a1aa'],
     light: ['#d4d4d8', '#e4e4e7', '#cbd5e1', '#e7e5e4'], dark: ['#27272a', '#3f3f46', '#1e293b', '#292524'] },
-  // Sonder-Farbschema zum Erscheinen von GTA VI (19.11.2026) – nur bis einschließlich 12.12.2026,
-  // ab dem 13.12.2026 verschwindet es automatisch (wer es nutzt, bekommt wieder Indigo).
-  gta6: { name: 'GTA VI', until: '2026-12-13', badge: 'bis 12.12.', accent: ['#e0336f', '#ff5fa2'], accent2: ['#7c3aed', '#a78bfa'],
-    light: ['#ff9ec7', '#c9a8ff', '#f5a3e6', '#ffc89a'], dark: ['#b8336a', '#6a2fc2', '#9c2a8e', '#b0603a'], badgeBg: 'linear-gradient(90deg, #ff5fa2, #b98cff)' },
   // Sonder-Farbschema Weihnachten – nur bis einschließlich 26.12.2026, ab dem 27.12.2026 automatisch weg
   xmas: { name: 'Weihnachten', until: '2026-12-27', badge: 'bis 26.12.', accent: ['#c8202f', '#ff5a64'], accent2: ['#1d7f45', '#3fcf7c'],
     light: ['#ffb0b5', '#b7e4c4', '#ffe2a0', '#f6cfd4'], dark: ['#8c1b28', '#1b5a37', '#7f6116', '#5e1a28'], badgeBg: 'linear-gradient(90deg, #e23b45, #2fa35f)' },
@@ -4956,7 +4952,7 @@ const isDark = () => {
 function applyPalette() {
   let key = LS.get('palette', 'indigo');
   // Abgelaufenes Sonder-Farbschema → zurück auf Indigo
-  if (PALETTES[key] && !paletteAvailable(PALETTES[key])) { key = 'indigo'; LS.set('palette', key); }
+  if ((PALETTES[key] && !paletteAvailable(PALETTES[key])) || (!PALETTES[key] && key !== 'custom')) { key = 'indigo'; LS.set('palette', key); } // abgelaufen oder entfernt (z. B. GTA VI)
   const custom = LS.get('accentCustom', null);
   const p = PALETTES[key] || PALETTES.indigo;
   const d = isDark() ? 1 : 0;
