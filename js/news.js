@@ -5,6 +5,14 @@
 // Bitte keine Browser-APIs hier verwenden.
 export const NEWS = [
   {
+    id: '2026-11-30-fixes',
+    date: '2026-11-30',
+    label: '🛠️ Bug-Fixes',
+    items: [
+      { icon: '🗂️', title: 'Fotos und Videos nach 4 Wochen', text: 'Fotos und Videos in Beiträgen und Privatchats werden jetzt nach 4 Wochen automatisch aus der App gelöscht. Das spart Speicher, damit die App schnell bleibt und genug Platz für Neues hat. Der Text des Beitrags oder der Nachricht bleibt natürlich erhalten. Möchtest du ein Foto oder Video behalten, speichere es einfach rechtzeitig auf deinem Gerät.' },
+    ],
+  },
+  {
     id: '2026-11-29-neu-icon',
     date: '2026-11-29',
     label: '✨ Neue Funktionen',

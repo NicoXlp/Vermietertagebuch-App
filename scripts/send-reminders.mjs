@@ -31,6 +31,33 @@ let subsTotal = 0;
 let eventsTotal = 0;
 
 let newsTotal = 0;
+const MEDIA_MAX_AGE = 28 * 864e5; // 4 Wochen
+let mediaPurged = 0;
+async function purgeOldMedia(house) {
+  const cutoff = Date.now() - MEDIA_MAX_AGE;
+  // 1) alte Datei-Stücke löschen (nur die Kennung laden, nicht die Daten)
+  for (;;) {
+    const snap = await house.collection('chunks').where('createdAt', '<', cutoff).select('media').limit(300).get();
+    if (snap.empty) break;
+    if (DRY) { mediaPurged += snap.size; break; }
+    const b = db.batch(); snap.docs.forEach((d) => b.delete(d.ref)); await b.commit();
+    mediaPurged += snap.size;
+    if (snap.size < 300) break;
+  }
+  // 2) in alten Beiträgen und Chatnachrichten die Verweise samt Vorschaubildern entfernen
+  for (const col of ['feed', 'messages']) {
+    const snap = await house.collection(col).where('createdAt', '<', cutoff).get();
+    const old = snap.docs.filter((d) => (d.data().media || []).length);
+    for (let i = 0; i < old.length && !DRY; i += 300) {
+      const b = db.batch();
+      old.slice(i, i + 300).forEach((d) => {
+        const m = d.data().media;
+        b.update(d.ref, { media: [], mediaExpired: { photos: m.filter((x) => x.kind !== 'video').length, videos: m.filter((x) => x.kind === 'video').length } });
+      });
+      await b.commit();
+    }
+  }
+}
 for (const house of await db.collection('households').listDocuments()) {
   // „Neues“-Meldungen: jede neue Meldung genau einmal an alle schicken.
   // Das Haus merkt sich in newsAnnounced, welche Meldungen schon angekündigt wurden.
@@ -46,6 +73,9 @@ for (const house of await db.collection('households').listDocuments()) {
     if (DRY || TEST || !hExists) return;
     if (freshNews.length || !Array.isArray(stored)) await newsRef.set({ announced: NEWS.map((n) => n.id), at: Date.now() });
   };
+  // Fotos & Videos nach 4 Wochen automatisch löschen (spart Speicher).
+  // Die Dateien liegen in Stücken in „chunks“; Beiträge/Chats behalten nur einen Hinweis.
+  if (hExists && !TEST) await purgeOldMedia(house).catch((e) => console.warn('Medien aufräumen fehlgeschlagen:', e.message));
   const subs = await load(house, 'subs');
   if (!subs.length) {
     await markNews();
@@ -141,4 +171,5 @@ for (const house of await db.collection('households').listDocuments()) {
   }
 }
 console.log(`„Neues“-Mitteilungen verschickt: ${newsTotal}`);
+if (mediaPurged) console.log(`Alte Fotos/Videos gelöscht: ${mediaPurged} Teil(e)`);
 console.log(`Fertig – ${subsTotal} Gerät(e), ${eventsTotal} Neuigkeit(en) verarbeitet, ${sentTotal} ${TEST ? 'Test-Mitteilung(en)' : 'Mitteilung(en)'} verschickt.`);
