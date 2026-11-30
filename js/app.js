@@ -1450,9 +1450,20 @@ function postCard(p, compact = false) {
 
 /* ─── Fotos & Videos ──────────────────────────────────────────────────── */
 const ratio = (m) => Math.max(0.75, Math.min(1.9, (m.w || 4) / (m.h || 3))).toFixed(3);
+// Fotos & Videos werden nach 4 Wochen automatisch gelöscht (spart Speicher)
+const MEDIA_MAX_AGE = 28 * 864e5;
+const mediaExpired = (p) => (p.createdAt || Date.now()) < Date.now() - MEDIA_MAX_AGE;
+function expiredNote(p) {
+  const e = p.mediaExpired || {}, m = p.media || [];
+  const v = e.videos ?? m.filter((x) => x.kind === 'video').length, f = e.photos ?? m.length - v;
+  const what = f && v ? 'Fotos und Videos' : v ? (v > 1 ? 'Videos' : 'Video') : f > 1 ? 'Fotos' : 'Foto';
+  return `<div class="media-expired">${I.photo}<span>${what} nach 4 Wochen automatisch gelöscht</span></div>`;
+}
 function mediaGrid(p) {
   const m = p.media || [];
+  if (p.mediaExpired && !m.length) return expiredNote(p);
   if (!m.length) return '';
+  if (mediaExpired(p)) return expiredNote(p);
   const n = m.length;
   return `<div class="mgrid n${Math.min(n, 4)}" ${p.text ? '' : 'style="margin-top:0"'}>${m.slice(0, 4).map((x, i) => {
     const url = x.kind === 'image' ? cachedURL(x.id) : null;
@@ -2265,7 +2276,7 @@ function dmMessagesHtml(id, ui = {}) {
       : m.voice ? voiceBody(m)
       : m.feedbackId ? dmFeedbackCard(m)
       : m.taskId ? dmTaskCard(m) + cap
-        : m.media?.length ? mediaGrid({ ...m, text: '' }) + cap
+        : m.media?.length || m.mediaExpired ? mediaGrid({ ...m, text: '' }) + cap
           : richText(m.text);
     const q = m.replyTo ? state.messages.find((x) => x.id === m.replyTo) : null;
     const quote = m.replyTo ? `<button class="dm-quote" data-jump="${esc(m.replyTo)}"><b>${q ? esc(q.author === state.me ? 'Du' : dn(q.author)) : ''}</b><span>${q ? esc(dmPreview({ ...q, author: '' })) : 'Nachricht gelöscht'}</span></button>` : '';

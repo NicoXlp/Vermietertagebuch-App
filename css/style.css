@@ -2094,3 +2094,7 @@ html.xmas .profile-photo .av::before, html.xmas .profile-view .av::before { disp
   .sp-pen, .sp-ribbon { animation: none !important; }
   .splash .sp-check path, .splash .sp-check .sp-win { animation: none; stroke-dashoffset: 0; }
 }
+
+/* Hinweis, wenn Fotos/Videos nach 4 Wochen gelöscht wurden */
+.media-expired { display: flex; align-items: center; gap: 8px; margin-top: 10px; padding: 10px 12px; border-radius: 14px; background: var(--fill); color: var(--text-2, var(--muted)); font-size: 13px; }
+.media-expired svg { width: 18px; height: 18px; flex: none; opacity: .7; }
