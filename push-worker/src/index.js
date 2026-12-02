@@ -6,6 +6,9 @@
 // Der Worker liest mit dem Token des Absenders die Push-Abos des Hauses aus Firestore
 // (die Firestore-Regeln prüfen die Berechtigung), filtert nach Empfängern und Einstellungen
 // und verschickt die Mitteilungen sofort. Abgelaufene Abos werden entfernt.
+//
+// GET /gifs?q=…  GIF-Suche über GIPHY (ohne q: angesagte GIFs). Der GIPHY-Schlüssel liegt nur hier
+//   als Cloudflare-Secret GIPHY_API_KEY und gelangt nie in die App.
 
 import { eventsFor } from '../../js/trash-logic.js';
 import { sendPush } from './webpush.js';
@@ -18,7 +21,7 @@ function corsFor(request, env) {
   const ok = allowed.includes(origin) || /^http:\/\/localhost(:\d+)?$/.test(origin);
   return ok ? {
     'Access-Control-Allow-Origin': origin,
-    'Access-Control-Allow-Methods': 'POST, OPTIONS',
+    'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
     'Access-Control-Allow-Headers': 'Authorization, Content-Type',
     'Access-Control-Max-Age': '86400',
     Vary: 'Origin',
@@ -39,12 +42,35 @@ function fromValue(v) {
 }
 const fromFields = (f) => Object.fromEntries(Object.entries(f).map(([k, v]) => [k, fromValue(v)]));
 
+/** GIF-Suche: nur für die eigene App (Herkunft geprüft), Antwort auf das Nötigste gekürzt */
+async function gifSearch(url, env, cors, fetchImpl) {
+  if (!cors['Access-Control-Allow-Origin']) return json({ error: 'forbidden' }, 403, cors);
+  if (!env.GIPHY_API_KEY) return json({ error: 'gif search not configured' }, 503, cors);
+  const q = (url.searchParams.get('q') || '').trim().slice(0, 60);
+  const base = 'https://api.giphy.com/v1/gifs/';
+  const api = q
+    ? `${base}search?api_key=${env.GIPHY_API_KEY}&q=${encodeURIComponent(q)}&limit=36&rating=pg-13&lang=de`
+    : `${base}trending?api_key=${env.GIPHY_API_KEY}&limit=36&rating=pg-13`;
+  try {
+    const r = await fetchImpl(api);
+    if (!r.ok) return json({ error: 'giphy' }, 502, cors);
+    const j = await r.json();
+    const data = (j.data || []).map((g) => {
+      const im = g.images || {}, fw = im.fixed_width, big = im.downsized_medium || im.downsized || fw;
+      if (!fw?.url || !big?.url) return null;
+      return { thumb: fw.url, tw: +fw.width || 1, th: +fw.height || 1, url: big.url, w: +big.width || +fw.width || 1, h: +big.height || +fw.height || 1, still: im.fixed_width_still?.url || '' };
+    }).filter(Boolean);
+    return json({ data }, 200, { ...cors, 'Cache-Control': 'public, max-age=300' });
+  } catch { return json({ error: 'giphy' }, 502, cors); }
+}
+
 export default {
   async fetch(request, env, ctx, { fetchImpl = fetch } = {}) {
     const cors = corsFor(request, env);
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
     const url = new URL(request.url);
     if (request.method === 'GET' && url.pathname === '/') return json({ ok: true, service: 'vermietertagebuch-push' }, 200, cors);
+    if (request.method === 'GET' && url.pathname === '/gifs') return gifSearch(url, env, cors, fetchImpl);
     if (request.method !== 'POST' || url.pathname !== '/notify') return json({ error: 'not found' }, 404, cors);
 
     const token = (request.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '');

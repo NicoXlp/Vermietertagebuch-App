@@ -7,7 +7,7 @@ import * as CONFIG from './config.js';
 const FIREBASE_CONFIG = CONFIG.FIREBASE_CONFIG ?? null;
 const VAPID_PUBLIC_KEY = CONFIG.VAPID_PUBLIC_KEY ?? null;
 const PUSH_WORKER_URL = CONFIG.PUSH_WORKER_URL ?? null;
-import { prepareFile, uploadMedia, loadMediaURL, cachedURL, removeMedia, MAX_ITEMS } from './media.js';
+import { prepareFile, uploadMedia, loadMediaURL, cachedURL, removeMedia, primeMediaAudio, MAX_ITEMS } from './media.js';
 import {
   pad, iso, parseISO, addDays, daysBetween, binDates, binWho as binWhoRaw, doneInfo, binAppliesTo, binColorFor,
   dueReminders, reminderText, DEFAULT_PREFS, EVENT_TYPES,
@@ -394,6 +394,27 @@ function toast(msg, ms = 2600) {
   t.textContent = msg;
   $('#toasts').appendChild(t);
   setTimeout(() => { t.classList.add('out'); setTimeout(() => t.remove(), 350); }, ms);
+}
+
+/** Toast mit Fortschritt (z. B. Video verkleinern), bleibt bis done() */
+function progressToast(label) {
+  let t = null;
+  return {
+    set(p) {
+      if (!t) { t = document.createElement('div'); t.className = 'toast'; $('#toasts').appendChild(t); }
+      t.textContent = `${label} ${Math.round(Math.max(0, Math.min(1, p)) * 100)} %`;
+    },
+    done() { if (t) { const x = t; x.classList.add('out'); setTimeout(() => x.remove(), 350); t = null; } },
+  };
+}
+/** Datei vorbereiten; bei großen/langen Videos mit Fortschrittsanzeige */
+async function prepareWithProgress(file) {
+  const pt = progressToast('🎬 Video wird vorbereitet …');
+  try {
+    const item = await prepareFile(file, { onProgress: (p) => pt.set(p) });
+    if (item.trimmed) toast('✂️ Das Video wurde auf 1 Minute gekürzt', 3500);
+    return item;
+  } finally { pt.done(); }
 }
 
 const sheets = [];
@@ -1444,7 +1465,7 @@ function postCard(p, compact = false) {
       <button class="act" data-act="react-pick" data-id="${p.id}" aria-label="Reagieren">${I.smile}</button>
       ${likes.length ? `<span class="spacer"></span><span class="av-stack">${likes.slice(0, 4).map((id) => avatar(id, 24)).join('')}</span>` : ''}
     </div>
-    ${!compact && last ? `<button class="last-comment" data-act="comments" data-id="${p.id}">${avatar(last.author, 22)}<span><b>${esc(dn(last.author))}</b>${last.sticker ? `<img class="lc-sticker" alt="Sticker" src="${esc(last.sticker.data)}">` : richText((last.text || '').slice(0, 120))}${comments.length > 1 ? ` <span class="muted">· alle ${comments.length} ansehen</span>` : ''}</span></button>` : ''}
+    ${!compact && last ? `<button class="last-comment" data-act="comments" data-id="${p.id}">${avatar(last.author, 22)}<span><b>${esc(dn(last.author))}</b>${last.sticker ? `<img class="lc-sticker" alt="Sticker" src="${esc(last.sticker.data)}">` : last.gif ? ' 🎞️ GIF' : richText((last.text || '').slice(0, 120))}${comments.length > 1 ? ` <span class="muted">· alle ${comments.length} ansehen</span>` : ''}</span></button>` : ''}
   </article>`;
 }
 
@@ -1466,17 +1487,21 @@ function mediaGrid(p) {
   if (mediaExpired(p)) return expiredNote(p);
   const n = m.length;
   return `<div class="mgrid n${Math.min(n, 4)}" ${p.text ? '' : 'style="margin-top:0"'}>${m.slice(0, 4).map((x, i) => {
+    if (x.kind === 'gif') {
+      return `<button class="mtile image" data-act="media-open" data-id="${p.id}" data-i="${i}" ${n === 1 ? `style="aspect-ratio:${ratio(x)}"` : ''} aria-label="GIF öffnen"><img alt="" loading="lazy" src="${esc(x.url)}"><span class="gif-badge">GIF</span></button>`;
+    }
     const url = x.kind === 'image' ? cachedURL(x.id) : null;
     return `<button class="mtile ${x.kind}" data-act="media-open" data-id="${p.id}" data-i="${i}" ${n === 1 ? `style="aspect-ratio:${ratio(x)}"` : ''} aria-label="${x.kind === 'video' ? 'Video' : 'Foto'} öffnen">
       ${x.kind === 'image'
         ? `<img alt="" data-media="${x.id}" class="${url ? '' : 'blur'}" src="${esc(url || x.thumb || '')}">`
         : `${x.poster ? `<img alt="" src="${esc(x.poster)}">` : '<span class="vph"></span>'}<span class="vplay">${I.play}</span>${x.dur ? `<span class="vdur">${fmtDur(x.dur)}</span>` : ''}`}
-      ${i === 3 && n > 4 ? `<span class="more">+${n - 4}</span>` : ''}
+      ${x.gif ? '<span class="gif-badge">GIF</span>' : ''}${i === 3 && n > 4 ? `<span class="more">+${n - 4}</span>` : ''}
     </button>`;
   }).join('')}</div>`;
 }
 function findMedia(id) {
   for (const p of [...state.feed, ...state.messages]) for (const m of p.media || []) if (m.id === id) return m;
+  for (const p of state.feed) for (const c of p.comments || []) if (c.gif?.id === id) return c.gif;
   return null;
 }
 function hydrateOne(img) {
@@ -1519,6 +1544,11 @@ function openViewer(postId, start = 0) {
     const m = items[i];
     $('.vcount', wrap).textContent = items.length > 1 ? `${i + 1} / ${items.length}` : '';
     save.removeAttribute('href');
+    if (m.kind === 'gif') {
+      stage.innerHTML = `<img alt="" src="${esc(m.url)}">`;
+      save.href = m.url; save.download = 'vermietertagebuch.gif'; save.target = '_blank'; save.rel = 'noopener';
+      return;
+    }
     stage.innerHTML = m.kind === 'image'
       ? `<img alt="" class="${cachedURL(m.id) ? '' : 'blur'}" src="${esc(cachedURL(m.id) || m.thumb || '')}">`
       : `<div class="vload">${m.poster ? `<img alt="" src="${esc(m.poster)}">` : ''}<div class="spinner"></div></div>`;
@@ -1527,7 +1557,7 @@ function openViewer(postId, start = 0) {
       if (items[i] !== m || !wrap.isConnected) return;
       if (m.kind === 'image') { const img = $('img', stage); img.src = u; img.classList.remove('blur'); }
       else stage.innerHTML = `<video src="${u}" controls playsinline autoplay></video>`;
-      const ext = m.kind === 'image' ? 'jpg' : ((m.mime || '').split('/')[1] || 'mp4').replace('quicktime', 'mov');
+      const ext = m.gif ? 'gif' : m.kind === 'image' ? 'jpg' : ((m.mime || '').split('/')[1] || 'mp4').replace('quicktime', 'mov');
       save.href = u;
       save.download = `vermietertagebuch-${m.id}.${ext}`;
     } catch (e) {
@@ -2151,6 +2181,11 @@ const VIEWS = {
       ${toggle('pres-on', '🟢 Online-Status anzeigen', !presenceHidden())}
       <p class="small muted" style="margin:-4px 6px 0">Wenn aus, sehen die anderen nicht, ob du gerade online bist oder wann du zuletzt da warst. Gilt für alle deine Geräte.</p>
 
+      <h2 class="section-title">Über die App</h2>
+      <div class="menu-list">
+        <button data-act="about">${I.sparkle}<span>Wofür ist die App hilfreich?<span class="desc">Alle Funktionen und Vorteile im Überblick</span></span></button>
+      </div>
+
       <h2 class="section-title">Daten</h2>
       <div class="menu-list">
         <button data-act="notify">${I.bell}<span>Mitteilungen<span class="desc">${notifyPrefs().enabled ? 'An – Aufgaben, Social Hub, Müll' : 'Aus'}</span></span></button>
@@ -2221,6 +2256,7 @@ function dmPreview(m) {
   const who = m.author === state.me ? 'Du: ' : '';
   if (m.sticker) return `${who}🌟 Sticker`;
   if (m.voice) return `${who}🎤 Sprachnachricht (${fmtDur(m.voice.duration)})`;
+  if (m.media?.length && m.media.every((x) => x.kind === 'gif' || x.gif)) return `${who}🎞️ GIF${m.text ? ` · ${snippet(m.text, 40)}` : ''}`;
   if (m.media?.length) return `${who}${m.media.every((x) => x.kind === 'video') ? '🎬 Video' : '📷 Foto'}${m.media.length > 1 ? ` (${m.media.length})` : ''}${m.text ? ` · ${snippet(m.text, 40)}` : ''}`;
   if (m.taskId) return `${who}📋 ${state.tasks.find((t) => t.id === m.taskId)?.title || 'Aufgabe'}`;
   if (m.feedbackId) { const f = state.feedback.find((x) => x.id === m.feedbackId); return `${who}${f?.kind === 'bug' ? '🐞 Bug' : '💡 Wunsch'}: ${f?.title || 'gelöscht'}`; }
@@ -2352,8 +2388,9 @@ function chatSheet(id) {
       <div class="dm-replybar" id="dm-rb" hidden></div>
       <form class="composer dm-bar" id="dmf">
         <button type="button" class="icon-btn dm-tool" id="dm-task" aria-label="Aufgabe zuteilen" title="Aufgabe zuteilen">${I.tasks}</button>
-        <label class="icon-btn dm-tool" aria-label="Foto oder Video senden" title="Foto oder Video senden">${I.photo}<input type="file" id="dm-file" accept="image/*,video/*" multiple hidden></label>
+        <label class="icon-btn dm-tool" id="dm-photo" aria-label="Foto oder Video senden" title="Foto oder Video senden">${I.photo}<input type="file" id="dm-file" accept="image/*,video/*" multiple hidden></label>
         <button type="button" class="icon-btn dm-tool" id="dm-stk" aria-label="Sticker senden" title="Sticker">${I.sticker}</button>
+        <button type="button" class="icon-btn dm-tool dm-gif" id="dm-gif" aria-label="GIF senden" title="GIF">${GIF_LABEL}</button>
         <div id="dmt" class="dm-input" contenteditable="true" role="textbox" aria-multiline="true" spellcheck="true" autocapitalize="sentences" data-ph="Nachricht …" aria-label="Nachricht an ${esc(dn(id))}"></div>
         <button type="button" class="send" id="dm-mic" aria-label="Sprachnachricht aufnehmen">${I.mic}</button>
         <button type="submit" class="send" id="dm-send" aria-label="Senden" hidden>${I.send}</button>
@@ -2381,6 +2418,8 @@ function chatSheet(id) {
       const sync = () => { const has = !!textOf().trim(); $('#dm-send', f).hidden = !has; $('#dm-mic', f).hidden = has; };
       // Sticker/Bilder aus der Tastatur (iPhone-Sticker, Genmoji, Gboard) oder eingefügte Bilder → als Sticker senden
       const sendKbSticker = async (src) => {
+        const gf = await gifFromSrc(src);
+        if (gf) return sendGifFile(gf);
         try {
           const st = await imageToSticker(src);
           sendDm(id, { sticker: st, ...replyData() }, { pushBody: '🌟 Sticker' });
@@ -2389,7 +2428,10 @@ function chatSheet(id) {
         } catch (err) { console.error(err); toast('⚠️ Der Sticker konnte nicht gesendet werden'); }
       };
       const imgFiles = (dt) => [...(dt?.files || [])].filter((x) => x.type.startsWith('image/'));
-      const sendFiles = (files) => files.slice(0, 4).forEach((x) => { const u = URL.createObjectURL(x); sendKbSticker(u).finally(() => setTimeout(() => URL.revokeObjectURL(u), 4000)); });
+      const sendFiles = (files) => files.slice(0, 4).forEach((x) => {
+        if (x.type === 'image/gif') return sendGifFile(x);
+        const u = URL.createObjectURL(x); sendKbSticker(u).finally(() => setTimeout(() => URL.revokeObjectURL(u), 4000));
+      });
       ta.addEventListener('beforeinput', (e) => {
         const files = imgFiles(e.dataTransfer);
         if (files.length) { e.preventDefault(); sendFiles(files); }
@@ -2438,6 +2480,14 @@ function chatSheet(id) {
         onSent: () => { setReply(null); setTimeout(() => { list.scrollTop = list.scrollHeight; }, 80); },
       });
       $('#dm-stk', f).onclick = () => stickerPanel(id, replyData(), () => { setReply(null); setTimeout(() => { list.scrollTop = list.scrollHeight; }, 80); });
+      $('#dm-photo', f).addEventListener('pointerdown', primeMediaAudio);
+      const sendGif = (g, ex = replyData()) => {
+        sendDm(id, { media: [g], ...ex }, { pushBody: '🎞️ GIF' });
+        setReply(null);
+        setTimeout(() => { list.scrollTop = list.scrollHeight; }, 80);
+      };
+      $('#dm-gif', f).onclick = () => { const ex = replyData(); gifPicker((g) => sendGif(g, ex)); };
+      const sendGifFile = async (file) => { const ex = replyData(); const m = await uploadGifFile(file); if (m) sendGif(m, ex); };
       $('#dm-file', f).onchange = (e) => {
         const files = [...e.target.files];
         e.target.value = '';
@@ -3072,7 +3122,7 @@ function dmMediaSheet(to, files, extra = {}, onSent) {
       };
       for (const file of files.slice(0, MAX_ITEMS)) {
         processing++; draw();
-        try { items.push(await prepareFile(file)); } catch (e) { toast(`⚠️ ${e.message}`, 4500); }
+        try { items.push(await prepareWithProgress(file)); } catch (e) { toast(`⚠️ ${e.message}`, 4500); }
         processing--; draw();
       }
       if (files.length > MAX_ITEMS) toast(`Maximal ${MAX_ITEMS} Fotos/Videos auf einmal`);
@@ -3790,10 +3840,11 @@ function composeSheet(type = 'post', existing = null, preset = {}) {
         <div class="field mention-field"><label for="c-text">Beitrag</label><textarea id="c-text" maxlength="4000" placeholder="Was gibt's Neues? 😊 Mit @ markierst du jemanden" style="min-height:${attachments.length || pickPhotos ? 90 : 140}px">${esc(p?.text || '')}</textarea></div>
         <div class="attach-row">
           <button type="button" class="btn sm attach-btn" id="c-at">@ Person markieren</button>
-          <label class="btn sm attach-btn">${I.photo}Fotos / Videos<input type="file" id="c-files" accept="image/*,video/*" multiple hidden></label>
+          <label class="btn sm attach-btn" id="c-photo">${I.photo}Fotos / Videos<input type="file" id="c-files" accept="image/*,video/*" multiple hidden></label>
+          <button type="button" class="btn sm attach-btn" id="c-gifbtn">${GIF_LABEL}GIF</button>
         </div>
         <div class="attach" id="att"></div>
-        <p class="small muted" style="margin:6px 4px 12px">Bis zu ${MAX_ITEMS} Stück · Videos bis 20 MB (am besten kurze Clips)</p>
+        <p class="small muted" style="margin:6px 4px 12px">Bis zu ${MAX_ITEMS} Stück · Videos bis 1 Minute</p>
       </div>
       <div data-k="poll" ${kind === 'poll' ? '' : 'hidden'}>
         <div class="field"><label for="c-q">Frage</label><input id="c-q" maxlength="200" placeholder="z. B. Was grillen wir am Samstag?" value="${esc(p?.poll?.question || '')}"></div>
@@ -3820,19 +3871,24 @@ function composeSheet(type = 'post', existing = null, preset = {}) {
       attachMentions($('#c-vtext', f));
       const renderAtt = () => {
         $('#att', f).innerHTML = attachments.map((a, i) => {
-          const src = a.existing ? (a.kind === 'image' ? cachedURL(a.meta.id) || a.meta.thumb : a.meta.poster) : (a.kind === 'image' ? a.preview : a.poster);
+          const src = a.existing ? (a.meta.kind === 'gif' ? a.meta.url : a.kind === 'image' ? cachedURL(a.meta.id) || a.meta.thumb : a.meta.poster) : (a.kind === 'image' ? a.preview : a.poster);
           return `<div class="att">${src ? `<img alt="" src="${esc(src)}">` : '<span class="vph"></span>'}${a.kind === 'video' ? `<span class="vplay sm">${I.play}</span>` : ''}<button type="button" class="att-x" data-att-del="${i}" aria-label="Entfernen">${I.close}</button></div>`;
         }).join('') + '<div class="att loading"><div class="spinner"></div></div>'.repeat(processing);
       };
       renderAtt();
       const fileInput = $('#c-files', f);
+      $('#c-photo', f).addEventListener('pointerdown', primeMediaAudio);
+      $('#c-gifbtn', f).onclick = () => {
+        if (attachments.length + processing >= MAX_ITEMS) return toast(`Maximal ${MAX_ITEMS} Fotos/Videos pro Beitrag`);
+        gifPicker((g) => { attachments.push({ existing: true, kind: g.kind === 'gif' ? 'gif' : 'image', meta: g }); renderAtt(); });
+      };
       fileInput.onchange = async () => {
         const files = [...fileInput.files];
         fileInput.value = '';
         for (const file of files) {
           if (attachments.length + processing >= MAX_ITEMS) { toast(`Maximal ${MAX_ITEMS} Fotos/Videos pro Beitrag`); break; }
           processing++; renderAtt();
-          try { attachments.push(await prepareFile(file)); } catch (e) { toast(`⚠️ ${e.message}`, 4500); }
+          try { attachments.push(await prepareWithProgress(file)); } catch (e) { toast(`⚠️ ${e.message}`, 4500); }
           processing--; renderAtt();
         }
       };
@@ -4014,12 +4070,84 @@ function ceField(el) {
   };
 }
 /** Bilder (Tastatur-Sticker, Einfügen, Hineinziehen) im Eingabefeld abfangen und als Sticker weitergeben; Text bleibt reiner Text */
-function attachStickerInput(el, onSticker) {
+/* ─── GIFs ────────────────────────────────────────────────────────────────
+   GIF-Suche über GIPHY – läuft über den Push-Dienst (Cloudflare Worker), damit der Schlüssel
+   geheim bleibt. Außerdem GIFs aus den eigenen Fotos oder aus der Tastatur. */
+const gifApi = () => (PUSH_WORKER_URL ? `${PUSH_WORKER_URL.replace(/\/$/, '')}/gifs` : '');
+const GIF_LABEL = '<span class="gif-ico" aria-hidden="true">GIF</span>';
+/** Datei-Auswahl nur für GIFs öffnen (muss direkt aus einem Antippen kommen) */
+function pickGifFile(onFile) {
+  const inp = document.createElement('input');
+  inp.type = 'file'; inp.accept = 'image/gif';
+  inp.onchange = () => { const f = inp.files?.[0]; if (f) onFile(f); };
+  inp.click();
+}
+/** Ist das eingefügte Bild ein GIF? → als Datei zurückgeben (sonst null) */
+async function gifFromSrc(src) {
+  try {
+    if (!/^(blob:|data:image\/gif)/.test(src) && !/\.gif(\?|$)/i.test(src)) return null;
+    const b = await (await fetch(src)).blob();
+    return b.type === 'image/gif' ? new File([b], 'tastatur.gif', { type: 'image/gif' }) : null;
+  } catch { return null; }
+}
+/** GIF-Datei hochladen → Metadaten (wie Fotos, wird nach 4 Wochen gelöscht) */
+async function uploadGifFile(file) {
+  const pt = progressToast('🎞️ GIF wird hochgeladen …');
+  try {
+    const item = await prepareFile(file);
+    return await uploadMedia(store, item, { id: newId(), author: state.me, onProgress: (p) => pt.set(p) });
+  } catch (e) { toast(`⚠️ ${e.message || 'GIF konnte nicht gesendet werden'}`, 4500); return null; } finally { pt.done(); }
+}
+/** GIF auswählen: Suche (GIPHY) oder aus den eigenen Fotos. onGif bekommt ein fertiges Medium. */
+function gifPicker(onGif) {
+  const fromFile = (f) => uploadGifFile(f).then((m) => { if (m) onGif(m); });
+  if (!gifApi()) return pickGifFile(fromFile);
+  openSheet({
+    title: '🎞️ GIF auswählen',
+    html: `<div class="gif-search"><input id="gif-q" type="search" placeholder="GIFs suchen, z. B. Danke, Party, Hallo …" enterkeyhint="search" autocomplete="off"></div>
+      <div class="gif-grid" id="gif-grid"><div class="spinner"></div></div>
+      <div class="gif-foot"><button type="button" class="btn sm" id="gif-file">${I.photo}GIF aus deinen Fotos</button><span class="small muted">Powered by GIPHY</span></div>`,
+    onMount: (api) => {
+      const grid = $('#gif-grid', api.el);
+      let seq = 0, items = [], timer = 0;
+      const load = async (q) => {
+        const my = ++seq;
+        grid.innerHTML = '<div class="spinner"></div>';
+        try {
+          const res = await fetch(`${gifApi()}${q ? `?q=${encodeURIComponent(q)}` : ''}`);
+          if (!res.ok) throw new Error(String(res.status));
+          const j = await res.json();
+          if (my !== seq) return;
+          items = (j.data || []).filter((g) => g.thumb && g.url).map((g) => ({
+            thumb: g.thumb, tw: +g.tw || 1, th: +g.th || 1,
+            gif: { kind: 'gif', url: g.url, w: +g.w || 1, h: +g.h || 1, still: g.still || '' },
+          }));
+          grid.innerHTML = items.length
+            ? items.map((x, i) => `<button type="button" class="gif-cell" data-gi="${i}" style="aspect-ratio:${x.tw}/${x.th}" aria-label="GIF auswählen"><img alt="" loading="lazy" src="${esc(x.thumb)}"></button>`).join('')
+            : '<p class="muted center">Keine GIFs gefunden 🤷</p>';
+        } catch { if (my === seq) grid.innerHTML = '<p class="muted center">Die GIF-Suche ist gerade nicht verfügbar 😕<br>Du kannst aber GIFs aus deinen Fotos senden.</p>'; }
+      };
+      $('#gif-q', api.el).addEventListener('input', (e) => { clearTimeout(timer); timer = setTimeout(() => load(e.target.value.trim()), 350); });
+      grid.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-gi]');
+        if (!b) return;
+        const x = items[+b.dataset.gi];
+        api.close();
+        if (x) onGif(x.gif);
+      });
+      $('#gif-file', api.el).onclick = () => { pickGifFile(fromFile); api.close(); };
+      load('');
+    },
+  });
+}
+
+function attachStickerInput(el, onSticker, onGif) {
   const send = async (src, revoke) => {
+    if (onGif) { const g = await gifFromSrc(src); if (g) return onGif(g); }
     try { onSticker(await imageToSticker(src)); } catch (err) { console.error(err); toast('⚠️ Der Sticker konnte nicht gesendet werden'); } finally { if (revoke) setTimeout(() => URL.revokeObjectURL(src), 4000); }
   };
   const imgFiles = (dt) => [...(dt?.files || [])].filter((x) => x.type.startsWith('image/'));
-  const sendFiles = (files) => files.slice(0, 4).forEach((x) => send(URL.createObjectURL(x), true));
+  const sendFiles = (files) => files.slice(0, 4).forEach((x) => (onGif && x.type === 'image/gif' ? onGif(x) : send(URL.createObjectURL(x), true)));
   el.addEventListener('beforeinput', (e) => { const f = imgFiles(e.dataTransfer); if (f.length) { e.preventDefault(); sendFiles(f); } });
   el.addEventListener('paste', (e) => {
     e.preventDefault();
@@ -4042,7 +4170,16 @@ function stickerBox(st, max) {
   return `width:${Math.round(w * k)}px;height:${Math.round(h * k)}px`;
 }
 /** Kommentar als kurzer Text (Sticker → „🌟 Sticker“) */
-const cText = (c) => (c?.sticker ? '🌟 Sticker' : c?.text || '');
+const cText = (c) => (c?.sticker ? '🌟 Sticker' : c?.gif ? '🎞️ GIF' : c?.text || '');
+/** GIF in einem Kommentar (GIPHY-Link oder eigenes, gespeichertes GIF) */
+function commentGif(c) {
+  const g = c.gif;
+  if (g.chunks && (c.at || 0) < Date.now() - MEDIA_MAX_AGE) return '<div class="txt muted">🎞️ GIF nach 4 Wochen automatisch gelöscht</div>';
+  const box = stickerBox(g, 200);
+  if (g.url) return `<img class="c-gif" alt="GIF" loading="lazy" src="${esc(g.url)}" style="${box}">`;
+  const u = cachedURL(g.id);
+  return `<img class="c-gif ${u ? '' : 'blur'}" alt="GIF" data-media="${esc(g.id)}" src="${esc(u || g.thumb || '')}" style="${box}">`;
+}
 function commentsSheet(id) {
   const listHtml = () => {
     const p = state.feed.find((x) => x.id === id);
@@ -4067,7 +4204,7 @@ function commentsSheet(id) {
       const q = c.replyTo ? byId[c.replyTo] : null;
       const quote = c.replyTo ? `<button type="button" class="c-quote" data-cjump="${esc(c.replyTo)}">↪ ${q ? `<b>${esc(dn(q.author))}</b> ${esc(snippet(cText(q), 60))}` : 'Kommentar gelöscht'}</button>` : '';
       return `<div class="comment ${c.replyTo ? 'is-reply' : ''}" id="c-${esc(c.id)}">${avatar(c.author, 32)}<div style="min-width:0;flex:1">
-        <div class="bubble ${c.sticker ? 'stk' : ''}">${quote}<div class="who">${esc(dn(c.author))}</div>${c.sticker ? `<img class="c-sticker" alt="Sticker" src="${esc(c.sticker.data)}" style="${stickerBox(c.sticker, 120)}">` : `<div class="txt">${richText(c.text)}</div>`}</div>
+        <div class="bubble ${c.sticker || c.gif ? 'stk' : ''}">${quote}<div class="who">${esc(dn(c.author))}</div>${c.sticker ? `<img class="c-sticker" alt="Sticker" src="${esc(c.sticker.data)}" style="${stickerBox(c.sticker, 120)}">` : c.gif ? commentGif(c) : `<div class="txt">${richText(c.text)}</div>`}</div>
         ${reacts.length ? `<div class="c-reacts">${reacts.map(([em, v]) => `<button type="button" class="reaction ${v.includes(state.me) ? 'mine' : ''}" data-creact="${esc(c.id)}" data-e="${esc(em)}" title="${esc(v.map(nameOf).join(', '))}"><span class="e">${esc(em)}</span>${v.length}</button>`).join('')}</div>` : ''}
         <div class="meta"><span>${relTime(c.at)}</span>
           <button type="button" class="c-like ${liked ? 'on' : ''}" data-clike="${esc(c.id)}" aria-pressed="${liked}" title="${esc(likes.map(nameOf).join(', '))}">${liked ? '❤️' : '🤍'}${likes.length ? ` ${likes.length}` : ''}</button>
@@ -4083,7 +4220,7 @@ function commentsSheet(id) {
     title: 'Kommentare',
     html: `<div id="clist">${listHtml()}</div>
       <div class="c-replybar" id="c-rb" hidden></div>
-      <form class="composer mention-field" id="cf"><button type="button" class="icon-btn c-stk" id="c-stk" aria-label="Mit Sticker kommentieren" title="Sticker">${I.sticker}</button><div id="ct" class="dm-input c-input" contenteditable="true" role="textbox" aria-multiline="true" spellcheck="true" autocapitalize="sentences" data-ph="Kommentieren …" aria-label="Kommentar"></div><button class="send" aria-label="Senden">${I.send}</button></form>`,
+      <form class="composer mention-field" id="cf"><button type="button" class="icon-btn c-stk" id="c-stk" aria-label="Mit Sticker kommentieren" title="Sticker">${I.sticker}</button><button type="button" class="icon-btn c-stk c-gifb" id="c-gif" aria-label="Mit GIF kommentieren" title="GIF">${GIF_LABEL}</button><div id="ct" class="dm-input c-input" contenteditable="true" role="textbox" aria-multiline="true" spellcheck="true" autocapitalize="sentences" data-ph="Kommentieren …" aria-label="Kommentar"></div><button class="send" aria-label="Senden">${I.send}</button></form>`,
     refresh: (api) => {
       const l = $('#clist', api.el);
       // Nur neu zeichnen, wenn sich wirklich etwas geändert hat (sonst gehen z. B. Hervorhebung & offene Emoji-Leiste verloren)
@@ -4094,6 +4231,7 @@ function commentsSheet(id) {
       const y = l.scrollTop;
       l.innerHTML = html;
       l.scrollTop = atBottom ? l.scrollHeight : y;
+      hydrateMedia();
     },
     onMount: (api) => {
       const ctEl = $('#ct', api.el), ta = ceField(ctEl);
@@ -4105,7 +4243,7 @@ function commentsSheet(id) {
           e.preventDefault(); $('#cf', api.el).requestSubmit();
         }
       });
-      const postComment = async ({ text = '', sticker = null }) => {
+      const postComment = async ({ text = '', sticker = null, gif = null }) => {
         if (sticker) {
           try { sticker = await imageToSticker(sticker.data, { max: 224, limit: 60_000 }); } catch { /* Original verwenden */ }
           const post = state.feed.find((x) => x.id === id);
@@ -4116,10 +4254,10 @@ function commentsSheet(id) {
         haptic(8);
         const replyTo = reply;
         const target = replyTo ? (state.feed.find((x) => x.id === id)?.comments || []).find((c) => c.id === replyTo) : null;
-        mutate('feed', id, (p) => ({ ...p, comments: [...(p.comments || []), { id: newId(), author: state.me, text, ...(sticker ? { sticker } : {}), at: Date.now(), ...(replyTo ? { replyTo } : {}) }] }));
+        mutate('feed', id, (p) => ({ ...p, comments: [...(p.comments || []), { id: newId(), author: state.me, text, ...(sticker ? { sticker } : {}), ...(gif ? { gif } : {}), at: Date.now(), ...(replyTo ? { replyTo } : {}) }] }));
         setReply(null);
         const post = state.feed.find((x) => x.id === id);
-        const body = sticker ? '🌟 Sticker' : snippet(text, 120);
+        const body = sticker ? '🌟 Sticker' : gif ? '🎞️ GIF' : snippet(text, 120);
         if (target && target.author !== state.me) {
           emit('social', { title: `↩️ ${myName()} hat auf deinen Kommentar geantwortet`, body, to: [target.author], tab: 'board', tag: `creply-${id}` });
         }
@@ -4140,7 +4278,9 @@ function commentsSheet(id) {
       };
       $('#c-stk', api.el).onclick = () => stickerPanel(null, {}, null, { hint: 'Antippen, um mit dem Sticker zu kommentieren', onPick: (sticker) => postComment({ sticker }) });
       // Sticker aus der Tastatur / eingefügte Bilder → als Sticker kommentieren
-      attachStickerInput(ctEl, (sticker) => postComment({ sticker }));
+      attachStickerInput(ctEl, (sticker) => postComment({ sticker }), async (file) => { const m = await uploadGifFile(file); if (m) postComment({ gif: m }); });
+      $('#c-gif', api.el).onclick = () => gifPicker((g) => postComment({ gif: g }));
+      hydrateMedia();
       // Antworten, Liken, Reagieren
       let reply = null;
       const rb = $('#c-rb', api.el);
@@ -4156,7 +4296,14 @@ function commentsSheet(id) {
       const commentOf = (cid) => (state.feed.find((x) => x.id === id)?.comments || []).find((c) => c.id === cid);
       $('#clist', api.el).addEventListener('click', async (e) => {
         const d = e.target.closest('[data-cdel]');
-        if (d) { if (await confirmSheet('Kommentar löschen?')) mutate('feed', id, (p) => ({ ...p, comments: (p.comments || []).filter((c) => c.id !== d.dataset.cdel) })); return; }
+        if (d) {
+          if (await confirmSheet('Kommentar löschen?')) {
+            const gone = commentOf(d.dataset.cdel);
+            if (gone?.gif) removeMedia(store, gone.gif);
+            mutate('feed', id, (p) => ({ ...p, comments: (p.comments || []).filter((c) => c.id !== d.dataset.cdel) }));
+          }
+          return;
+        }
         const lk = e.target.closest('[data-clike]');
         if (lk) {
           const c = commentOf(lk.dataset.clike); if (!c) return;
@@ -4201,6 +4348,26 @@ function commentsSheet(id) {
   });
 }
 
+/** „Wofür ist die App hilfreich?“ – Überblick über Nutzen und Funktionen */
+function aboutSheet() {
+  const sec = (icon, title, text, items) => `<div class="about-sec card"><h3>${icon} ${title}</h3><p>${text}</p>${items ? `<ul>${items.map((x) => `<li>${x}</li>`).join('')}</ul>` : ''}</div>`;
+  openSheet({
+    title: '💡 Wofür ist die App hilfreich?',
+    html: `<div class="about">
+      <p class="about-lead">Das Vermietertagebuch ist das gemeinsame digitale Zuhause eurer Hausgemeinschaft. Statt Zettel im Treppenhaus, verstreuter Chats und vergessener Absprachen habt ihr alles an einem Ort, für alle sichtbar und immer aktuell.</p>
+      ${sec('🤝', 'Gemeinsam statt nebeneinander', 'Alle wissen, was ansteht und wer sich kümmert. Das verhindert Missverständnisse und sorgt für ein faires Miteinander.')}
+      ${sec('✅', 'Aufgaben fair verteilen', 'Aufgaben anlegen, jemandem zuteilen, wiederholen lassen und abhaken. So bleibt nichts liegen und niemand macht alles allein.', ['Wiederkehrende Aufgaben (täglich, wöchentlich, monatlich)', 'Fälligkeiten und Erinnerungen', 'Private Aufgaben direkt aus dem Chat'])}
+      ${sec('🗑️', 'Nie wieder die Mülltonne vergessen', 'Die App weiß, wann welche Tonne abgeholt wird und wer dran ist, und erinnert rechtzeitig per Mitteilung.', ['Abholtermine und Reihenfolge', 'Erinnerung am Vorabend oder am Abholtag', 'Reiter „Erledigt“ mit allen rausgestellten Tonnen'])}
+      ${sec('💬', 'Social Hub für alle', 'Neuigkeiten teilen, Fotos, Videos und GIFs posten, Umfragen starten und Ereignisse planen, vom Grillabend bis zur Hausversammlung.', ['Kommentare mit Antworten, Likes, Reaktionen, Stickern und GIFs', 'Umfragen und Ereignisse mit Kalender-Export', 'Mit @Name oder @everyone jemanden markieren'])}
+      ${sec('🔒', 'Private Chats', 'Mit einzelnen Mitbewohner:innen direkt schreiben, Sprachnachrichten, Fotos, Videos, eigene Sticker und GIFs senden.')}
+      ${sec('🔔', 'Immer informiert', 'Push-Mitteilungen zu Aufgaben, Müll, Beiträgen und Nachrichten, auch wenn die App geschlossen ist. Jede:r stellt selbst ein, was ankommen soll.')}
+      ${sec('💡', 'Mitgestalten', 'Unter „Wünsche & Anregungen“ meldet ihr Bugs und Ideen. So wird die App Schritt für Schritt genau so, wie ihr sie braucht.')}
+      ${sec('🛡️', 'Privatsphäre und Ordnung', 'Profile lassen sich mit einer PIN schützen, der Online-Status kann ausgeblendet werden und Fotos und Videos werden nach 4 Wochen automatisch gelöscht, damit nichts unnötig gespeichert bleibt.')}
+      <p class="small muted center" style="margin:14px 0 4px">Kurz gesagt: weniger Chaos, mehr Miteinander. 💜</p>
+    </div>`,
+  });
+}
+
 function postMenu(id) {
   const p = state.feed.find((x) => x.id === id);
   if (!p) return;
@@ -4230,6 +4397,7 @@ function postMenu(id) {
       if (m === 'del' && await confirmSheet('Diesen Beitrag wirklich löschen?')) {
         if (p.voice?.audioId) { if (player.id === id) stopVoice(); store.remove('audio', p.voice.audioId).catch(() => {}); }
         (p.media || []).forEach((m) => removeMedia(store, m));
+        (p.comments || []).forEach((c) => c.gif && removeMedia(store, c.gif));
         removeDoc('feed', id);
       }
     }),
@@ -4899,6 +5067,7 @@ const ACTIONS = {
   'bin-scope': (d) => { state.binScope = d.v; LS.set('binScope', d.v); renderNow(false); },
   'bin-view': (d) => { state.binView = d.v; LS.set('binView', d.v); renderNow(false); },
   notify: () => notifySheet(),
+  about: () => aboutSheet(),
   'bin-new': () => binSheet(),
   'bin-edit': (d) => binSheet(d.id),
   'ics-import': () => icsImport(),

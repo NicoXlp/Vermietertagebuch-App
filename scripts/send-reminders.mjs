@@ -31,6 +31,30 @@ let subsTotal = 0;
 let eventsTotal = 0;
 
 let newsTotal = 0;
+// Umgesetzte Wünsche & Anregungen: einmalig auf „Erledigt“ setzen und die meldende Person benachrichtigen.
+// Nur Einträge, die gerade „In Arbeit“ sind und genau so heißen.
+const FEEDBACK_DONE = ['gifs', 'videos', 'readme'];
+let feedbackDone = 0;
+async function finishFeedback(house) {
+  if (!FEEDBACK_DONE.length) return;
+  const snap = await house.collection('feedback').where('status', '==', 'doing').get();
+  const hits = snap.docs.filter((d) => FEEDBACK_DONE.includes(String(d.data().title || '').trim().toLowerCase()));
+  if (!hits.length || DRY) { feedbackDone += hits.length; return; }
+  const b = db.batch();
+  for (const d of hits) {
+    const f = d.data();
+    b.update(d.ref, { status: 'done', statusAt: Date.now() });
+    // Mitteilung an die meldende Person (wird unten im selben Lauf mit verschickt)
+    const id = `fbdone-${d.id}`;
+    b.set(house.collection('events').doc(id), {
+      id, pref: 'feedback', actor: 'app', at: Date.now(), to: [f.author],
+      title: `${f.kind === 'bug' ? 'Dein Bug' : 'Dein Wunsch'} ist ✅ erledigt`, body: String(f.title || '').slice(0, 140),
+      tab: 'home', tag: `fb-${d.id}`,
+    });
+  }
+  await b.commit();
+  feedbackDone += hits.length;
+}
 const MEDIA_MAX_AGE = 28 * 864e5; // 4 Wochen
 let mediaPurged = 0;
 async function purgeOldMedia(house) {
@@ -76,6 +100,7 @@ for (const house of await db.collection('households').listDocuments()) {
   // Fotos & Videos nach 4 Wochen automatisch löschen (spart Speicher).
   // Die Dateien liegen in Stücken in „chunks“; Beiträge/Chats behalten nur einen Hinweis.
   if (hExists && !TEST) await purgeOldMedia(house).catch((e) => console.warn('Medien aufräumen fehlgeschlagen:', e.message));
+  if (hExists && !TEST) await finishFeedback(house).catch((e) => console.warn('Wünsche abschließen fehlgeschlagen:', e.message));
   const subs = await load(house, 'subs');
   if (!subs.length) {
     await markNews();
@@ -172,4 +197,5 @@ for (const house of await db.collection('households').listDocuments()) {
 }
 console.log(`„Neues“-Mitteilungen verschickt: ${newsTotal}`);
 if (mediaPurged) console.log(`Alte Fotos/Videos gelöscht: ${mediaPurged} Teil(e)`);
+if (feedbackDone) console.log(`Wünsche & Anregungen erledigt: ${feedbackDone}`);
 console.log(`Fertig – ${subsTotal} Gerät(e), ${eventsTotal} Neuigkeit(en) verarbeitet, ${sentTotal} ${TEST ? 'Test-Mitteilung(en)' : 'Mitteilung(en)'} verschickt.`);

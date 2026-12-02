@@ -1,13 +1,67 @@
 # 🏠 Vermietertagebuch
 
-Die Web-App für eure Hausgemeinschaft – im **Liquid-Glass-Design**, für iPhone, iPad, Android, PC und Mac.
+Das gemeinsame digitale Zuhause für eure Hausgemeinschaft. Eine Web-App im **Liquid-Glass-Design** für iPhone, iPad, Android, PC und Mac, installierbar wie eine echte App.
 
-- ✅ **Aufgaben** – jede:r kann Aufgaben eintragen, zuweisen, wiederholen und reihum weitergeben; Übersicht pro Person, überfällig/heute/demnächst
-- 🗑️ **Müllabfuhr** – Abholplan mit Kalender, „Wer ist dran?“-Rotation, **Bestätigungsfeld „Rausgestellt von …“** für alle sichtbar
-- 📅 **Abfallkalender hochladen** – jede:r kann den .ics-Kalender der Stadt hochladen und festlegen, für wen er gilt (ganzes Haus, nur ich, bestimmte Personen)
-- 🔔 **Push-Erinnerungen** – z. B. am Vorabend um 18 Uhr: „Gelber Sack rausstellen – du bist dran!“, mit Nachfassen, falls noch niemand bestätigt hat, und Button „✓ Rausgestellt“ direkt in der Mitteilung
-- 📌 **Social Hub** – Beiträge mit **Fotos & Videos**, **@Markierungen**, **Sprachnachrichten**, Umfragen und Ereignisse mit Zu-/Absage; Likes, Emoji-Reaktionen und Kommentare
-- 🌗 Hell/Dunkel, offline-fähig, installierbar als App (PWA)
+## 💡 Wofür ist die App hilfreich?
+
+In einem Haus mit mehreren Parteien oder einer WG gehen Absprachen schnell unter: Zettel im Treppenhaus werden übersehen, Chats sind unübersichtlich, und irgendwer vergisst immer die Mülltonne. Das Vermietertagebuch bringt alles an einen Ort, für alle sichtbar und immer aktuell.
+
+- 🤝 **Faires Miteinander:** Alle sehen, was ansteht und wer sich kümmert. Das vermeidet Missverständnisse und Streit.
+- ✅ **Nichts bleibt liegen:** Aufgaben werden verteilt, wiederholen sich automatisch und lassen sich abhaken.
+- 🗑️ **Nie wieder die Tonne vergessen:** Die App kennt die Abholtermine, weiß, wer dran ist, und erinnert rechtzeitig.
+- 💬 **Gemeinschaft stärken:** Neuigkeiten, Fotos, Umfragen und Ereignisse teilen, vom Grillabend bis zur Hausversammlung.
+- 🔔 **Immer informiert:** Push-Mitteilungen, auch wenn die App geschlossen ist. Jede:r stellt selbst ein, was ankommt.
+- 🛡️ **Privatsphäre:** Profil-PIN, ausblendbarer Online-Status und automatisches Löschen von Fotos und Videos nach 4 Wochen.
+
+Die gleiche Übersicht gibt es auch in der App unter **Haus → Über die App → Wofür ist die App hilfreich?**
+
+## ✨ Funktionen
+
+### ✅ Aufgaben
+- Aufgaben eintragen, zuweisen, wiederholen (täglich, wöchentlich, monatlich) und reihum weitergeben
+- Übersicht pro Person: überfällig, heute, demnächst
+- Private Aufgaben direkt aus dem Privatchat zuteilen
+
+### 🗑️ Müllabfuhr
+- Abholplan mit Kalender und „Wer ist dran?“-Rotation
+- **Abfallkalender hochladen:** .ics-Kalender der Stadt importieren und festlegen, für wen er gilt
+- Tonnen als rausgestellt markieren, Reiter **„Erledigt“** mit allen rausgestellten Tonnen (ca. ein Jahr)
+- **Push-Erinnerungen** am Vorabend oder am Abholtag, mit Nachfassen und Knopf „✓ Rausgestellt“ direkt in der Mitteilung
+
+### 📌 Social Hub
+- Beiträge mit Text, **Fotos, Videos (bis 1 Minute) und GIFs**
+- **Umfragen** (auch Mehrfachauswahl) und **Ereignisse** mit Zu-/Absage und Kalender-Export
+- **Sprachnachrichten** als Beitrag
+- Likes, Emoji-Reaktionen und **Kommentare** mit Antworten, Likes, Reaktionen, **Stickern und GIFs**
+- **@Name** markiert eine Person, **@everyone** alle im Haus
+- Beiträge oben anheften
+
+### 💬 Privatchats
+- Direkt mit einzelnen Mitbewohner:innen schreiben
+- **Sprachnachrichten** (gedrückt halten, nach oben wischen zum Einrasten, nach links zum Abbrechen)
+- **Fotos, Videos und GIFs** senden, GIF-Suche eingebaut
+- **Eigene Sticker** aus Fotos erstellen: frei ausschneiden (mit Lupe), automatisch ausschneiden per KI direkt auf dem Gerät oder das ganze Bild verwenden
+- Sticker und GIFs aus der Handy-Tastatur
+- Auf Nachrichten antworten, Aufgaben zuteilen
+
+### 👥 Haus & Profile
+- Profile mit Foto oder Emoji, Spitznamen und Etage
+- **Profil-PIN** (4 bis 8 Ziffern) schützt vor versehentlichem Profilwechsel
+- Online-Status, auf Wunsch ausblendbar
+- Einladen per Link, Backup herunterladen und wiederherstellen
+
+### 💡 Wünsche & Anregungen
+- Bugs melden und Wünsche äußern, mit „👍 Ich auch“
+- Die zuständige Person setzt den Status (Offen, In Arbeit, Erledigt), die meldende Person bekommt Bescheid
+
+### 📰 Neues
+- Kachel auf der Startseite mit allen Neuigkeiten zur App (Neue Funktionen, Wichtiges, Bug-Fixes), auf Wunsch per Push
+
+### 🎨 Und außerdem
+- Hell/Dunkel und mehrere Farbschemas, saisonale Extras (z. B. Schneefall und Weihnachtsmützen im Dezember)
+- Navigationsleiste unten (Handy) bzw. senkrecht rechts (iPad, Tablet, PC)
+- Offline-fähig, installierbar als App (PWA)
+- Fotos und Videos werden nach **4 Wochen automatisch gelöscht**, das spart Speicher
 
 ---
 
@@ -83,21 +137,31 @@ Ohne diesen Schritt verschickt die GitHub Action Mitteilungen alle 5 Minuten. Mi
    - Variable: `WORKER_ENABLED` = `true`
 5. Workflow **„Sofort-Push veröffentlichen“** starten. Die Worker-Adresse aus dem Protokoll in `js/config.js` bei `PUSH_WORKER_URL` eintragen.
 
+## 6. GIF-Suche (GIPHY, kostenlos)
+
+Ohne diesen Schritt können GIFs aus den eigenen Fotos und aus der Tastatur gesendet werden. Für die eingebaute GIF-Suche:
+
+1. Auf <https://developers.giphy.com> ein kostenloses Konto anlegen → **Create an App → API** → den API-Schlüssel kopieren.
+2. Cloudflare → **Workers & Pages → vermietertagebuch-push → Settings → Variables and Secrets → Add** → Typ **Secret**, Name `GIPHY_API_KEY`, Wert = der Schlüssel → speichern.
+
+Der Schlüssel liegt damit nur beim Cloudflare Worker (Endpunkt `GET /gifs?q=…`) und gelangt nie in die öffentliche App.
+
 ## Aufbau
 
 | Datei | Inhalt |
 | --- | --- |
 | `index.html` | Grundgerüst, SVG-Filter für die Glas-Lichtbrechung |
 | `css/style.css` | Liquid-Glass-Designsystem (Hell/Dunkel) |
-| `js/app.js` | Ansichten, Tab-Leiste mit ziehbarer Glas-Linse, Sheets, Aufnahme |
+| `js/app.js` | Ansichten, Tab-Leiste mit ziehbarer Glas-Linse, Sheets, Aufnahme, Sticker, GIF-Auswahl |
+| `js/news.js` | Meldungen für „Neues“ (neue Meldung = Push an alle) |
 | `js/store.js` | Datenschicht: lokal (localStorage) oder Firebase Firestore |
 | `js/trash-logic.js` | Abholtermine, Rotation, Erinnerungslogik (App **und** Server) |
 | `js/ics.js` | iCalendar Import/Export |
-| `js/media.js` | Fotos verkleinern, Videos/Fotos stückweise speichern & laden |
-| `scripts/send-reminders.mjs` | Push-Versand alle 5 Min. & Müll-Erinnerungen (GitHub Action) |
-| `push-worker/` | Sofort-Push (Cloudflare Worker, Web Push mit WebCrypto) |
+| `js/media.js` | Fotos verkleinern, Videos verkleinern/kürzen, GIFs, stückweise speichern & laden |
+| `scripts/send-reminders.mjs` | Push-Versand alle 5 Min., Müll-Erinnerungen, Aufräumen alter Fotos/Videos (GitHub Action) |
+| `push-worker/` | Sofort-Push (Cloudflare Worker, Web Push mit WebCrypto) und GIF-Suche |
 | `sw.js` | Offline-Cache, Push-Empfang, „✓ Rausgestellt“ aus der Mitteilung |
 
-Sprachnachrichten (ca. 32 kbit/s, max. ~2–3 Minuten), Fotos (automatisch auf max. 1600 px verkleinert) und Videos (bis 20 MB, in ~1-MB-Stücken) werden direkt in Firestore gespeichert – Firebase Storage (kostenpflichtiger Tarif) ist nicht nötig. Der kostenlose Firestore-Tarif bietet 1 GB Speicher; für viele lange Videos reicht das irgendwann nicht mehr – also lieber kurze Clips teilen.
+Sprachnachrichten (ca. 32 kbit/s, max. ~2–3 Minuten), Fotos (automatisch auf max. 1600 px verkleinert), GIFs und Videos (bis 1 Minute; größere oder längere Videos werden im Browser auf 720p verkleinert bzw. auf 1 Minute gekürzt) werden in ~1-MB-Stücken direkt in Firestore gespeichert. Firebase Storage (kostenpflichtiger Tarif) ist nicht nötig. Damit der kostenlose Firestore-Speicher (1 GB) reicht, löscht die GitHub Action Fotos und Videos nach **4 Wochen** automatisch; Texte bleiben erhalten.
 
 **Tipp fürs iPhone:** Damit Android-Geräte die Videos abspielen können, unter *Einstellungen → Kamera → Formate* „Maximale Kompatibilität“ wählen (sonst nimmt das iPhone in HEVC auf).
