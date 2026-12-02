@@ -9,10 +9,7 @@ export const NEWS = [
     date: '2026-12-02',
     label: '✨ Neue Funktionen',
     items: [
-      { icon: '🎞️', title: 'GIFs senden', text: 'Ab sofort kannst du GIFs verschicken. Such dir einfach das passende GIF über die GIF-Suche aus, nimm eins aus deiner Handygalerie oder füge es direkt aus deiner Handy-Tastatur ein. So geht es überall:' },
-      { icon: '💬', title: 'In Privatchats', text: 'Tippe unten im Chat auf den GIF-Knopf neben dem Sticker-Symbol. GIFs aus deiner Galerie kannst du auch über den Foto-Knopf senden.' },
-      { icon: '📌', title: 'In Beiträgen im Social Hub', text: 'Beim Erstellen eines Beitrags auf „GIF“ tippen. GIFs aus deiner Galerie gehen auch über „Fotos / Videos“, zusammen mit Fotos und Videos im selben Beitrag.' },
-      { icon: '🗨️', title: 'In Kommentaren', text: 'In den Kommentaren eines Beitrags auf den GIF-Knopf neben dem Sticker-Symbol tippen und mit einem GIF antworten.' },
+      { icon: '🎞️', title: 'GIFs senden', text: 'Ab sofort kannst du GIFs verschicken. Such dir das passende GIF über die GIF-Suche aus, nimm eins aus deiner Handygalerie oder füge es direkt aus deiner Handy-Tastatur ein. Im Privatchat tippst du unten auf den GIF-Knopf neben dem Sticker-Symbol, GIFs aus deiner Galerie gehen dort auch über den Foto-Knopf. Beim Erstellen eines Beitrags im Social Hub tippst du auf „GIF“ oder fügst GIFs aus deiner Galerie über „Fotos / Videos“ hinzu, auch zusammen mit Fotos und Videos. Und in den Kommentaren eines Beitrags antwortest du über den GIF-Knopf neben dem Sticker-Symbol mit einem GIF.' },
     ],
   },
   {
