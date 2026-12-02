@@ -13,6 +13,14 @@ export const NEWS = [
     ],
   },
   {
+    id: '2026-12-02-fixes',
+    date: '2026-12-02',
+    label: '🛠️ Bug-Fixes',
+    items: [
+      { icon: '➕', title: 'Mehr Platz im Privatchat', text: 'Foto oder Video, GIF, Sticker und Aufgabe zuteilen findest du jetzt gesammelt hinter dem neuen Plus-Knopf unten links im Chat. Einfach antippen und auswählen, was du senden möchtest. So hat das Eingabefeld für deine Nachrichten deutlich mehr Platz.' },
+    ],
+  },
+  {
     id: '2026-11-30-fixes',
     date: '2026-11-30',
     label: '🛠️ Bug-Fixes',
