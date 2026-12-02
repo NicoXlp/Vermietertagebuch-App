@@ -2121,3 +2121,7 @@ html.xmas .profile-photo .av::before, html.xmas .profile-view .av::before { disp
 .about-sec h3 { margin: 0 0 6px; font-size: 16px; }
 .about-sec p { margin: 0; line-height: 1.5; color: var(--text-2); }
 .about-sec ul { margin: 8px 0 0; padding-left: 20px; color: var(--text-2); line-height: 1.5; }
+
+/* GIF in Kommentaren: Abstand zum Namen, damit Emojis im Namen nicht verdeckt werden */
+.bubble.stk .who { line-height: 1.35; }
+.c-gif { margin-top: 8px; }
