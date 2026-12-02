@@ -44,6 +44,18 @@ Die gleiche Übersicht gibt es auch in der App unter **Haus → Über die App �
 - Sticker und GIFs aus der Handy-Tastatur
 - Auf Nachrichten antworten, Aufgaben zuteilen
 
+### 🎞️ GIFs
+- **Überall möglich:** in Privatchats, in Beiträgen im Social Hub und in Kommentaren
+- **GIF-Suche** (GIPHY) direkt in der App, ohne Suchbegriff erscheinen angesagte GIFs
+- **GIFs aus der Handygalerie:** bleiben animiert, auch wenn die Galerie sie als „Foto“ ausgibt (erkannt am Dateiinhalt)
+- **GIFs aus der Handy-Tastatur** einfügen, z. B. über Gboard
+- So geht's:
+  - **Privatchat:** GIF-Knopf neben dem Sticker-Symbol; Galerie-GIFs auch über den Foto-Knopf
+  - **Beitrag:** beim Erstellen auf „GIF“ tippen; Galerie-GIFs auch über „Fotos / Videos“, gemischt mit Fotos und Videos
+  - **Kommentar:** GIF-Knopf neben dem Sticker-Symbol
+- **Speicher:** GIFs aus der Suche werden nur als Link gespeichert und kosten praktisch keinen Platz. GIFs aus der Galerie oder Tastatur werden wie Fotos gespeichert (max. 12 MB) und nach 4 Wochen automatisch gelöscht.
+- Die Suche läuft über den Cloudflare Worker, damit der GIPHY-Schlüssel geheim bleibt (Einrichtung siehe [Abschnitt 6](#6-gif-suche-giphy-kostenlos)).
+
 ### 👥 Haus & Profile
 - Profile mit Foto oder Emoji, Spitznamen und Etage
 - **Profil-PIN** (4 bis 8 Ziffern) schützt vor versehentlichem Profilwechsel
