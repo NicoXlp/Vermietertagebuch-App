@@ -2125,3 +2125,27 @@ html.xmas .profile-photo .av::before, html.xmas .profile-view .av::before { disp
 /* GIF in Kommentaren: Abstand zum Namen, damit Emojis im Namen nicht verdeckt werden */
 .bubble.stk .who { line-height: 1.35; }
 .c-gif { margin-top: 8px; }
+
+/* ─── Privatchat: Extras hinter einem „+“-Knopf ─────────────────────────── */
+.dm-plus-wrap { position: relative; flex: none; }
+.dm-bar .dm-plus svg { transition: transform .22s ease; }
+.dm-bar .dm-plus.open svg { transform: rotate(45deg); }
+.dm-plus-menu {
+  position: absolute; left: 0; bottom: calc(100% + 10px); z-index: 20; min-width: 210px; padding: 6px;
+  display: grid; gap: 2px; border-radius: 20px;
+  background: color-mix(in srgb, var(--glass-bg-strong) 35%, var(--bg));
+  border: 1px solid color-mix(in srgb, var(--text) 10%, transparent);
+  -webkit-backdrop-filter: blur(24px) saturate(180%); backdrop-filter: blur(24px) saturate(180%);
+  box-shadow: var(--glass-shadow), var(--glass-inner);
+  transform-origin: 22px 100%; animation: dmMenuIn .18s cubic-bezier(.2, .9, .3, 1.2);
+}
+.dm-plus-menu[hidden] { display: none; }
+.dm-mi {
+  display: flex; align-items: center; gap: 12px; width: 100%; padding: 11px 12px; border: 0; border-radius: 14px;
+  background: none; color: var(--text); font: inherit; font-size: 15px; font-weight: 600; text-align: left; cursor: pointer;
+}
+.dm-mi:active, .dm-mi:hover { background: var(--fill); }
+.dm-mi svg { width: 22px; height: 22px; flex: none; color: var(--accent); }
+.dm-mi .gif-ico { box-sizing: border-box; width: 22px; min-width: 22px; height: 16px; padding: 0; font-size: 8px; flex: none; color: var(--accent); }
+@keyframes dmMenuIn { from { opacity: 0; transform: scale(.85) translateY(6px); } }
+@media (prefers-reduced-motion: reduce) { .dm-plus-menu { animation: none; } }
