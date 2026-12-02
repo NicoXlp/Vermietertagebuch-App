@@ -5,6 +5,14 @@
 // Bitte keine Browser-APIs hier verwenden.
 export const NEWS = [
   {
+    id: '2026-12-02-neu-gifs',
+    date: '2026-12-02',
+    label: '✨ Neue Funktionen',
+    items: [
+      { icon: '🎞️', title: 'GIFs senden', text: 'Ab sofort kannst du GIFs verschicken: in Privatchats, in Beiträgen im Social Hub und als Kommentar. Tippe einfach auf den GIF-Knopf und such dir das passende GIF aus oder nimm eins aus deinen eigenen Fotos. GIFs aus deiner Handy-Tastatur funktionieren auch.' },
+    ],
+  },
+  {
     id: '2026-11-30-fixes',
     date: '2026-11-30',
     label: '🛠️ Bug-Fixes',
