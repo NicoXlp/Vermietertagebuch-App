@@ -4137,7 +4137,7 @@ function gifPicker(onGif) {
             gif: { kind: 'gif', url: g.url, w: +g.w || 1, h: +g.h || 1, still: g.still || '' },
           }));
           grid.innerHTML = items.length
-            ? items.map((x, i) => `<button type="button" class="gif-cell" data-gi="${i}" style="aspect-ratio:${x.tw}/${x.th}" aria-label="GIF auswählen"><img alt="" loading="lazy" src="${esc(x.thumb)}"></button>`).join('')
+            ? items.map((x, i) => `<button type="button" class="gif-cell" data-gi="${i}" aria-label="GIF auswählen"><img alt="" loading="lazy" src="${esc(x.thumb)}"></button>`).join('')
             : '<p class="muted center">Keine GIFs gefunden 🤷</p>';
         } catch { if (my === seq) grid.innerHTML = '<p class="muted center">Die GIF-Suche ist gerade nicht verfügbar 😕<br>Du kannst aber GIFs aus deinen Fotos senden.</p>'; }
       };

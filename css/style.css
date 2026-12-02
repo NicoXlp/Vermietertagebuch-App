@@ -2149,3 +2149,9 @@ html.xmas .profile-photo .av::before, html.xmas .profile-view .av::before { disp
 .dm-mi .gif-ico { box-sizing: border-box; width: 22px; min-width: 22px; height: 16px; padding: 0; font-size: 8px; flex: none; color: var(--accent); }
 @keyframes dmMenuIn { from { opacity: 0; transform: scale(.85) translateY(6px); } }
 @media (prefers-reduced-motion: reduce) { .dm-plus-menu { animation: none; } }
+
+/* GIF-Auswahl: gleichmäßiges Raster, alle Kacheln gleich groß und bündig */
+.gif-grid { column-count: auto; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; align-content: start; }
+@media (min-width: 600px) { .gif-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.gif-grid > p, .gif-grid > .spinner { grid-column: 1 / -1; }
+.gif-cell { margin: 0; aspect-ratio: 4 / 3; }
