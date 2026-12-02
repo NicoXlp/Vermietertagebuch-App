@@ -7,7 +7,7 @@ import * as CONFIG from './config.js';
 const FIREBASE_CONFIG = CONFIG.FIREBASE_CONFIG ?? null;
 const VAPID_PUBLIC_KEY = CONFIG.VAPID_PUBLIC_KEY ?? null;
 const PUSH_WORKER_URL = CONFIG.PUSH_WORKER_URL ?? null;
-import { prepareFile, uploadMedia, loadMediaURL, cachedURL, removeMedia, primeMediaAudio, MAX_ITEMS } from './media.js';
+import { prepareFile, uploadMedia, loadMediaURL, cachedURL, removeMedia, primeMediaAudio, isGifFile, MAX_ITEMS } from './media.js';
 import {
   pad, iso, parseISO, addDays, daysBetween, binDates, binWho as binWhoRaw, doneInfo, binAppliesTo, binColorFor,
   dueReminders, reminderText, DEFAULT_PREFS, EVENT_TYPES,
@@ -2429,8 +2429,10 @@ function chatSheet(id) {
       };
       const imgFiles = (dt) => [...(dt?.files || [])].filter((x) => x.type.startsWith('image/'));
       const sendFiles = (files) => files.slice(0, 4).forEach((x) => {
-        if (x.type === 'image/gif') return sendGifFile(x);
-        const u = URL.createObjectURL(x); sendKbSticker(u).finally(() => setTimeout(() => URL.revokeObjectURL(u), 4000));
+        isGifFile(x).then((gif) => {
+          if (gif) return sendGifFile(x);
+          const u = URL.createObjectURL(x); sendKbSticker(u).finally(() => setTimeout(() => URL.revokeObjectURL(u), 4000));
+        });
       });
       ta.addEventListener('beforeinput', (e) => {
         const files = imgFiles(e.dataTransfer);
@@ -4078,16 +4080,16 @@ const GIF_LABEL = '<span class="gif-ico" aria-hidden="true">GIF</span>';
 /** Datei-Auswahl nur für GIFs öffnen (muss direkt aus einem Antippen kommen) */
 function pickGifFile(onFile) {
   const inp = document.createElement('input');
-  inp.type = 'file'; inp.accept = 'image/gif';
+  inp.type = 'file'; inp.accept = 'image/gif,image/*';
   inp.onchange = () => { const f = inp.files?.[0]; if (f) onFile(f); };
   inp.click();
 }
 /** Ist das eingefügte Bild ein GIF? → als Datei zurückgeben (sonst null) */
 async function gifFromSrc(src) {
   try {
-    if (!/^(blob:|data:image\/gif)/.test(src) && !/\.gif(\?|$)/i.test(src)) return null;
+    if (!/^(blob:|data:image\/)/.test(src) && !/\.gif(\?|$)/i.test(src)) return null;
     const b = await (await fetch(src)).blob();
-    return b.type === 'image/gif' ? new File([b], 'tastatur.gif', { type: 'image/gif' }) : null;
+    return (await isGifFile(b)) ? new File([b], 'tastatur.gif', { type: 'image/gif' }) : null;
   } catch { return null; }
 }
 /** GIF-Datei hochladen → Metadaten (wie Fotos, wird nach 4 Wochen gelöscht) */
@@ -4147,7 +4149,7 @@ function attachStickerInput(el, onSticker, onGif) {
     try { onSticker(await imageToSticker(src)); } catch (err) { console.error(err); toast('⚠️ Der Sticker konnte nicht gesendet werden'); } finally { if (revoke) setTimeout(() => URL.revokeObjectURL(src), 4000); }
   };
   const imgFiles = (dt) => [...(dt?.files || [])].filter((x) => x.type.startsWith('image/'));
-  const sendFiles = (files) => files.slice(0, 4).forEach((x) => (onGif && x.type === 'image/gif' ? onGif(x) : send(URL.createObjectURL(x), true)));
+  const sendFiles = (files) => files.slice(0, 4).forEach(async (x) => (onGif && (await isGifFile(x)) ? onGif(x) : send(URL.createObjectURL(x), true)));
   el.addEventListener('beforeinput', (e) => { const f = imgFiles(e.dataTransfer); if (f.length) { e.preventDefault(); sendFiles(f); } });
   el.addEventListener('paste', (e) => {
     e.preventDefault();

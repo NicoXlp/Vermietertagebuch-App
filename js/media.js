@@ -118,11 +118,23 @@ export async function shrinkVideo(file, { maxSec = MAX_VIDEO_SEC, maxSide = 1280
   }
 }
 
+/** Ist die Datei ein GIF? (Typ-Angabe oder die ersten Bytes) */
+export async function isGifFile(file) {
+  if (file.type === 'image/gif') return true;
+  if (file.type && !file.type.startsWith('image/') && file.type !== 'application/octet-stream') return false;
+  try {
+    const h = new Uint8Array(await file.slice(0, 6).arrayBuffer());
+    return String.fromCharCode(...h).startsWith('GIF8');
+  } catch { return false; }
+}
+
 /** Datei auswählen → vorbereitetes Medium {kind, blob, mime, w, h, dur, thumb, poster, preview} */
 export async function prepareFile(file, { onProgress } = {}) {
-  // GIFs unverändert übernehmen, damit sie sich weiter bewegen
-  if (file.type === 'image/gif') {
+  // GIFs unverändert übernehmen, damit sie sich weiter bewegen. Erkannt am Dateiinhalt („GIF87a“/„GIF89a“),
+  // weil manche Galerien GIFs ohne oder mit falscher Typ-Angabe liefern.
+  if (await isGifFile(file)) {
     if (file.size > MAX_GIF_MB * 1048576) throw new Error(`Das GIF ist zu groß (${(file.size / 1048576).toFixed(0)} MB, max. ${MAX_GIF_MB} MB)`);
+    if (file.type !== 'image/gif') file = new File([file], (file.name || 'bild').replace(/\.[^.]*$/, '') + '.gif', { type: 'image/gif' });
     const url = URL.createObjectURL(file);
     const img = await loadImage(url);
     const w = img.naturalWidth, h = img.naturalHeight;
