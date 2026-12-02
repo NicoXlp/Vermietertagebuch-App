@@ -2387,10 +2387,15 @@ function chatSheet(id) {
       <div class="dm-list" id="dmlist"></div>
       <div class="dm-replybar" id="dm-rb" hidden></div>
       <form class="composer dm-bar" id="dmf">
-        <button type="button" class="icon-btn dm-tool" id="dm-task" aria-label="Aufgabe zuteilen" title="Aufgabe zuteilen">${I.tasks}</button>
-        <label class="icon-btn dm-tool" id="dm-photo" aria-label="Foto oder Video senden" title="Foto oder Video senden">${I.photo}<input type="file" id="dm-file" accept="image/*,video/*" multiple hidden></label>
-        <button type="button" class="icon-btn dm-tool" id="dm-stk" aria-label="Sticker senden" title="Sticker">${I.sticker}</button>
-        <button type="button" class="icon-btn dm-tool dm-gif" id="dm-gif" aria-label="GIF senden" title="GIF">${GIF_LABEL}</button>
+        <div class="dm-plus-wrap">
+          <button type="button" class="icon-btn dm-tool dm-plus" id="dm-plus" aria-label="Mehr senden" aria-expanded="false" aria-controls="dm-menu" title="Mehr">${I.plus}</button>
+          <div class="dm-plus-menu" id="dm-menu" role="menu" hidden>
+            <label class="dm-mi" id="dm-photo" role="menuitem">${I.photo}<span>Foto oder Video</span><input type="file" id="dm-file" accept="image/*,video/*" multiple hidden></label>
+            <button type="button" class="dm-mi" id="dm-gif" role="menuitem">${GIF_LABEL}<span>GIF</span></button>
+            <button type="button" class="dm-mi" id="dm-stk" role="menuitem">${I.sticker}<span>Sticker</span></button>
+            <button type="button" class="dm-mi" id="dm-task" role="menuitem">${I.tasks}<span>Aufgabe zuteilen</span></button>
+          </div>
+        </div>
         <div id="dmt" class="dm-input" contenteditable="true" role="textbox" aria-multiline="true" spellcheck="true" autocapitalize="sentences" data-ph="Nachricht …" aria-label="Nachricht an ${esc(dn(id))}"></div>
         <button type="button" class="send" id="dm-mic" aria-label="Sprachnachricht aufnehmen">${I.mic}</button>
         <button type="submit" class="send" id="dm-send" aria-label="Senden" hidden>${I.send}</button>
@@ -2483,6 +2488,13 @@ function chatSheet(id) {
       });
       $('#dm-stk', f).onclick = () => stickerPanel(id, replyData(), () => { setReply(null); setTimeout(() => { list.scrollTop = list.scrollHeight; }, 80); });
       $('#dm-photo', f).addEventListener('pointerdown', primeMediaAudio);
+      // „+“-Knopf: Foto/Video, GIF, Sticker und Aufgabe in einem kleinen Menü
+      const plus = $('#dm-plus', f), menu = $('#dm-menu', f);
+      const setMenu = (open) => { menu.hidden = !open; plus.classList.toggle('open', open); plus.setAttribute('aria-expanded', String(open)); };
+      plus.onclick = () => { haptic(6); setMenu(menu.hidden); };
+      menu.addEventListener('click', () => setTimeout(() => setMenu(false), 0)); // nach der Auswahl schließen (Dateiauswahl öffnet trotzdem)
+      api.el.addEventListener('pointerdown', (e) => { if (!menu.hidden && !e.target.closest('.dm-plus-wrap')) setMenu(false); });
+      ta.addEventListener('focus', () => setMenu(false));
       const sendGif = (g, ex = replyData()) => {
         sendDm(id, { media: [g], ...ex }, { pushBody: '🎞️ GIF' });
         setReply(null);
