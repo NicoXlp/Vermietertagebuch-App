@@ -175,6 +175,7 @@ const state = {
   taskView: 'open',
   taskPerson: 'all',
   feedFilter: 'all',
+  feedLimit: 25,
   binScope: LS.get('binScope', 'mine'),
   binView: LS.get('binView', 'next'),
   calMonth: null,
@@ -395,6 +396,19 @@ function toast(msg, ms = 2600) {
   $('#toasts').appendChild(t);
   setTimeout(() => { t.classList.add('out'); setTimeout(() => t.remove(), 350); }, ms);
 }
+
+/* ─── Fehlerschutz: Fehler abfangen, merken (für die Fehlersuche) und die App weiterlaufen lassen ─── */
+let lastErrToast = 0;
+function reportError(e, where = '') {
+  const msg = `${where ? where + ': ' : ''}${e?.message || e}`.slice(0, 200);
+  console.error(where, e);
+  try { const log = LS.get('errlog', []); log.unshift({ at: Date.now(), msg }); LS.set('errlog', log.slice(0, 20)); } catch { /* egal */ }
+  // höchstens alle 30 s ein Hinweis, damit nichts nervt
+  if (Date.now() - lastErrToast > 30000 && state.ready) { lastErrToast = Date.now(); toast('⚠️ Da ist etwas schiefgelaufen, die App läuft aber weiter', 3500); }
+}
+const harmless = (m) => /ResizeObserver loop|Script error\.?$|AbortError|NotAllowedError|The play\(\) request|Load failed|Failed to fetch|NetworkError|network|offline|unavailable|QuotaExceeded|cancel/i.test(String(m || ''));
+addEventListener('error', (e) => { if (!harmless(e.message)) reportError(e.error || e.message, 'Fehler'); });
+addEventListener('unhandledrejection', (e) => { const r = e.reason; if (!harmless(r?.message || r) && !harmless(r?.name)) reportError(r, 'Async'); e.preventDefault?.(); });
 
 /** Toast mit Fortschritt (z. B. Video verkleinern), bleibt bis done() */
 function progressToast(label) {
@@ -1098,9 +1112,14 @@ function renderNow(animate) {
   syncViewportDiag();
   markChatTasksPrivate();
   const v = $('#view');
-  const html = VIEWS[state.tab]();
+  let html;
+  try { html = VIEWS[state.tab](); } catch (e) {
+    // Ein Fehler in einer Ansicht darf nie die ganze App lahmlegen
+    reportError(e, `Ansicht ${state.tab}`);
+    html = `<div class="card empty" style="margin-top:24px"><div class="big">😕</div>Diese Seite konnte gerade nicht angezeigt werden.<br><button class="btn primary" style="margin-top:12px" onclick="location.reload()">Neu laden</button></div>`;
+  }
   // Unveränderter Inhalt → Seite stehen lassen (spart das komplette Neu-Aufbauen samt Glas-Effekten)
-  if (!animate && html === lastViewHtml && v.firstChild) { syncTabbar(); syncSnow(); sheets.forEach((s) => s.refresh?.(s)); return; }
+  if (!animate && html === lastViewHtml && v.firstChild) { syncTabbar(); syncSnow(); refreshSheets(); return; }
   lastViewHtml = html;
   v.innerHTML = html;
   const ns = $('.news-scroll', v);
@@ -1111,7 +1130,11 @@ function renderNow(animate) {
   hydrateMedia();
   settleSegs(v);
   if ($('.xegg', v)) requestAnimationFrame(() => placeXmasEgg(v)); // erst messen, wenn der Browser ohnehin fertig gelayoutet hat
-  sheets.forEach((s) => s.refresh?.(s));
+  refreshSheets();
+}
+/** Offene Fenster aktualisieren – ein Fehler in einem Fenster stört die anderen nicht */
+function refreshSheets() {
+  for (const s of [...sheets]) { try { s.refresh?.(s); } catch (e) { reportError(e, 'Fenster'); } }
 }
 /** Handys: Easter Egg genau mittig in die Lücke zwischen Namensende und Knöpfen setzen (falls genug Platz) */
 function placeXmasEgg(v = $('#view')) {
@@ -2135,7 +2158,8 @@ const VIEWS = {
         <button class="mic-btn" data-act="compose" data-v="photo" aria-label="Foto oder Video posten">${I.photo}</button>
         <button class="mic-btn" data-act="compose" data-v="voice" aria-label="Sprachnachricht aufnehmen">${I.mic}</button>
       </div>
-      <div class="stack">${list.length ? list.map((p) => postCard(p)).join('') : `<div class="card empty"><div class="big">📌</div>Hier ist noch nichts. Mach den Anfang!</div>`}</div>`;
+      <div class="stack">${list.length ? list.slice(0, state.feedLimit).map((p) => postCard(p)).join('') : `<div class="card empty"><div class="big">📌</div>Hier ist noch nichts. Mach den Anfang!</div>`}</div>
+      ${list.length > state.feedLimit ? `<button class="btn block feed-more" data-act="feed-more">Ältere Beiträge anzeigen (${list.length - state.feedLimit})</button>` : ''}`;
   },
 
   house() {
@@ -2294,14 +2318,17 @@ function dmFeedbackCard(m) {
 }
 
 function dmMessagesHtml(id, ui = {}) {
-  const list = dmWith(id);
+  const all = dmWith(id);
+  // Lange Chats: nur die letzten Nachrichten zeichnen (schneller), ältere auf Wunsch nachladen
+  const list = all.length > (ui.limit || 80) ? all.slice(-(ui.limit || 80)) : all;
+  const more = all.length - list.length;
   if (!list.length) {
     return `<div class="empty dm-empty">${avatar(id, 64)}<p>Schreib ${esc(dn(id))} die erste Nachricht 👋</p>
       <p class="small muted">Nur ihr beide seht diesen Chat.</p></div>`;
   }
   let day = '';
   const lastMine = [...list].reverse().find((m) => m.author === state.me);
-  return list.map((m) => {
+  return (more ? `<button type="button" class="dm-more" data-dm-more>Ältere Nachrichten anzeigen (${more})</button>` : '') + list.map((m) => {
     const mine = m.author === state.me;
     const d = iso(new Date(m.createdAt));
     const sep = d !== day ? `<div class="dm-day">${esc(fmtDay(d))}</div>` : '';
@@ -2519,6 +2546,7 @@ function chatSheet(id) {
       // Tippen auf eine Antwort → zur zitierten Nachricht springen
       let swiped = false;
       const jumpTo = (mid) => {
+        if (!$(`[data-mid="${CSS.escape(mid)}"]`, list)) { ui.limit = 100000; paint(); } // ältere Nachricht → alles laden
         const t = $(`[data-mid="${CSS.escape(mid)}"]`, list);
         if (!t) return toast('Die Nachricht gibt es nicht mehr');
         t.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -2533,6 +2561,12 @@ function chatSheet(id) {
         openMenu(msg.dataset.mid);
       });
       list.addEventListener('click', async (e) => {
+        if (e.target.closest('[data-dm-more]')) {
+          const h = list.scrollHeight, y = list.scrollTop;
+          ui.limit = (ui.limit || 80) + 80; paint();
+          list.scrollTop = y + (list.scrollHeight - h); // Position halten
+          return;
+        }
         if (swiped) { swiped = false; return; }
         if (Date.now() - lpAt < 450 && !e.target.closest('.dm-actions')) return;
         const cp = e.target.closest('[data-copy]');
@@ -5116,7 +5150,8 @@ const ACTIONS = {
       }),
     });
   },
-  'feed-filter': (d) => { state.feedFilter = d.v; renderNow(false); },
+  'feed-filter': (d) => { state.feedFilter = d.v; state.feedLimit = 25; renderNow(false); },
+  'feed-more': () => { state.feedLimit += 25; renderNow(false); },
   compose: (d) => composeSheet(d.v),
   like: (d) => toggleLike(d.id),
   react: (d) => react(d.id, d.e),

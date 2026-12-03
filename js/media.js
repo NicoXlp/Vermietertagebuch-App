@@ -228,24 +228,39 @@ export async function uploadMedia(store, item, { id, author, onProgress } = {}) 
   };
 }
 
-const urlCache = new Map();
+// Geladene Fotos/Videos als Blob-URLs zwischenspeichern – aber begrenzt, sonst läuft auf dem
+// iPhone irgendwann der Speicher voll und die App wird neu geladen („stürzt ab“).
+const urlCache = new Map(); // id → { url, size }
 const pendingLoads = new Map();
+const CACHE_MAX_BYTES = 120 * 1048576;
+let cacheBytes = 0;
+function remember(id, url, size) {
+  urlCache.set(id, { url, size });
+  cacheBytes += size;
+  for (const [k, v] of urlCache) {
+    if (cacheBytes <= CACHE_MAX_BYTES || k === id) break;
+    // Älteste zuerst freigeben (Bilder im Bild bleiben sichtbar, nur neu laden braucht wieder einen Abruf)
+    urlCache.delete(k); cacheBytes -= v.size;
+    setTimeout(() => URL.revokeObjectURL(v.url), 60000);
+  }
+}
 /** Lädt ein Medium und liefert eine abspielbare URL (Blob-URL, gecacht) */
 export function loadMediaURL(store, meta) {
-  if (urlCache.has(meta.id)) return Promise.resolve(urlCache.get(meta.id));
+  const hit = urlCache.get(meta.id);
+  if (hit) { urlCache.delete(meta.id); urlCache.set(meta.id, hit); return Promise.resolve(hit.url); } // zuletzt benutzt nach hinten
   if (pendingLoads.has(meta.id)) return pendingLoads.get(meta.id);
   const p = (async () => {
     const parts = await Promise.all(Array.from({ length: meta.chunks }, (_, i) => store.get('chunks', `${meta.id}_${i}`)));
     if (parts.some((x) => !x)) throw new Error('Datei nicht (mehr) vorhanden');
     const blob = new Blob(parts.map((x) => b64ToBytes(x.data)), { type: meta.mime });
     const url = URL.createObjectURL(blob);
-    urlCache.set(meta.id, url);
+    remember(meta.id, url, blob.size);
     return url;
   })().finally(() => pendingLoads.delete(meta.id));
   pendingLoads.set(meta.id, p);
   return p;
 }
-export const cachedURL = (id) => urlCache.get(id);
+export const cachedURL = (id) => urlCache.get(id)?.url;
 
 export async function removeMedia(store, meta) {
   if (!meta?.chunks) return; // z. B. GIFs aus der GIF-Suche liegen nicht bei uns
