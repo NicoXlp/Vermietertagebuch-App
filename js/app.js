@@ -413,10 +413,10 @@ function moreLess(key, total, step, { more = 'Mehr anzeigen', less = 'Weniger an
   return `<div class="more-less ${cls}">${total > n ? `<button type="button" class="btn sm" data-act="show-more" data-k="${esc(key)}" data-s="${step}">${more} (${total - n})</button>` : ''}${n > step ? `<button type="button" class="btn sm ghost" data-act="show-less" data-k="${esc(key)}">${less}</button>` : ''}</div>`;
 }
 /** Langer Text: gekürzt mit „Mehr anzeigen“, aufgeklappt mit „Weniger anzeigen“ */
-function longText(key, text, cls = 'post-text', limit = 320) {
+function longText(key, text, cls = 'post-text', limit = 320, bare = false) {
   const t = String(text || '');
   const long = t.length > limit || (t.match(/\n/g) || []).length > 7;
-  if (!long) return `<div class="${cls}">${richText(t)}</div>`;
+  if (!long) return bare ? richText(t) : `<div class="${cls}">${richText(t)}</div>`; // bare: ohne Hülle (normale Chatblase)
   const open = OPEN_TEXT.has(key);
   return `<div class="${cls} ${open ? '' : 'clamped'}">${richText(t)}</div><button type="button" class="link text-toggle" data-act="text-toggle" data-k="${esc(key)}">${open ? 'Weniger anzeigen' : 'Mehr anzeigen'}</button>`;
 }
@@ -2413,7 +2413,7 @@ function dmMessagesHtml(id, ui = {}) {
       : m.feedbackId ? dmFeedbackCard(m)
       : m.taskId ? dmTaskCard(m) + cap
         : m.media?.length || m.mediaExpired ? mediaGrid({ ...m, text: '' }) + cap
-          : longText(`m-${m.id}`, m.text, 'txt', 600);
+          : longText(`m-${m.id}`, m.text, 'txt dm-plain', 600, true);
     const q = m.replyTo ? state.messages.find((x) => x.id === m.replyTo) : null;
     const quote = m.replyTo ? `<button class="dm-quote" data-jump="${esc(m.replyTo)}"><b>${q ? esc(q.author === state.me ? 'Du' : dn(q.author)) : ''}</b><span>${q ? esc(dmPreview({ ...q, author: '' })) : 'Nachricht gelöscht'}</span></button>` : '';
     const reacts = Object.entries(m.reactions || {});

@@ -2169,3 +2169,6 @@ html.xmas .profile-photo .av::before, html.xmas .profile-view .av::before { disp
 .text-toggle { display: inline-block; margin-top: 4px; padding: 2px 0; font-size: 14px; font-weight: 650; color: var(--accent); background: none; border: 0; cursor: pointer; }
 .dm-more-row { display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; margin: 4px 0 12px; }
 .dm-more-row .dm-more { margin: 0; }
+
+/* Lange Chatnachricht (gekürzt): kein zusätzlicher Abstand nach oben */
+.dm-bubble > .txt.dm-plain { margin-top: 0; }
