@@ -2159,3 +2159,13 @@ html.xmas .profile-photo .av::before, html.xmas .profile-view .av::before { disp
 /* Schrittweises Nachladen (Social Hub, Chat) */
 .feed-more { margin-top: 12px; }
 .dm-more { display: block; margin: 4px auto 12px; padding: 8px 14px; border: 0; border-radius: 999px; background: var(--fill); color: var(--text-2); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+
+/* „Mehr anzeigen“ / „Weniger anzeigen“ */
+.more-less { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; margin: 10px 0 4px; }
+.more-less .btn.ghost { background: none; box-shadow: none; color: var(--text-2); }
+.more-less.c-more { margin: 4px 0 12px; }
+.clamped { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 6; line-clamp: 6; overflow: hidden; }
+.txt.clamped { -webkit-line-clamp: 8; line-clamp: 8; }
+.text-toggle { display: inline-block; margin-top: 4px; padding: 2px 0; font-size: 14px; font-weight: 650; color: var(--accent); background: none; border: 0; cursor: pointer; }
+.dm-more-row { display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; margin: 4px 0 12px; }
+.dm-more-row .dm-more { margin: 0; }

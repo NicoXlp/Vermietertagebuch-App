@@ -176,7 +176,6 @@ const state = {
   taskView: 'open',
   taskPerson: 'all',
   feedFilter: 'all',
-  feedLimit: 25,
   binScope: LS.get('binScope', 'mine'),
   binView: LS.get('binView', 'next'),
   calMonth: null,
@@ -396,6 +395,30 @@ function toast(msg, ms = 2600) {
   t.textContent = msg;
   $('#toasts').appendChild(t);
   setTimeout(() => { t.classList.add('out'); setTimeout(() => t.remove(), 350); }, ms);
+}
+
+/* ─── „Mehr anzeigen“ / „Weniger anzeigen“ ─────────────────────────────────
+   Lange Listen zeigen erst einen Teil, lange Texte werden gekürzt. Gemerkt wird je Liste/Text,
+   wie viel gerade aufgeklappt ist (nur für diese Sitzung). */
+const SHOWN = new Map();      // Listen-Schlüssel → Anzahl
+const OPEN_TEXT = new Set();  // aufgeklappte lange Texte
+/** Teil einer Liste: von vorne (from='start') oder die letzten (from='end') */
+function showPart(key, items, step, from = 'start') {
+  const n = Math.max(step, SHOWN.get(key) || step);
+  return from === 'end' ? items.slice(Math.max(0, items.length - n)) : items.slice(0, n);
+}
+function moreLess(key, total, step, { more = 'Mehr anzeigen', less = 'Weniger anzeigen', cls = '' } = {}) {
+  const n = Math.max(step, SHOWN.get(key) || step);
+  if (total <= step) return '';
+  return `<div class="more-less ${cls}">${total > n ? `<button type="button" class="btn sm" data-act="show-more" data-k="${esc(key)}" data-s="${step}">${more} (${total - n})</button>` : ''}${n > step ? `<button type="button" class="btn sm ghost" data-act="show-less" data-k="${esc(key)}">${less}</button>` : ''}</div>`;
+}
+/** Langer Text: gekürzt mit „Mehr anzeigen“, aufgeklappt mit „Weniger anzeigen“ */
+function longText(key, text, cls = 'post-text', limit = 320) {
+  const t = String(text || '');
+  const long = t.length > limit || (t.match(/\n/g) || []).length > 7;
+  if (!long) return `<div class="${cls}">${richText(t)}</div>`;
+  const open = OPEN_TEXT.has(key);
+  return `<div class="${cls} ${open ? '' : 'clamped'}">${richText(t)}</div><button type="button" class="link text-toggle" data-act="text-toggle" data-k="${esc(key)}">${open ? 'Weniger anzeigen' : 'Mehr anzeigen'}</button>`;
 }
 
 /* ─── Daten prüfen: Einträge aus der Datenbank können unvollständig sein (alte Versionen, abgebrochenes
@@ -1419,7 +1442,7 @@ function binDoneHistory(scope) {
       <div class="bin-tally">${top.map(([id, n]) => `<span class="bin-tally-item">${avatar(id, 28)}<span>${esc(id === state.me ? 'Du' : nameOf(id))}</span><b>${n}×</b></span>`).join('')}</div>
     </div>`;
   const months = {};
-  items.forEach((x) => (months[x.date.slice(0, 7)] ||= []).push(x));
+  showPart(`bdone-${scope}`, items, 20).forEach((x) => (months[x.date.slice(0, 7)] ||= []).push(x));
   const monthName = (ym) => dtf({ month: 'long', year: 'numeric' }).format(parseISO(ym + '-01'));
   return stats + Object.entries(months).map(([ym, xs]) => `
     <div class="group-label">${esc(monthName(ym))}</div>
@@ -1431,6 +1454,7 @@ function binDoneHistory(scope) {
           <div class="sub bin-done-by">✓ Rausgestellt von <b>${d.by === state.me ? 'dir' : esc(nameOf(d.by))}</b>${d.at ? ` · ${esc(fmt(iso(new Date(d.at)), { weekday: 'short', day: 'numeric', month: 'short' }))}, ${clock(d.at)} Uhr` : ''}</div></div>
         ${avatar(d.by, 32)}
       </div>`).join('')}</div>`).join('')
+    + moreLess(`bdone-${scope}`, items.length, 20)
     + '<p class="small muted center" style="margin:14px 8px 0">Bestätigungen werden etwa ein Jahr lang aufbewahrt.</p>';
 }
 const binIcon = (bin, lg) => `<span class="bin-icon ${lg ? 'lg' : ''}" style="--c:${esc(binColorFor(bin))}">${I.trash}</span>`;
@@ -1514,7 +1538,7 @@ function postCard(p, compact = false) {
   if (p.type === 'poll') body = pollBody(p);
   else if (p.type === 'event') body = eventBody(p);
   else if (p.type === 'voice') body = voiceBody(p);
-  else body = `${p.text ? `<div class="post-text">${richText(p.text)}</div>` : ''}${mediaGrid(p)}`;
+  else body = `${p.text ? longText(`p-${p.id}`, p.text) : ''}${mediaGrid(p)}`;
   const last = comments[comments.length - 1];
   return `<article class="card ${past ? 'past' : ''}" data-post="${p.id}">
     <div class="post-head">
@@ -2097,12 +2121,14 @@ const VIEWS = {
         ['Später', list.filter((t) => t.due > w)],
         ['Ohne Datum', list.filter((t) => !t.due)],
       ];
-      content = groups.filter(([, l]) => l.length).map(([label, l, cls]) =>
-        `<div class="group-label ${cls || ''}">${label} · ${l.length}</div><div class="list card tight">${l.sort(sortTasks).map(taskRow).join('')}</div>`).join('');
+      content = groups.filter(([, l]) => l.length).map(([label, l, cls]) => {
+        const k = `tg-${label}`;
+        return `<div class="group-label ${cls || ''}">${label} · ${l.length}</div><div class="list card tight">${showPart(k, l.sort(sortTasks), 10).map(taskRow).join('')}</div>${moreLess(k, l.length, 10)}`;
+      }).join('');
       if (!list.length) content = `<div class="card empty"><div class="big">✨</div>Keine offenen Aufgaben${fp !== 'all' ? ' in diesem Filter' : ''}.<br><button class="btn sm primary" style="margin-top:12px" data-act="task-new">${I.plus}Aufgabe anlegen</button></div>`;
     } else {
       list.sort((a, b) => (b.doneAt || 0) - (a.doneAt || 0));
-      content = list.length ? `<div class="list card tight">${list.slice(0, 60).map(taskRow).join('')}</div>
+      content = list.length ? `<div class="list card tight">${showPart('tdone', list, 20).map(taskRow).join('')}</div>${moreLess('tdone', list.length, 20)}
         <div class="center" style="margin-top:14px"><button class="btn sm danger" data-act="tasks-clear">Erledigte aufräumen</button></div>`
         : `<div class="card empty"><div class="big">📭</div>Noch nichts erledigt.</div>`;
     }
@@ -2204,8 +2230,8 @@ const VIEWS = {
         <button class="mic-btn" data-act="compose" data-v="photo" aria-label="Foto oder Video posten">${I.photo}</button>
         <button class="mic-btn" data-act="compose" data-v="voice" aria-label="Sprachnachricht aufnehmen">${I.mic}</button>
       </div>
-      <div class="stack">${list.length ? list.slice(0, state.feedLimit).map((p) => postCard(p)).join('') : `<div class="card empty"><div class="big">📌</div>Hier ist noch nichts. Mach den Anfang!</div>`}</div>
-      ${list.length > state.feedLimit ? `<button class="btn block feed-more" data-act="feed-more">Ältere Beiträge anzeigen (${list.length - state.feedLimit})</button>` : ''}`;
+      <div class="stack">${list.length ? showPart(`feed-${state.feedFilter}`, list, 25).map((p) => postCard(p)).join('') : `<div class="card empty"><div class="big">📌</div>Hier ist noch nichts. Mach den Anfang!</div>`}</div>
+      ${moreLess(`feed-${state.feedFilter}`, list.length, 25, { more: 'Ältere Beiträge anzeigen' })}`;
   },
 
   house() {
@@ -2374,19 +2400,20 @@ function dmMessagesHtml(id, ui = {}) {
   }
   let day = '';
   const lastMine = [...list].reverse().find((m) => m.author === state.me);
-  return (more ? `<button type="button" class="dm-more" data-dm-more>Ältere Nachrichten anzeigen (${more})</button>` : '') + list.map((m) => {
+  const fewer = (ui.limit || 80) > 80 && all.length > 80;
+  return (more || fewer ? `<div class="dm-more-row">${more ? `<button type="button" class="dm-more" data-dm-more>Ältere Nachrichten anzeigen (${more})</button>` : ''}${fewer ? '<button type="button" class="dm-more" data-dm-less>Weniger anzeigen</button>' : ''}</div>` : '') + list.map((m) => {
     const mine = m.author === state.me;
     const d = iso(new Date(m.createdAt));
     const sep = d !== day ? `<div class="dm-day">${esc(fmtDay(d))}</div>` : '';
     day = d;
     const kind = m.sticker ? 'bare sticker' : m.voice ? 'bare' : m.taskId || m.feedbackId ? 'rich' : m.media?.length ? 'media' : '';
-    const cap = m.text ? `<div class="txt">${richText(m.text)}</div>` : '';
+    const cap = m.text ? longText(`m-${m.id}`, m.text, 'txt', 600) : '';
     const body = m.sticker ? `<img class="dm-sticker" alt="Sticker" src="${esc(m.sticker.data)}" style="${stickerBox(m.sticker, 150)}">`
       : m.voice ? voiceBody(m)
       : m.feedbackId ? dmFeedbackCard(m)
       : m.taskId ? dmTaskCard(m) + cap
         : m.media?.length || m.mediaExpired ? mediaGrid({ ...m, text: '' }) + cap
-          : richText(m.text);
+          : longText(`m-${m.id}`, m.text, 'txt', 600);
     const q = m.replyTo ? state.messages.find((x) => x.id === m.replyTo) : null;
     const quote = m.replyTo ? `<button class="dm-quote" data-jump="${esc(m.replyTo)}"><b>${q ? esc(q.author === state.me ? 'Du' : dn(q.author)) : ''}</b><span>${q ? esc(dmPreview({ ...q, author: '' })) : 'Nachricht gelöscht'}</span></button>` : '';
     const reacts = Object.entries(m.reactions || {});
@@ -2608,6 +2635,10 @@ function chatSheet(id) {
         openMenu(msg.dataset.mid);
       });
       list.addEventListener('click', async (e) => {
+        if (e.target.closest('[data-dm-less]')) {
+          ui.limit = 80; stick = true; paint(); list.scrollTop = list.scrollHeight; // zurück zu den neuesten
+          return;
+        }
         if (e.target.closest('[data-dm-more]')) {
           const h = list.scrollHeight, y = list.scrollTop;
           stick = false;
@@ -3610,7 +3641,7 @@ function fbListSheet() {
         <button class="btn sm block" data-act="fb-new" data-v="bug">🐞 Bug melden</button>
         <button class="btn sm block" data-act="fb-new" data-v="wish">💡 Wunsch äußern</button>
       </div>
-      ${list.length ? `<div class="list card tight fb-list">${list.map((f) => fbRow(f)).join('')}</div>`
+      ${list.length ? `<div class="list card tight fb-list">${showPart(`fb-${filter}`, list, 15).map((f) => fbRow(f)).join('')}</div>${moreLess(`fb-${filter}`, list.length, 15)}`
         : `<div class="empty"><div class="big">💬</div>${fbIsOwner() ? 'Noch keine Meldungen.' : 'Du hast noch nichts gemeldet.'}</div>`}
       <p class="small muted center" style="margin:12px 6px 0">${fbIsOwner() ? 'Tippe auf einen Eintrag, um den Status zu ändern – die meldende Person bekommt Bescheid.' : '🔒 Nur du siehst deine Meldungen. Du bekommst Bescheid, sobald sich der Status ändert.'}</p>`;
   };
@@ -4284,7 +4315,7 @@ function commentsSheet(id) {
     // Oben immer der Original-Beitrag, auf den sich die Kommentare beziehen
     const tag = p.type === 'poll' ? '<span class="type-tag poll">Umfrage</span>' : p.type === 'event' ? '<span class="type-tag event">Ereignis</span>' : p.type === 'voice' ? '<span class="type-tag voice">Sprachnachricht</span>' : '';
     const body = p.type === 'poll' ? pollBody(p) : p.type === 'event' ? eventBody(p) : p.type === 'voice' ? voiceBody(p)
-      : `${p.text ? `<div class="post-text">${richText(p.text)}</div>` : ''}${mediaGrid(p)}`;
+      : `${p.text ? longText(`p-${p.id}`, p.text) : ''}${mediaGrid(p)}`;
     const origin = `<div class="c-origin">
         <div class="post-head">${avatar(p.author, 36)}<div style="flex:1;min-width:0">
           <div class="who">${esc(member(p.author) ? dn(p.author) : 'Ehemaliges Mitglied')}</div>
@@ -4293,14 +4324,15 @@ function commentsSheet(id) {
       </div>
       <div class="c-divider">${cs.length ? plural(cs.length, 'Kommentar', 'Kommentare') : 'Kommentare'}</div>`;
     const byId = Object.fromEntries(cs.map((c) => [c.id, c]));
-    return origin + (cs.length ? cs.map((c) => {
+    const ck = `cm-${id}`;
+    return origin + moreLess(ck, cs.length, 30, { more: 'Ältere Kommentare anzeigen', cls: 'c-more' }) + (cs.length ? showPart(ck, cs, 30, 'end').map((c) => {
       const likes = c.likes || [];
       const liked = likes.includes(state.me);
       const reacts = Object.entries(c.reactions || {}).filter(([, v]) => v.length).sort((a, b) => b[1].length - a[1].length);
       const q = c.replyTo ? byId[c.replyTo] : null;
       const quote = c.replyTo ? `<button type="button" class="c-quote" data-cjump="${esc(c.replyTo)}">↪ ${q ? `<b>${esc(dn(q.author))}</b> ${esc(snippet(cText(q), 60))}` : 'Kommentar gelöscht'}</button>` : '';
       return `<div class="comment ${c.replyTo ? 'is-reply' : ''}" id="c-${esc(c.id)}">${avatar(c.author, 32)}<div style="min-width:0;flex:1">
-        <div class="bubble ${c.sticker || c.gif ? 'stk' : ''}">${quote}<div class="who">${esc(dn(c.author))}</div>${c.sticker ? `<img class="c-sticker" alt="Sticker" src="${esc(c.sticker.data)}" style="${stickerBox(c.sticker, 120)}">` : c.gif ? commentGif(c) : `<div class="txt">${richText(c.text)}</div>`}</div>
+        <div class="bubble ${c.sticker || c.gif ? 'stk' : ''}">${quote}<div class="who">${esc(dn(c.author))}</div>${c.sticker ? `<img class="c-sticker" alt="Sticker" src="${esc(c.sticker.data)}" style="${stickerBox(c.sticker, 120)}">` : c.gif ? commentGif(c) : longText(`c-${c.id}`, c.text, 'txt', 280)}</div>
         ${reacts.length ? `<div class="c-reacts">${reacts.map(([em, v]) => `<button type="button" class="reaction ${v.includes(state.me) ? 'mine' : ''}" data-creact="${esc(c.id)}" data-e="${esc(em)}" title="${esc(v.map(nameOf).join(', '))}"><span class="e">${esc(em)}</span>${v.length}</button>`).join('')}</div>` : ''}
         <div class="meta"><span>${relTime(c.at)}</span>
           <button type="button" class="c-like ${liked ? 'on' : ''}" data-clike="${esc(c.id)}" aria-pressed="${liked}" title="${esc(likes.map(nameOf).join(', '))}">${liked ? '❤️' : '🤍'}${likes.length ? ` ${likes.length}` : ''}</button>
@@ -4436,6 +4468,7 @@ function commentsSheet(id) {
         }
         const j = e.target.closest('[data-cjump]');
         if (j) {
+          if (!$(`#c-${CSS.escape(j.dataset.cjump)}`, api.el)) { SHOWN.set(`cm-${id}`, 1e6); api.refresh(api); } // ältere Antwort → alle zeigen
           const el = $(`#c-${CSS.escape(j.dataset.cjump)}`, api.el);
           if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); }
         }
@@ -5198,8 +5231,14 @@ const ACTIONS = {
       }),
     });
   },
-  'feed-filter': (d) => { state.feedFilter = d.v; state.feedLimit = 25; renderNow(false); },
-  'feed-more': () => { state.feedLimit += 25; renderNow(false); },
+  'feed-filter': (d) => { state.feedFilter = d.v; renderNow(false); },
+  'show-more': (d) => { SHOWN.set(d.k, Math.max(+d.s, SHOWN.get(d.k) || +d.s) + +d.s); renderNow(false); },
+  'show-less': (d, el) => {
+    const top = el.closest('.sheet-body, .dm-list, #clist') ? null : el.getBoundingClientRect().top;
+    SHOWN.delete(d.k); renderNow(false);
+    if (top != null) requestAnimationFrame(() => { const b = document.querySelector(`[data-act="show-more"][data-k="${CSS.escape(d.k)}"]`); b?.scrollIntoView({ block: 'center' }); });
+  },
+  'text-toggle': (d) => { OPEN_TEXT.has(d.k) ? OPEN_TEXT.delete(d.k) : OPEN_TEXT.add(d.k); renderNow(false); },
   compose: (d) => composeSheet(d.v),
   like: (d) => toggleLike(d.id),
   react: (d) => react(d.id, d.e),
