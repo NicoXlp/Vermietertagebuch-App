@@ -31,8 +31,9 @@ const today = () => iso(new Date());
 // Formatierer nur einmal je Format erzeugen (schneller, besonders in langen Listen und Chats)
 const DTF_CACHE = new Map();
 const dtf = (o) => { const k = JSON.stringify(o); let f = DTF_CACHE.get(k); if (!f) { f = new Intl.DateTimeFormat('de-DE', o); DTF_CACHE.set(k, f); } return f; };
-const clock = (ts) => (Number.isFinite(+ts) && ts ? dtf({ hour: '2-digit', minute: '2-digit' }).format(new Date(ts)) : '');
-const fmt = (s, o) => dtf(o).format(parseISO(s));
+const clock = (ts) => (Number.isFinite(+ts) && ts ? safeFmt({ hour: '2-digit', minute: '2-digit' }, ts) : '');
+const safeFmt = (o, ts) => { const d = new Date(ts); return Number.isNaN(+d) ? '' : dtf(o).format(d); };
+const fmt = (s, o) => { const d = parseISO(s); return Number.isNaN(+d) ? '' : dtf(o).format(d); }; // ungültiges Datum → leer statt Absturz
 function fmtDay(s) {
   const n = daysBetween(today(), s);
   if (n === 0) return 'Heute';
@@ -53,7 +54,7 @@ function relTime(ts) {
   const d = Math.floor(s / 86400);
   if (d === 1) return 'gestern';
   if (d < 7) return `vor ${d} Tagen`;
-  return dtf({ day: 'numeric', month: 'short' }).format(new Date(ts));
+  return safeFmt({ day: 'numeric', month: 'short' }, ts);
 }
 function greeting() {
   // Morgens 5–11 Uhr, tagsüber 11–18 Uhr, abends 18–5 Uhr
@@ -218,8 +219,8 @@ function lastSeenLabel(ts) {
   const n = daysBetween(d, today());
   if (n === 0) return `heute um ${t}`;
   if (n === 1) return `gestern um ${t}`;
-  if (n < 7) return `am ${dtf({ weekday: 'long' }).format(new Date(ts))} um ${t}`;
-  return `am ${dtf({ day: 'numeric', month: 'short' }).format(new Date(ts))}`;
+  if (n < 7) return `am ${safeFmt({ weekday: 'long' }, ts)} um ${t}`;
+  return `am ${safeFmt({ day: 'numeric', month: 'short' }, ts)}`;
 }
 /** HTML für die Statuszeile, leer wenn unbekannt/verborgen */
 function presenceText(id) {
@@ -395,6 +396,51 @@ function toast(msg, ms = 2600) {
   t.textContent = msg;
   $('#toasts').appendChild(t);
   setTimeout(() => { t.classList.add('out'); setTimeout(() => t.remove(), 350); }, ms);
+}
+
+/* ─── Daten prüfen: Einträge aus der Datenbank können unvollständig sein (alte Versionen, abgebrochenes
+   Speichern, gleichzeitiges Bearbeiten). Hier werden sie vervollständigt, damit nie eine Seite daran scheitert.
+   Gespeichert wird dabei nichts – nur die Anzeige bekommt saubere Daten. */
+const sStr = (v, d = '') => (typeof v === 'string' ? v : v == null ? d : String(v));
+const sNum = (v, d = 0) => { const n = typeof v === 'number' ? v : typeof v === 'string' ? (Date.parse(v) || Number(v)) : NaN; return Number.isFinite(n) ? n : d; };
+const sArr = (v) => (Array.isArray(v) ? v : []);
+const sObjs = (v) => sArr(v).filter((x) => x && typeof x === 'object');
+const sDay = (v) => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v)) ? v : null);
+const sMedia = (v) => sObjs(v).filter((m) => (m.kind === 'gif' ? typeof m.url === 'string' : (m.kind === 'image' || m.kind === 'video') && m.id && m.chunks));
+const SANITIZE = {
+  members: (x) => ({ ...x, name: sStr(x.name).trim() || 'Unbenannt', emoji: sStr(x.emoji) || '🙂', color: sStr(x.color) || '#8e8e93', createdAt: sNum(x.createdAt) }),
+  tasks: (x) => ({ ...x, title: sStr(x.title) || 'Aufgabe', due: sDay(x.due), createdAt: sNum(x.createdAt) }),
+  trash: (x) => ({ ...x, name: sStr(x.name) || 'Tonne', color: sStr(x.color) || '#8e8e93', dates: sArr(x.dates).filter(sDay),
+    ...(x.mode === 'interval' || x.start != null ? { start: sDay(x.start) || today() } : {}) }),
+  feed: (x) => {
+    const type = ['post', 'poll', 'event', 'voice'].includes(x.type) && (x.type !== 'voice' || (x.voice && typeof x.voice === 'object')) ? x.type : 'post';
+    const y = { ...x, type, text: sStr(x.text), createdAt: sNum(x.createdAt), likes: sArr(x.likes), media: sMedia(x.media),
+      comments: sObjs(x.comments).filter((c) => c.id).map((c) => {
+        const z = { ...c, text: sStr(c.text), at: sNum(c.at ?? c.createdAt) };
+        if (z.gif && !(z.gif.url || (z.gif.id && z.gif.chunks))) delete z.gif;
+        if (z.sticker && typeof z.sticker.data !== 'string') delete z.sticker;
+        return z;
+      }) };
+    if (type === 'poll') y.poll = { ...(x.poll || {}), question: sStr(x.poll?.question), options: sObjs(x.poll?.options).map((o) => ({ ...o, text: sStr(o.text), votes: sArr(o.votes) })) };
+    if (type === 'event') y.event = { ...(x.event || {}), title: sStr(x.event?.title) || 'Ereignis', date: sDay(x.event?.date) || '' };
+    return y;
+  },
+  messages: (x) => {
+    const y = { ...x, members: sArr(x.members), text: sStr(x.text), createdAt: sNum(x.createdAt), media: sMedia(x.media) };
+    if (y.sticker && typeof y.sticker.data !== 'string') delete y.sticker;
+    return y;
+  },
+  feedback: (x) => ({ ...x, title: sStr(x.title) || 'Ohne Titel', text: sStr(x.text), kind: x.kind === 'bug' ? 'bug' : 'wish', votes: sArr(x.votes), createdAt: sNum(x.createdAt) }),
+};
+function sanitize(col, list) {
+  const f = SANITIZE[col];
+  if (!f || !Array.isArray(list)) return list || [];
+  const out = [];
+  for (const x of list) {
+    if (!x || typeof x !== 'object' || !x.id) continue;
+    try { out.push(f(x)); } catch (e) { console.warn('Eintrag übersprungen', col, x.id, e); }
+  }
+  return out;
 }
 
 /* ─── Fehlerschutz: Fehler abfangen, merken (für die Fehlersuche) und die App weiterlaufen lassen ─── */
@@ -2259,7 +2305,7 @@ function ensureDmSub() {
   dmUnsub?.();
   dmSubFor = state.me;
   state.messages = [];
-  dmUnsub = store.subscribe('messages', (list) => { state.messages = list; render(); }, { field: 'members', contains: state.me });
+  dmUnsub = store.subscribe('messages', (list) => { state.messages = sanitize('messages', list); render(); }, { field: 'members', contains: state.me });
 }
 const dmWith = (id) => state.messages
   .filter((m) => id !== state.me && m.members?.includes(id) && m.members?.includes(state.me))
@@ -2269,12 +2315,12 @@ function dmMarkRead(id) {
   state.messages.filter((m) => m.author === id && m.to === state.me && !m.read)
     .forEach((m) => mutate('messages', m.id, (x) => ({ ...x, read: true, readAt: Date.now() })));
 }
-const hhmm = (ts) => dtf({ hour: '2-digit', minute: '2-digit' }).format(new Date(ts));
+const hhmm = (ts) => { const d = new Date(ts); return Number.isNaN(+d) ? '' : dtf({ hour: '2-digit', minute: '2-digit' }).format(d); };
 function shortTime(ts) {
   const d = iso(new Date(ts));
   if (d === today()) return hhmm(ts);
   if (d === addDays(today(), -1)) return 'Gestern';
-  return dtf({ day: '2-digit', month: '2-digit' }).format(new Date(ts));
+  return safeFmt({ day: '2-digit', month: '2-digit' }, ts);
 }
 function dmPreview(m) {
   const who = m.author === state.me ? 'Du: ' : '';
@@ -2546,6 +2592,7 @@ function chatSheet(id) {
       // Tippen auf eine Antwort → zur zitierten Nachricht springen
       let swiped = false;
       const jumpTo = (mid) => {
+        stick = false; // nicht wieder nach unten springen, während zum Zitat gescrollt wird
         if (!$(`[data-mid="${CSS.escape(mid)}"]`, list)) { ui.limit = 100000; paint(); } // ältere Nachricht → alles laden
         const t = $(`[data-mid="${CSS.escape(mid)}"]`, list);
         if (!t) return toast('Die Nachricht gibt es nicht mehr');
@@ -2563,6 +2610,7 @@ function chatSheet(id) {
       list.addEventListener('click', async (e) => {
         if (e.target.closest('[data-dm-more]')) {
           const h = list.scrollHeight, y = list.scrollTop;
+          stick = false;
           ui.limit = (ui.limit || 80) + 80; paint();
           list.scrollTop = y + (list.scrollHeight - h); // Position halten
           return;
@@ -5615,6 +5663,7 @@ async function connect(hid, { create } = {}) {
 
   for (const col of COLLECTIONS) {
     store.subscribe(col, (list, meta) => {
+      list = sanitize(col, list);
       if (col === 'tasks') { tasksRaw = list; tasksFor = state.me; list = list.filter(taskVisible); }
       state[col] = list;
       state.loaded.add(col);

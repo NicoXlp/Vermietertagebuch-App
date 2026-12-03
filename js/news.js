@@ -5,6 +5,17 @@
 // Bitte keine Browser-APIs hier verwenden.
 export const NEWS = [
   {
+    id: '2026-12-03-fixes',
+    date: '2026-12-03',
+    label: '🛠️ Bug-Fixes',
+    items: [
+      { icon: '🛡️', title: 'Stabiler als je zuvor', text: 'Die App ist jetzt gegen Abstürze abgesichert. Sollte auf einer Seite doch einmal etwas schiefgehen, läuft der Rest der App einfach weiter und du kannst die Seite mit einem Tipp neu laden. Auch unvollständige oder beschädigte Einträge, zum Beispiel ein abgebrochenes Speichern, bringen keine Seite mehr durcheinander.' },
+      { icon: '🧠', title: 'Weniger Speicher für Fotos und Videos', text: 'Geöffnete Fotos und Videos belegen jetzt nur noch begrenzt Arbeitsspeicher. Vorher konnte sich das bei vielen Videos aufsummieren, sodass das iPhone die App neu laden musste.' },
+      { icon: '⚡', title: 'Social Hub und Chats schneller', text: 'Der Social Hub zeigt zuerst die neuesten 25 Beiträge, lange Privatchats die letzten 80 Nachrichten. Ältere lädst du mit einem Tipp auf „Ältere Beiträge anzeigen“ oder „Ältere Nachrichten anzeigen“ nach. So bleibt alles flüssig, auch wenn sich über die Monate viel angesammelt hat. Tabwechsel und Scrollen sind spürbar schneller geworden.' },
+      { icon: '↩️', title: 'Sprung zu älteren Zitaten', text: 'Tippst du im Privatchat auf eine zitierte Nachricht, die schon länger her ist, wird sie jetzt automatisch nachgeladen und angezeigt.' },
+    ],
+  },
+  {
     id: '2026-12-02-neu-gifs',
     date: '2026-12-02',
     label: '✨ Neue Funktionen',
