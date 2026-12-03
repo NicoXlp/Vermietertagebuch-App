@@ -31,8 +31,9 @@ const today = () => iso(new Date());
 // Formatierer nur einmal je Format erzeugen (schneller, besonders in langen Listen und Chats)
 const DTF_CACHE = new Map();
 const dtf = (o) => { const k = JSON.stringify(o); let f = DTF_CACHE.get(k); if (!f) { f = new Intl.DateTimeFormat('de-DE', o); DTF_CACHE.set(k, f); } return f; };
-const clock = (ts) => (Number.isFinite(+ts) && ts ? dtf({ hour: '2-digit', minute: '2-digit' }).format(new Date(ts)) : '');
-const fmt = (s, o) => dtf(o).format(parseISO(s));
+const clock = (ts) => (Number.isFinite(+ts) && ts ? safeFmt({ hour: '2-digit', minute: '2-digit' }, ts) : '');
+const safeFmt = (o, ts) => { const d = new Date(ts); return Number.isNaN(+d) ? '' : dtf(o).format(d); };
+const fmt = (s, o) => { const d = parseISO(s); return Number.isNaN(+d) ? '' : dtf(o).format(d); }; // ungültiges Datum → leer statt Absturz
 function fmtDay(s) {
   const n = daysBetween(today(), s);
   if (n === 0) return 'Heute';
@@ -53,7 +54,7 @@ function relTime(ts) {
   const d = Math.floor(s / 86400);
   if (d === 1) return 'gestern';
   if (d < 7) return `vor ${d} Tagen`;
-  return dtf({ day: 'numeric', month: 'short' }).format(new Date(ts));
+  return safeFmt({ day: 'numeric', month: 'short' }, ts);
 }
 function greeting() {
   // Morgens 5–11 Uhr, tagsüber 11–18 Uhr, abends 18–5 Uhr
@@ -175,6 +176,7 @@ const state = {
   taskView: 'open',
   taskPerson: 'all',
   feedFilter: 'all',
+  feedLimit: 25,
   binScope: LS.get('binScope', 'mine'),
   binView: LS.get('binView', 'next'),
   calMonth: null,
@@ -217,8 +219,8 @@ function lastSeenLabel(ts) {
   const n = daysBetween(d, today());
   if (n === 0) return `heute um ${t}`;
   if (n === 1) return `gestern um ${t}`;
-  if (n < 7) return `am ${dtf({ weekday: 'long' }).format(new Date(ts))} um ${t}`;
-  return `am ${dtf({ day: 'numeric', month: 'short' }).format(new Date(ts))}`;
+  if (n < 7) return `am ${safeFmt({ weekday: 'long' }, ts)} um ${t}`;
+  return `am ${safeFmt({ day: 'numeric', month: 'short' }, ts)}`;
 }
 /** HTML für die Statuszeile, leer wenn unbekannt/verborgen */
 function presenceText(id) {
@@ -395,6 +397,64 @@ function toast(msg, ms = 2600) {
   $('#toasts').appendChild(t);
   setTimeout(() => { t.classList.add('out'); setTimeout(() => t.remove(), 350); }, ms);
 }
+
+/* ─── Daten prüfen: Einträge aus der Datenbank können unvollständig sein (alte Versionen, abgebrochenes
+   Speichern, gleichzeitiges Bearbeiten). Hier werden sie vervollständigt, damit nie eine Seite daran scheitert.
+   Gespeichert wird dabei nichts – nur die Anzeige bekommt saubere Daten. */
+const sStr = (v, d = '') => (typeof v === 'string' ? v : v == null ? d : String(v));
+const sNum = (v, d = 0) => { const n = typeof v === 'number' ? v : typeof v === 'string' ? (Date.parse(v) || Number(v)) : NaN; return Number.isFinite(n) ? n : d; };
+const sArr = (v) => (Array.isArray(v) ? v : []);
+const sObjs = (v) => sArr(v).filter((x) => x && typeof x === 'object');
+const sDay = (v) => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v)) ? v : null);
+const sMedia = (v) => sObjs(v).filter((m) => (m.kind === 'gif' ? typeof m.url === 'string' : (m.kind === 'image' || m.kind === 'video') && m.id && m.chunks));
+const SANITIZE = {
+  members: (x) => ({ ...x, name: sStr(x.name).trim() || 'Unbenannt', emoji: sStr(x.emoji) || '🙂', color: sStr(x.color) || '#8e8e93', createdAt: sNum(x.createdAt) }),
+  tasks: (x) => ({ ...x, title: sStr(x.title) || 'Aufgabe', due: sDay(x.due), createdAt: sNum(x.createdAt) }),
+  trash: (x) => ({ ...x, name: sStr(x.name) || 'Tonne', color: sStr(x.color) || '#8e8e93', dates: sArr(x.dates).filter(sDay),
+    ...(x.mode === 'interval' || x.start != null ? { start: sDay(x.start) || today() } : {}) }),
+  feed: (x) => {
+    const type = ['post', 'poll', 'event', 'voice'].includes(x.type) && (x.type !== 'voice' || (x.voice && typeof x.voice === 'object')) ? x.type : 'post';
+    const y = { ...x, type, text: sStr(x.text), createdAt: sNum(x.createdAt), likes: sArr(x.likes), media: sMedia(x.media),
+      comments: sObjs(x.comments).filter((c) => c.id).map((c) => {
+        const z = { ...c, text: sStr(c.text), at: sNum(c.at ?? c.createdAt) };
+        if (z.gif && !(z.gif.url || (z.gif.id && z.gif.chunks))) delete z.gif;
+        if (z.sticker && typeof z.sticker.data !== 'string') delete z.sticker;
+        return z;
+      }) };
+    if (type === 'poll') y.poll = { ...(x.poll || {}), question: sStr(x.poll?.question), options: sObjs(x.poll?.options).map((o) => ({ ...o, text: sStr(o.text), votes: sArr(o.votes) })) };
+    if (type === 'event') y.event = { ...(x.event || {}), title: sStr(x.event?.title) || 'Ereignis', date: sDay(x.event?.date) || '' };
+    return y;
+  },
+  messages: (x) => {
+    const y = { ...x, members: sArr(x.members), text: sStr(x.text), createdAt: sNum(x.createdAt), media: sMedia(x.media) };
+    if (y.sticker && typeof y.sticker.data !== 'string') delete y.sticker;
+    return y;
+  },
+  feedback: (x) => ({ ...x, title: sStr(x.title) || 'Ohne Titel', text: sStr(x.text), kind: x.kind === 'bug' ? 'bug' : 'wish', votes: sArr(x.votes), createdAt: sNum(x.createdAt) }),
+};
+function sanitize(col, list) {
+  const f = SANITIZE[col];
+  if (!f || !Array.isArray(list)) return list || [];
+  const out = [];
+  for (const x of list) {
+    if (!x || typeof x !== 'object' || !x.id) continue;
+    try { out.push(f(x)); } catch (e) { console.warn('Eintrag übersprungen', col, x.id, e); }
+  }
+  return out;
+}
+
+/* ─── Fehlerschutz: Fehler abfangen, merken (für die Fehlersuche) und die App weiterlaufen lassen ─── */
+let lastErrToast = 0;
+function reportError(e, where = '') {
+  const msg = `${where ? where + ': ' : ''}${e?.message || e}`.slice(0, 200);
+  console.error(where, e);
+  try { const log = LS.get('errlog', []); log.unshift({ at: Date.now(), msg }); LS.set('errlog', log.slice(0, 20)); } catch { /* egal */ }
+  // höchstens alle 30 s ein Hinweis, damit nichts nervt
+  if (Date.now() - lastErrToast > 30000 && state.ready) { lastErrToast = Date.now(); toast('⚠️ Da ist etwas schiefgelaufen, die App läuft aber weiter', 3500); }
+}
+const harmless = (m) => /ResizeObserver loop|Script error\.?$|AbortError|NotAllowedError|The play\(\) request|Load failed|Failed to fetch|NetworkError|network|offline|unavailable|QuotaExceeded|cancel/i.test(String(m || ''));
+addEventListener('error', (e) => { if (!harmless(e.message)) reportError(e.error || e.message, 'Fehler'); });
+addEventListener('unhandledrejection', (e) => { const r = e.reason; if (!harmless(r?.message || r) && !harmless(r?.name)) reportError(r, 'Async'); e.preventDefault?.(); });
 
 /** Toast mit Fortschritt (z. B. Video verkleinern), bleibt bis done() */
 function progressToast(label) {
@@ -1098,9 +1158,14 @@ function renderNow(animate) {
   syncViewportDiag();
   markChatTasksPrivate();
   const v = $('#view');
-  const html = VIEWS[state.tab]();
+  let html;
+  try { html = VIEWS[state.tab](); } catch (e) {
+    // Ein Fehler in einer Ansicht darf nie die ganze App lahmlegen
+    reportError(e, `Ansicht ${state.tab}`);
+    html = `<div class="card empty" style="margin-top:24px"><div class="big">😕</div>Diese Seite konnte gerade nicht angezeigt werden.<br><button class="btn primary" style="margin-top:12px" onclick="location.reload()">Neu laden</button></div>`;
+  }
   // Unveränderter Inhalt → Seite stehen lassen (spart das komplette Neu-Aufbauen samt Glas-Effekten)
-  if (!animate && html === lastViewHtml && v.firstChild) { syncTabbar(); syncSnow(); sheets.forEach((s) => s.refresh?.(s)); return; }
+  if (!animate && html === lastViewHtml && v.firstChild) { syncTabbar(); syncSnow(); refreshSheets(); return; }
   lastViewHtml = html;
   v.innerHTML = html;
   const ns = $('.news-scroll', v);
@@ -1111,7 +1176,11 @@ function renderNow(animate) {
   hydrateMedia();
   settleSegs(v);
   if ($('.xegg', v)) requestAnimationFrame(() => placeXmasEgg(v)); // erst messen, wenn der Browser ohnehin fertig gelayoutet hat
-  sheets.forEach((s) => s.refresh?.(s));
+  refreshSheets();
+}
+/** Offene Fenster aktualisieren – ein Fehler in einem Fenster stört die anderen nicht */
+function refreshSheets() {
+  for (const s of [...sheets]) { try { s.refresh?.(s); } catch (e) { reportError(e, 'Fenster'); } }
 }
 /** Handys: Easter Egg genau mittig in die Lücke zwischen Namensende und Knöpfen setzen (falls genug Platz) */
 function placeXmasEgg(v = $('#view')) {
@@ -2135,7 +2204,8 @@ const VIEWS = {
         <button class="mic-btn" data-act="compose" data-v="photo" aria-label="Foto oder Video posten">${I.photo}</button>
         <button class="mic-btn" data-act="compose" data-v="voice" aria-label="Sprachnachricht aufnehmen">${I.mic}</button>
       </div>
-      <div class="stack">${list.length ? list.map((p) => postCard(p)).join('') : `<div class="card empty"><div class="big">📌</div>Hier ist noch nichts. Mach den Anfang!</div>`}</div>`;
+      <div class="stack">${list.length ? list.slice(0, state.feedLimit).map((p) => postCard(p)).join('') : `<div class="card empty"><div class="big">📌</div>Hier ist noch nichts. Mach den Anfang!</div>`}</div>
+      ${list.length > state.feedLimit ? `<button class="btn block feed-more" data-act="feed-more">Ältere Beiträge anzeigen (${list.length - state.feedLimit})</button>` : ''}`;
   },
 
   house() {
@@ -2235,7 +2305,7 @@ function ensureDmSub() {
   dmUnsub?.();
   dmSubFor = state.me;
   state.messages = [];
-  dmUnsub = store.subscribe('messages', (list) => { state.messages = list; render(); }, { field: 'members', contains: state.me });
+  dmUnsub = store.subscribe('messages', (list) => { state.messages = sanitize('messages', list); render(); }, { field: 'members', contains: state.me });
 }
 const dmWith = (id) => state.messages
   .filter((m) => id !== state.me && m.members?.includes(id) && m.members?.includes(state.me))
@@ -2245,12 +2315,12 @@ function dmMarkRead(id) {
   state.messages.filter((m) => m.author === id && m.to === state.me && !m.read)
     .forEach((m) => mutate('messages', m.id, (x) => ({ ...x, read: true, readAt: Date.now() })));
 }
-const hhmm = (ts) => dtf({ hour: '2-digit', minute: '2-digit' }).format(new Date(ts));
+const hhmm = (ts) => { const d = new Date(ts); return Number.isNaN(+d) ? '' : dtf({ hour: '2-digit', minute: '2-digit' }).format(d); };
 function shortTime(ts) {
   const d = iso(new Date(ts));
   if (d === today()) return hhmm(ts);
   if (d === addDays(today(), -1)) return 'Gestern';
-  return dtf({ day: '2-digit', month: '2-digit' }).format(new Date(ts));
+  return safeFmt({ day: '2-digit', month: '2-digit' }, ts);
 }
 function dmPreview(m) {
   const who = m.author === state.me ? 'Du: ' : '';
@@ -2294,14 +2364,17 @@ function dmFeedbackCard(m) {
 }
 
 function dmMessagesHtml(id, ui = {}) {
-  const list = dmWith(id);
+  const all = dmWith(id);
+  // Lange Chats: nur die letzten Nachrichten zeichnen (schneller), ältere auf Wunsch nachladen
+  const list = all.length > (ui.limit || 80) ? all.slice(-(ui.limit || 80)) : all;
+  const more = all.length - list.length;
   if (!list.length) {
     return `<div class="empty dm-empty">${avatar(id, 64)}<p>Schreib ${esc(dn(id))} die erste Nachricht 👋</p>
       <p class="small muted">Nur ihr beide seht diesen Chat.</p></div>`;
   }
   let day = '';
   const lastMine = [...list].reverse().find((m) => m.author === state.me);
-  return list.map((m) => {
+  return (more ? `<button type="button" class="dm-more" data-dm-more>Ältere Nachrichten anzeigen (${more})</button>` : '') + list.map((m) => {
     const mine = m.author === state.me;
     const d = iso(new Date(m.createdAt));
     const sep = d !== day ? `<div class="dm-day">${esc(fmtDay(d))}</div>` : '';
@@ -2519,6 +2592,8 @@ function chatSheet(id) {
       // Tippen auf eine Antwort → zur zitierten Nachricht springen
       let swiped = false;
       const jumpTo = (mid) => {
+        stick = false; // nicht wieder nach unten springen, während zum Zitat gescrollt wird
+        if (!$(`[data-mid="${CSS.escape(mid)}"]`, list)) { ui.limit = 100000; paint(); } // ältere Nachricht → alles laden
         const t = $(`[data-mid="${CSS.escape(mid)}"]`, list);
         if (!t) return toast('Die Nachricht gibt es nicht mehr');
         t.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -2533,6 +2608,13 @@ function chatSheet(id) {
         openMenu(msg.dataset.mid);
       });
       list.addEventListener('click', async (e) => {
+        if (e.target.closest('[data-dm-more]')) {
+          const h = list.scrollHeight, y = list.scrollTop;
+          stick = false;
+          ui.limit = (ui.limit || 80) + 80; paint();
+          list.scrollTop = y + (list.scrollHeight - h); // Position halten
+          return;
+        }
         if (swiped) { swiped = false; return; }
         if (Date.now() - lpAt < 450 && !e.target.closest('.dm-actions')) return;
         const cp = e.target.closest('[data-copy]');
@@ -5116,7 +5198,8 @@ const ACTIONS = {
       }),
     });
   },
-  'feed-filter': (d) => { state.feedFilter = d.v; renderNow(false); },
+  'feed-filter': (d) => { state.feedFilter = d.v; state.feedLimit = 25; renderNow(false); },
+  'feed-more': () => { state.feedLimit += 25; renderNow(false); },
   compose: (d) => composeSheet(d.v),
   like: (d) => toggleLike(d.id),
   react: (d) => react(d.id, d.e),
@@ -5580,6 +5663,7 @@ async function connect(hid, { create } = {}) {
 
   for (const col of COLLECTIONS) {
     store.subscribe(col, (list, meta) => {
+      list = sanitize(col, list);
       if (col === 'tasks') { tasksRaw = list; tasksFor = state.me; list = list.filter(taskVisible); }
       state[col] = list;
       state.loaded.add(col);

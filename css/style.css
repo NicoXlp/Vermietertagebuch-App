@@ -2155,3 +2155,7 @@ html.xmas .profile-photo .av::before, html.xmas .profile-view .av::before { disp
 @media (min-width: 600px) { .gif-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .gif-grid > p, .gif-grid > .spinner { grid-column: 1 / -1; }
 .gif-cell { margin: 0; aspect-ratio: 4 / 3; }
+
+/* Schrittweises Nachladen (Social Hub, Chat) */
+.feed-more { margin-top: 12px; }
+.dm-more { display: block; margin: 4px auto 12px; padding: 8px 14px; border: 0; border-radius: 999px; background: var(--fill); color: var(--text-2); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
