@@ -65,7 +65,7 @@ Die gleiche Übersicht gibt es auch in der App unter **Haus → Über die App �
 - **Gemeinsame Einkaufsliste** für Dinge, die das ganze Haus braucht (z. B. Streusalz, Glühbirnen fürs Treppenhaus, Putzmittel für den Flur): auf der Startseite und unter Haus; eintragen, beim Besorgen abhaken, Besorgtes aufräumen. Doppelte Einträge werden erkannt.
 - **🔒 Private Einkaufslisten:** auf der Startseite „Private Einkaufsliste anlegen“ (eine oder mehrere Personen auswählen) oder im Privatchat über den +-Knopf. Nur die Beteiligten sehen die Liste und bekommen Mitteilungen; Liste löschbar.
 - **Abwesenheit / Urlaub** (Haus → Über mich): Müll-Reihenfolge und reihum weitergegebene Aufgaben überspringen dich, keine Müll-Erinnerungen, alle sehen „🏝️ Abwesend bis …“
-- **📦 Paket angenommen:** im Profil oder im Privatchat (+-Knopf); die Person bekommt eine Nachricht, dass das Paket bei dir liegt
+- **📦 Paket angenommen:** im Profil, im Privatchat (+-Knopf) oder direkt aus „Neues“ (Person auswählen); die Person bekommt eine Nachricht, dass ihr Paket angenommen wurde und im Haus liegt
 - **🔁 Verleih-Liste** (Startseite und Haus → Gemeinsam): „Ich verleihe“ / „Ich leihe mir“, als zurückgegeben markieren; nach einer Woche erinnert die App automatisch ans Zurückgeben
 
 ### 🎉 Stimmung

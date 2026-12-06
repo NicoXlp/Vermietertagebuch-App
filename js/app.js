@@ -4651,9 +4651,26 @@ const awayDesc = () => { const a = me()?.away; return a && a.to >= today() ? `${
 /* ─── Paket-Hinweis ───────────────────────────────────────────────────────── */
 async function parcel(id) {
   if (!id || id === state.me || !member(id)) return;
-  if (!(await confirmSheet(`Ein Paket für ${dn(id)} angenommen? ${dn(id)} bekommt eine Nachricht und kann es bei dir abholen.`, '📦 Bescheid geben'))) return;
-  sendDm(id, { text: '📦 Ich habe ein Paket für dich angenommen. Du kannst es bei mir abholen.', parcel: true }, { pushBody: '📦 Ich habe ein Paket für dich angenommen' });
+  if (!(await confirmSheet(`Ein Paket für ${dn(id)} angenommen und ins Haus gelegt? ${dn(id)} bekommt sofort Bescheid.`, '📦 Bescheid geben'))) return;
+  sendDm(id, { text: '📦 Ich habe ein Paket für dich angenommen. Es liegt im Haus.', parcel: true }, { pushBody: '📦 Paket für dich angenommen, es liegt im Haus' });
   toast(`📦 ${dn(id)} weiß jetzt Bescheid`);
+}
+
+/** Paket-Hinweis ohne Umweg: Person auswählen → Bescheid geben (z. B. aus „Neues“) */
+function parcelPicker() {
+  const others = membersSorted().filter((m) => m.id !== state.me);
+  if (!others.length) return toast('Es gibt noch keine anderen Mitbewohner:innen');
+  openSheet({
+    title: '📦 Für wen ist das Paket?',
+    html: `<p class="small muted" style="margin-top:0">Tippe auf die Person. Sie bekommt sofort Bescheid, dass ihr Paket angenommen wurde und im Haus liegt.</p>
+      <div class="list card tight">${others.map((m) => `<button class="list-item pick-row" data-parcel="${m.id}">${avatar(m.id, 32)}<span class="main title">${nameHtml(m.id, dn(m.id))}</span><span class="chev">${I.chev}</span></button>`).join('')}</div>`,
+    onMount: (api) => api.body.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-parcel]');
+      if (!b) return;
+      api.close();
+      setTimeout(() => parcel(b.dataset.parcel), 150);
+    }),
+  });
 }
 
 /* ─── Einkaufsliste ───────────────────────────────────────────────────────── */
@@ -5585,7 +5602,7 @@ const ACTIONS = {
   notify: () => notifySheet(),
   about: () => aboutSheet(),
   poke: (d) => poke(d.id),
-  parcel: (d) => parcel(d.id),
+  parcel: (d) => (d.id ? parcel(d.id) : parcelPicker()),
   shopping: (d) => shoppingSheet(d.v || null),
   'shop-private-new': () => privateListPicker(),
   'shop-private': (d) => openPrivateList([d.id]),
