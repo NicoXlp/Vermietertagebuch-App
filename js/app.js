@@ -1544,7 +1544,7 @@ function postCard(p, compact = false) {
     <div class="post-head">
       ${avatar(p.author, 40)}
       <div style="flex:1;min-width:0">
-        <div class="who">${esc((member(p.author) ? dn(p.author) : 'Ehemaliges Mitglied'))}${founderBadge(p.author, true)}</div>
+        <div class="who">${member(p.author) ? nameHtml(p.author, dn(p.author)) : 'Ehemaliges Mitglied'}</div>
         <div class="meta">${p.pinned ? `<span class="pin-tag">${I.pinned}</span>` : ''}${tag}<span>${relTime(p.createdAt)}</span>${p.editedAt ? '<span>· bearbeitet</span>' : ''}</div>
       </div>
       <button class="icon-btn" data-act="post-menu" data-id="${p.id}" aria-label="Optionen">${I.more}</button>
@@ -3524,6 +3524,14 @@ const fbIsOwner = () => fbOwner() === state.me;
 /** Wer verwaltet das Haus? Fest: Nico (bzw. die erste Person im Haus) */
 /** Gründer-Abzeichen: Nico hat die App gegründet */
 const isFounder = (id) => !!id && id === houseAdmin();
+/** Name des Gründers in Gold (statt Krone) */
+// Nur Buchstaben werden golden – Emojis bleiben bunt (goldener Text würde sie sonst verschlucken)
+const EMOJI_RUN = /(\p{Extended_Pictographic}(?:\uFE0F|\u20E3|[\u{1F3FB}-\u{1F3FF}]|\u200D\p{Extended_Pictographic}\uFE0F?)*)/u;
+const nameHtml = (id, label) => {
+  if (!isFounder(id)) return esc(label);
+  const parts = String(label).split(EMOJI_RUN).map((x, i) => (i % 2 ? esc(x) : x ? `<span class="founder-name">${esc(x)}</span>` : '')).join('');
+  return `<span class="founder-wrap" title="Gründer der App">${parts}</span>`;
+};
 const founderBadge = (id, small = false) => (isFounder(id) ? `<span class="founder-badge ${small ? 'sm' : ''}" title="Gründer der App">👑${small ? '' : ' Gründer'}</span>` : '');
 
 /** Jemanden anstupsen → Mitteilung an diese Person (höchstens einmal pro Minute je Person) */
@@ -4334,7 +4342,7 @@ function commentsSheet(id) {
       : `${p.text ? longText(`p-${p.id}`, p.text) : ''}${mediaGrid(p)}`;
     const origin = `<div class="c-origin">
         <div class="post-head">${avatar(p.author, 36)}<div style="flex:1;min-width:0">
-          <div class="who">${esc(member(p.author) ? dn(p.author) : 'Ehemaliges Mitglied')}${founderBadge(p.author, true)}</div>
+          <div class="who">${member(p.author) ? nameHtml(p.author, dn(p.author)) : 'Ehemaliges Mitglied'}</div>
           <div class="meta">${tag}<span>${relTime(p.createdAt)}</span>${p.editedAt ? '<span>· bearbeitet</span>' : ''}</div></div></div>
         ${body}
       </div>
@@ -4348,7 +4356,7 @@ function commentsSheet(id) {
       const q = c.replyTo ? byId[c.replyTo] : null;
       const quote = c.replyTo ? `<button type="button" class="c-quote" data-cjump="${esc(c.replyTo)}">↪ ${q ? `<b>${esc(dn(q.author))}</b> ${esc(snippet(cText(q), 60))}` : 'Kommentar gelöscht'}</button>` : '';
       return `<div class="comment ${c.replyTo ? 'is-reply' : ''}" id="c-${esc(c.id)}">${avatar(c.author, 32)}<div style="min-width:0;flex:1">
-        <div class="bubble ${c.sticker || c.gif ? 'stk' : ''}">${quote}<div class="who">${esc(dn(c.author))}${founderBadge(c.author, true)}</div>${c.sticker ? `<img class="c-sticker" alt="Sticker" src="${esc(c.sticker.data)}" style="${stickerBox(c.sticker, 120)}">` : c.gif ? commentGif(c) : longText(`c-${c.id}`, c.text, 'txt', 280)}</div>
+        <div class="bubble ${c.sticker || c.gif ? 'stk' : ''}">${quote}<div class="who">${nameHtml(c.author, dn(c.author))}</div>${c.sticker ? `<img class="c-sticker" alt="Sticker" src="${esc(c.sticker.data)}" style="${stickerBox(c.sticker, 120)}">` : c.gif ? commentGif(c) : longText(`c-${c.id}`, c.text, 'txt', 280)}</div>
         ${reacts.length ? `<div class="c-reacts">${reacts.map(([em, v]) => `<button type="button" class="reaction ${v.includes(state.me) ? 'mine' : ''}" data-creact="${esc(c.id)}" data-e="${esc(em)}" title="${esc(v.map(nameOf).join(', '))}"><span class="e">${esc(em)}</span>${v.length}</button>`).join('')}</div>` : ''}
         <div class="meta"><span>${relTime(c.at)}</span>
           <button type="button" class="c-like ${liked ? 'on' : ''}" data-clike="${esc(c.id)}" aria-pressed="${liked}" title="${esc(likes.map(nameOf).join(', '))}">${liked ? '❤️' : '🤍'}${likes.length ? ` ${likes.length}` : ''}</button>

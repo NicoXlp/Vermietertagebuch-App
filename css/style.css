@@ -2184,3 +2184,8 @@ html.xmas .profile-photo .av::before, html.xmas .profile-view .av::before { disp
 
 /* Kleine Krone: direkt am Namen, auf der Schriftlinie, gleich groß wie der Text */
 .founder-badge.sm { display: inline; margin-left: 3px; padding: 0; font-size: .95em; line-height: inherit; vertical-align: baseline; letter-spacing: 0; }
+
+/* Gründer: Name in Gold */
+.founder-name { background: linear-gradient(100deg, #f7d774 0%, #e9b44c 45%, #fff1b8 60%, #d99a2b 100%); -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-fill-color: transparent; font-weight: inherit; }
+:root[data-theme="light"] .founder-name { background: linear-gradient(100deg, #c8901f 0%, #a8730f 50%, #d9a53a 100%); -webkit-background-clip: text; background-clip: text; }
+@media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) .founder-name { background: linear-gradient(100deg, #c8901f 0%, #a8730f 50%, #d9a53a 100%); -webkit-background-clip: text; background-clip: text; } }
