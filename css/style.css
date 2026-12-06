@@ -2181,3 +2181,6 @@ html.xmas .profile-photo .av::before, html.xmas .profile-view .av::before { disp
 /* Anstupsen */
 .poke-btn { font-size: 18px; }
 .poke-btn:active { transform: rotate(-18deg) scale(1.1); transition: transform .12s; }
+
+/* Kleine Krone: direkt am Namen, auf der Schriftlinie, gleich groß wie der Text */
+.founder-badge.sm { display: inline; margin-left: 3px; padding: 0; font-size: .95em; line-height: inherit; vertical-align: baseline; letter-spacing: 0; }
