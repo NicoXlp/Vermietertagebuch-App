@@ -9,7 +9,7 @@
 
 import admin from 'firebase-admin';
 import webpush from 'web-push';
-import { dueReminders, reminderText, nowIn, eventsFor, DEFAULT_PREFS, newsPushText } from '../js/trash-logic.js';
+import { dueReminders, reminderText, nowIn, eventsFor, DEFAULT_PREFS, newsPushText, isAway, weekStart, weekPoints, addDays } from '../js/trash-logic.js';
 import { NEWS } from '../js/news.js';
 
 const { FIREBASE_SERVICE_ACCOUNT, VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY } = process.env;
@@ -54,6 +54,67 @@ async function finishFeedback(house) {
   }
   await b.commit();
   feedbackDone += hits.length;
+}
+/** Mitternacht eines Berliner Datums als Zeitstempel (ms) */
+function berlinMs(date) {
+  const noon = new Date(date + 'T12:00:00Z');
+  const h = +new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Berlin', hour: '2-digit', hourCycle: 'h23' }).format(noon);
+  return Date.parse(date + 'T00:00:00Z') - (h - 12) * 3600e3;
+}
+/** Geburtstage, Verleih-Erinnerungen und Wochenrückblick – jede Mitteilung genau einmal
+ *  (gemerkt in households/{hid}/meta/daily). Die Neuigkeiten werden unten im selben Lauf verschickt. */
+let dailyTotal = 0;
+async function dailyJobs(house) {
+  const { date, hour } = nowIn('Europe/Berlin');
+  const metaRef = house.collection('meta').doc('daily');
+  const metaSnap = await metaRef.get();
+  const known = new Set(metaSnap.exists ? metaSnap.data().keys || [] : []);
+  const fresh = [];
+  const ev = (key, e) => {
+    if (known.has(key)) return;
+    known.add(key);
+    fresh.push({ id: key.replace(/[^\w-]/g, '_').slice(0, 120), actor: 'app', at: Date.now(), tab: 'home', tag: key, body: '', ...e });
+  };
+  const members = await load(house, 'members');
+  const name = (id) => members.find((m) => m.id === id)?.name || 'Jemand';
+  // 🎂 Geburtstage (ab 9 Uhr): am Vortag alle anderen, am Tag selbst alle + Glückwunsch an das Geburtstagskind
+  if (hour >= 9) {
+    const md = date.slice(5), tomorrow = addDays(date, 1).slice(5);
+    for (const m of members) {
+      const b = /^\d{2}-\d{2}$/.test(m.birthday || '') ? m.birthday : null;
+      if (!b) continue;
+      const others = members.filter((x) => x.id !== m.id).map((x) => x.id);
+      if (b === md) {
+        ev(`bday-${date}-${m.id}`, { pref: 'birthday', title: `🎉 Heute hat ${m.name} Geburtstag!`, body: 'Tippe hier, um zu gratulieren 🎂', to: others, tab: `dm:${m.id}` });
+        ev(`bdayme-${date}-${m.id}`, { pref: 'birthday', title: `🎉 Alles Gute zum Geburtstag, ${m.name}!`, body: 'Das ganze Haus feiert dich heute 🥳', to: [m.id] });
+      }
+      if (b === tomorrow) ev(`bdaypre-${date}-${m.id}`, { pref: 'birthday', title: `🎂 Morgen hat ${m.name} Geburtstag`, body: 'Nicht vergessen zu gratulieren 😊', to: others });
+    }
+  }
+  // 🔁 Verleih-Liste: nach einer Woche einmal ans Zurückgeben erinnern
+  const loans = await load(house, 'loans');
+  for (const l of loans) {
+    if (l.returned || l.reminded || Date.now() - (l.createdAt || Date.now()) < 7 * 864e5 || !l.borrower) continue;
+    ev(`loan-${l.id}`, { pref: 'loan', title: `🔁 Erinnerung: ${l.item}`, body: `Gehört ${name(l.owner)} und ist schon über eine Woche bei dir. Zeit zum Zurückgeben?`, to: [l.borrower], tab: 'house' });
+    if (!DRY) await house.collection('loans').doc(l.id).update({ reminded: true });
+  }
+  // 📊 Wochenrückblick: sonntags ab 18 Uhr an alle
+  if (new Date(date + 'T12:00:00Z').getUTCDay() === 0 && hour >= 18) {
+    const mon = weekStart(date), from = berlinMs(mon), to = berlinMs(addDays(mon, 7));
+    const [tasks, bins, feed] = await Promise.all([load(house, 'tasks'), load(house, 'trash'), load(house, 'feed')]);
+    const sum = (o) => Object.values(o).reduce((a, b) => a + b, 0);
+    const taskN = sum(weekPoints({ tasks, bins: [], from, to })), binN = sum(weekPoints({ tasks: [], bins, from, to }));
+    const postN = feed.filter((p) => (p.createdAt || 0) >= from && (p.createdAt || 0) < to).length;
+    const top = Object.entries(weekPoints({ tasks, bins, from, to })).filter(([id]) => members.some((m) => m.id === id)).sort((a, b) => b[1] - a[1])[0];
+    ev(`weekly-${mon}`, { pref: 'weekly', title: '📊 Euer Wochenrückblick', to: null,
+      body: `${taskN} ${taskN === 1 ? 'Aufgabe' : 'Aufgaben'} erledigt · ${binN} ${binN === 1 ? 'Tonne' : 'Tonnen'} raus · ${postN} ${postN === 1 ? 'Beitrag' : 'Beiträge'}${top ? ` · 🏆 Champion: ${name(top[0])} (${top[1]} ${top[1] === 1 ? 'Punkt' : 'Punkte'})` : ''}` });
+  }
+  if (!fresh.length || DRY) { dailyTotal += fresh.length; return; }
+  const b = db.batch();
+  fresh.forEach((e) => b.set(house.collection('events').doc(e.id), e));
+  b.set(metaRef, { keys: [...known].slice(-300), at: Date.now() });
+  await b.commit();
+  dailyTotal += fresh.length;
 }
 const MEDIA_MAX_AGE = 28 * 864e5; // 4 Wochen
 let mediaPurged = 0;
@@ -101,6 +162,7 @@ for (const house of await db.collection('households').listDocuments()) {
   // Die Dateien liegen in Stücken in „chunks“; Beiträge/Chats behalten nur einen Hinweis.
   if (hExists && !TEST) await purgeOldMedia(house).catch((e) => console.warn('Medien aufräumen fehlgeschlagen:', e.message));
   if (hExists && !TEST) await finishFeedback(house).catch((e) => console.warn('Wünsche abschließen fehlgeschlagen:', e.message));
+  if (hExists && !TEST) await dailyJobs(house).catch((e) => console.warn('Tägliche Mitteilungen fehlgeschlagen:', e.message));
   const subs = await load(house, 'subs');
   if (!subs.length) {
     await markNews();
@@ -147,7 +209,8 @@ for (const house of await db.collection('households').listDocuments()) {
       }
     }
     const { date, hour } = nowIn(sub.tz || 'Europe/Berlin');
-    const due = dueReminders({ bins, memberId: sub.memberId, memberIds, prefs: sub.prefs, date, hour, sent: sub.sent || [] });
+    const awayOn = (id, d) => isAway(members.find((m) => m.id === id), d);
+    const due = dueReminders({ bins, memberId: sub.memberId, memberIds, prefs: sub.prefs, date, hour, sent: sub.sent || [], awayOn });
 
     // Neuigkeiten (neue Aufgabe, erledigt, Beitrag, Like/Kommentar/Reaktion, Tonne draußen)
     let gone = false;
@@ -198,4 +261,5 @@ for (const house of await db.collection('households').listDocuments()) {
 console.log(`„Neues“-Mitteilungen verschickt: ${newsTotal}`);
 if (mediaPurged) console.log(`Alte Fotos/Videos gelöscht: ${mediaPurged} Teil(e)`);
 if (feedbackDone) console.log(`Wünsche & Anregungen erledigt: ${feedbackDone}`);
+if (dailyTotal) console.log(`Geburtstage/Verleih/Wochenrückblick: ${dailyTotal} Mitteilung(en) vorbereitet`);
 console.log(`Fertig – ${subsTotal} Gerät(e), ${eventsTotal} Neuigkeit(en) verarbeitet, ${sentTotal} ${TEST ? 'Test-Mitteilung(en)' : 'Mitteilung(en)'} verschickt.`);

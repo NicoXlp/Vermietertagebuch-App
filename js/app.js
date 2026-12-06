@@ -10,7 +10,7 @@ const PUSH_WORKER_URL = CONFIG.PUSH_WORKER_URL ?? null;
 import { prepareFile, uploadMedia, loadMediaURL, cachedURL, removeMedia, primeMediaAudio, isGifFile, MAX_ITEMS } from './media.js';
 import {
   pad, iso, parseISO, addDays, daysBetween, binDates, binWho as binWhoRaw, doneInfo, binAppliesTo, binColorFor,
-  dueReminders, reminderText, DEFAULT_PREFS, EVENT_TYPES,
+  isAway, weekStart, weekPoints, dueReminders, reminderText, DEFAULT_PREFS, EVENT_TYPES,
 } from './trash-logic.js';
 
 /* ═══════════════════════════════════════════════════════════════════════════
@@ -24,7 +24,7 @@ const LS = {
   set(k, v) { try { localStorage.setItem('vt.' + k, JSON.stringify(v)); } catch { /* privat */ } },
   del(k) { try { localStorage.removeItem('vt.' + k); } catch { /* privat */ } },
 };
-const haptic = (ms = 8) => { try { navigator.vibrate?.(ms); } catch { /* egal */ } }; // ms darf auch ein Muster sein
+const haptic = (ms = 8) => { try { if (navigator.userActivation?.hasBeenActive !== false) navigator.vibrate?.(ms); } catch { /* egal */ } }; // ms darf auch ein Muster sein
 
 // Datum (immer lokale Kalendertage als 'YYYY-MM-DD')
 const today = () => iso(new Date());
@@ -168,7 +168,7 @@ const state = {
   ready: false,
   hid: null,
   house: null,
-  members: [], tasks: [], feed: [], trash: [], messages: [], feedback: [],
+  members: [], tasks: [], feed: [], trash: [], messages: [], feedback: [], shopping: [], loans: [],
   loaded: new Set(),
   synced: new Set(), // Sammlungen, die wirklich vom Server (nicht nur aus dem Zwischenspeicher) kamen
   me: null,
@@ -223,6 +223,8 @@ function lastSeenLabel(ts) {
 }
 /** HTML für die Statuszeile, leer wenn unbekannt/verborgen */
 function presenceText(id) {
+  const m = member(id);
+  if (isAway(m, today())) return `<span class="presence away">🏝️ Abwesend bis ${esc(fmt(m.away.to, { day: 'numeric', month: 'short' }))}</span>`;
   if (id === state.me) return presenceHidden() ? '<span class="presence off">Status verborgen</span>' : '<span class="presence on">Online</span>';
   const p = presenceOf(id);
   if (!p) return '';
@@ -453,6 +455,8 @@ const SANITIZE = {
     if (y.sticker && typeof y.sticker.data !== 'string') delete y.sticker;
     return y;
   },
+  shopping: (x) => ({ ...x, text: sStr(x.text).trim() || 'Ohne Namen', done: !!x.done, createdAt: sNum(x.createdAt), doneAt: sNum(x.doneAt) }),
+  loans: (x) => ({ ...x, item: sStr(x.item).trim() || 'Etwas', returned: !!x.returned, createdAt: sNum(x.createdAt), returnedAt: sNum(x.returnedAt) }),
   feedback: (x) => ({ ...x, title: sStr(x.title) || 'Ohne Titel', text: sStr(x.text), kind: x.kind === 'bug' ? 'bug' : 'wish', votes: sArr(x.votes), createdAt: sNum(x.createdAt) }),
 };
 function sanitize(col, list) {
@@ -1314,7 +1318,12 @@ function toggleTask(id) {
       let due = nextDue(cur.due, cur.repeat, cmd);
       while (due <= today()) due = nextDue(due, cur.repeat, cmd);
       let assignee = cur.assignee;
-      if (cur.rotate && assignee && ids.length) assignee = ids[(ids.indexOf(assignee) + 1) % ids.length];
+      if (cur.rotate && assignee && ids.length) {
+        // reihum weitergeben – wer zum Fälligkeitstag abwesend ist, wird übersprungen
+        let k = ids.indexOf(assignee);
+        for (let n = 0; n < ids.length; n++) { k = (k + 1) % ids.length; if (!awayOn(ids[k], due)) break; }
+        assignee = ids[k];
+      }
       const history = [{ by: state.me, at: Date.now() }, ...(cur.history || [])].slice(0, 30);
       return { ...cur, due, assignee, history, lastDoneBy: state.me, lastDoneAt: Date.now(), ...(cmd ? { monthDay: cmd } : {}) };
     });
@@ -1372,7 +1381,8 @@ function exampleBins() {
   const t = ex.map((b) => b.createdAt);
   return Math.max(...t) - Math.min(...t) < 5000 ? ex : [];
 }
-const binWho = (bin, p) => binWhoRaw(bin, p, memberIds());
+const awayOn = (id, date) => isAway(member(id), date);
+const binWho = (bin, p) => binWhoRaw(bin, p, memberIds(), awayOn);
 /** scope: 'mine' = nur Tonnen, die für mich gelten; 'all' = alle */
 function pickups(from, to, scope = 'all') {
   const out = [];
@@ -2048,6 +2058,7 @@ const VIEWS = {
 
     return `${header(fmtLong(today()), `${greeting()}, ${esc(m?.name || '')} ${esc(m?.emoji || '👋')}`)}
       ${localBanner()}
+      ${birthdayCard()}
       ${newsCard()}
       <div class="kpis">
         <button class="kpi card" data-act="goto-tasks" data-v="mine"><div class="n">${mine.length}</div><div class="l">Für dich offen</div></button>
@@ -2071,6 +2082,9 @@ const VIEWS = {
       ${mine.length ? `<div class="list card tight">${mine.slice(0, 5).map((t) => taskRow(t, { home: true })).join('')}</div>`
         : `<div class="card empty"><div class="big">🎉</div>Alles erledigt – gönn dir was!</div>`}
 
+      ${shoppingCard()}
+      ${loansHint()}
+
       <h2 class="section-title">Wer hat was zu tun?</h2>
       <div class="people">${people.map((p) => {
         const n = openTasks().filter((t) => t.assignee === p.id).length;
@@ -2082,6 +2096,8 @@ const VIEWS = {
           <div class="meter"><i style="width:${(n / maxLoad) * 100}%"></i></div></button>`;
       }).join('')}</div>
       </div><div>
+
+      ${championCard()}
 
       ${polls.length ? `<h2 class="section-title">Deine Stimme fehlt <button class="link" data-act="goto-feed" data-v="poll">Umfragen</button></h2>${polls.map((p) => postCard(p, true)).join('')}` : ''}
 
@@ -2277,6 +2293,18 @@ const VIEWS = {
       <h2 class="section-title">Privatsphäre</h2>
       ${toggle('pres-on', '🟢 Online-Status anzeigen', !presenceHidden())}
       <p class="small muted" style="margin:-4px 6px 0">Wenn aus, sehen die anderen nicht, ob du gerade online bist oder wann du zuletzt da warst. Gilt für alle deine Geräte.</p>
+
+      <h2 class="section-title">Gemeinsam</h2>
+      <div class="menu-list">
+        <button data-act="shopping">🛒<span>Einkaufsliste<span class="desc">${shopOpen().length ? `${plural(shopOpen().length, 'Sache', 'Sachen')} zu besorgen` : 'Nichts zu besorgen'}</span></span></button>
+        <button data-act="loans">🔁<span>Verleih-Liste<span class="desc">${loansOpen().length ? `${plural(loansOpen().length, 'Sache', 'Sachen')} verliehen` : 'Nichts verliehen'}</span></span></button>
+      </div>
+
+      <h2 class="section-title">Über mich</h2>
+      <div class="menu-list">
+        <button data-act="bday-set">🎂<span>Mein Geburtstag<span class="desc">${bdayOf(me()) ? esc(bdayLabel(bdayOf(me()))) : 'Nicht eingetragen'}</span></span></button>
+        <button data-act="away-set">🏝️<span>Abwesenheit / Urlaub<span class="desc">${esc(awayDesc())}</span></span></button>
+      </div>
 
       <h2 class="section-title">Über die App</h2>
       <div class="menu-list">
@@ -2495,6 +2523,7 @@ function chatSheet(id) {
             <button type="button" class="dm-mi" id="dm-gif" role="menuitem">${GIF_LABEL}<span>GIF</span></button>
             <button type="button" class="dm-mi" id="dm-stk" role="menuitem">${I.sticker}<span>Sticker</span></button>
             <button type="button" class="dm-mi" id="dm-task" role="menuitem">${I.tasks}<span>Aufgabe zuteilen</span></button>
+            <button type="button" class="dm-mi" data-act="parcel" data-id="${id}" role="menuitem"><span class="dm-mi-emo">📦</span><span>Paket angenommen</span></button>
           </div>
         </div>
         <div id="dmt" class="dm-input" contenteditable="true" role="textbox" aria-multiline="true" spellcheck="true" autocapitalize="sentences" data-ph="Nachricht …" aria-label="Nachricht an ${esc(dn(id))}"></div>
@@ -4502,6 +4531,229 @@ function commentsSheet(id) {
   });
 }
 
+/* ═══════════════════════════════════════════════════════════════════════════
+   Alltag & Stimmung: Einkaufsliste, Abwesenheit, Paket-Hinweis, Verleih-Liste,
+   Geburtstage, Wochen-Champion
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* ─── Geburtstage ─────────────────────────────────────────────────────────── */
+const bdayOf = (m) => (/^\d{2}-\d{2}$/.test(m?.birthday || '') ? m.birthday : null);
+/** Tage bis zum nächsten Geburtstag (0 = heute) */
+function daysToBday(m) {
+  const b = bdayOf(m);
+  if (!b) return null;
+  const t = today(), y = +t.slice(0, 4);
+  let d = `${y}-${b}`;
+  if (b === '02-29' && !(y % 4 === 0 && (y % 100 !== 0 || y % 400 === 0))) d = `${y}-02-28`;
+  if (d < t) d = `${y + 1}-${b === '02-29' ? '02-28' : b}`;
+  return daysBetween(t, d);
+}
+const bdayLabel = (b) => (b ? dtf({ day: 'numeric', month: 'long' }).format(new Date(2000, +b.slice(0, 2) - 1, +b.slice(3))) : '');
+function birthdayCard() {
+  const list = state.members.map((m) => ({ m, n: daysToBday(m) })).filter((x) => x.n != null && x.n <= 7).sort((a, b) => a.n - b.n);
+  if (!list.length) return '';
+  const mine = list.find((x) => x.m.id === state.me && x.n === 0);
+  if (mine) setTimeout(() => birthdayConfetti(), 400);
+  return `<div class="card bday-card">
+    ${list.map(({ m, n }) => {
+      if (m.id === state.me && n === 0) return `<div class="bday-row me"><span class="bday-ico">🎉</span><div class="main"><b>Alles Gute zum Geburtstag, ${esc(m.name)}!</b><div class="small muted">Das ganze Haus feiert dich heute 🥳</div></div></div>`;
+      const when = n === 0 ? 'hat heute Geburtstag! 🎉' : n === 1 ? 'hat morgen Geburtstag' : `hat in ${n} Tagen Geburtstag`;
+      return `<div class="bday-row">${avatar(m.id, 34)}<div class="main"><b>${nameHtml(m.id, dn(m.id))}</b> ${when}<div class="small muted">🎂 ${esc(bdayLabel(bdayOf(m)))}</div></div>
+        ${m.id !== state.me ? `<button class="btn sm ${n === 0 ? 'primary' : ''}" data-act="dm-open" data-id="${m.id}">${n === 0 ? 'Gratulieren' : 'Nachricht'}</button>` : ''}</div>`;
+    }).join('')}</div>`;
+}
+/** Konfetti für das Geburtstagskind – einmal pro Tag */
+function birthdayConfetti() {
+  if (LS.get('bdayConfetti') === today() || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  LS.set('bdayConfetti', today());
+  const box = document.createElement('div');
+  box.className = 'confetti';
+  const colors = ['#ff6b6b', '#ffd43b', '#69db7c', '#4dabf7', '#da77f2', '#ffa94d'];
+  box.innerHTML = Array.from({ length: 90 }, () => {
+    const x = Math.random() * 100, d = 2.2 + Math.random() * 1.8, delay = Math.random() * 0.8, r = Math.random() * 720 - 360;
+    return `<i style="left:${x}%;background:${colors[Math.floor(Math.random() * colors.length)]};animation-duration:${d}s;animation-delay:${delay}s;--r:${r}deg;${Math.random() < 0.4 ? 'border-radius:50%;' : ''}"></i>`;
+  }).join('');
+  document.body.appendChild(box);
+  haptic([20, 60, 20, 60, 40]);
+  setTimeout(() => box.remove(), 5200);
+}
+function birthdaySheet() {
+  const m = me();
+  const b = bdayOf(m);
+  openSheet({
+    title: '🎂 Mein Geburtstag',
+    html: `<form id="bf"><p class="small muted" style="margin-top:0">Alle im Haus werden am Vortag und am Geburtstag erinnert. Das Jahr wird nicht gespeichert.</p>
+      <div class="grid-2">
+        <div class="field"><label for="b-d">Tag</label><select id="b-d">${Array.from({ length: 31 }, (_, i) => `<option value="${pad(i + 1)}" ${b && +b.slice(3) === i + 1 ? 'selected' : ''}>${i + 1}.</option>`).join('')}</select></div>
+        <div class="field"><label for="b-m">Monat</label><select id="b-m">${Array.from({ length: 12 }, (_, i) => `<option value="${pad(i + 1)}" ${b && +b.slice(0, 2) === i + 1 ? 'selected' : ''}>${esc(dtf({ month: 'long' }).format(new Date(2000, i, 1)))}</option>`).join('')}</select></div>
+      </div>
+      <div class="sheet-actions">${b ? '<button type="button" class="btn" id="b-del">Entfernen</button>' : ''}<button class="btn primary" type="submit">Speichern</button></div></form>`,
+    onMount: (api) => {
+      $('#bf', api.el).onsubmit = (e) => {
+        e.preventDefault();
+        const mm = $('#b-m', api.el).value, dd = $('#b-d', api.el).value;
+        const max = new Date(2000, +mm, 0).getDate();
+        if (+dd > max) return toast(`Der ${dtf({ month: 'long' }).format(new Date(2000, +mm - 1, 1))} hat nur ${max} Tage`);
+        mutate('members', state.me, (x) => ({ ...x, birthday: `${mm}-${dd}` }));
+        toast('🎂 Geburtstag gespeichert'); api.close();
+      };
+      $('#b-del', api.el)?.addEventListener('click', () => { mutate('members', state.me, (x) => { const y = { ...x }; delete y.birthday; return y; }); toast('Geburtstag entfernt'); api.close(); });
+    },
+  });
+}
+
+/* ─── Abwesenheit ─────────────────────────────────────────────────────────── */
+function awaySheet() {
+  const a = me()?.away || null;
+  openSheet({
+    title: '🏝️ Abwesenheit',
+    html: `<form id="af"><p class="small muted" style="margin-top:0">Während du weg bist, überspringen dich die Müll-Reihenfolge und reihum weitergegebene Aufgaben. Du bekommst keine Müll-Erinnerungen, und alle sehen, bis wann du weg bist.</p>
+      <div class="grid-2">
+        <div class="field"><label for="a-from">Von</label><input id="a-from" type="date" required value="${esc(a?.from || today())}"></div>
+        <div class="field"><label for="a-to">Bis</label><input id="a-to" type="date" required value="${esc(a?.to || addDays(today(), 7))}"></div>
+      </div>
+      <div class="sheet-actions">${a ? '<button type="button" class="btn" id="a-del">Ich bin wieder da</button>' : ''}<button class="btn primary" type="submit">Speichern</button></div></form>`,
+    onMount: (api) => {
+      $('#af', api.el).onsubmit = (e) => {
+        e.preventDefault();
+        const from = $('#a-from', api.el).value, to = $('#a-to', api.el).value;
+        if (!from || !to || to < from) return toast('Bitte ein gültiges Datum wählen (Bis nach Von)');
+        mutate('members', state.me, (x) => ({ ...x, away: { from, to } }));
+        toast(`🏝️ Abwesend vom ${fmt(from, { day: 'numeric', month: 'short' })} bis ${fmt(to, { day: 'numeric', month: 'short' })}`); api.close();
+      };
+      $('#a-del', api.el)?.addEventListener('click', () => { mutate('members', state.me, (x) => { const y = { ...x }; delete y.away; return y; }); toast('👋 Willkommen zurück!'); api.close(); });
+    },
+  });
+}
+const awayDesc = () => { const a = me()?.away; return a && a.to >= today() ? `${fmt(a.from, { day: 'numeric', month: 'short' })} bis ${fmt(a.to, { day: 'numeric', month: 'short' })}` : 'Nicht eingetragen'; };
+
+/* ─── Paket-Hinweis ───────────────────────────────────────────────────────── */
+async function parcel(id) {
+  if (!id || id === state.me || !member(id)) return;
+  if (!(await confirmSheet(`Ein Paket für ${dn(id)} angenommen? ${dn(id)} bekommt eine Nachricht und kann es bei dir abholen.`, '📦 Bescheid geben'))) return;
+  sendDm(id, { text: '📦 Ich habe ein Paket für dich angenommen. Du kannst es bei mir abholen.', parcel: true }, { pushBody: '📦 Ich habe ein Paket für dich angenommen' });
+  toast(`📦 ${dn(id)} weiß jetzt Bescheid`);
+}
+
+/* ─── Einkaufsliste ───────────────────────────────────────────────────────── */
+const shopOpen = () => state.shopping.filter((x) => !x.done).sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+const shopDone = () => state.shopping.filter((x) => x.done).sort((a, b) => (b.doneAt || 0) - (a.doneAt || 0));
+const shopRow = (x) => `<div class="list-item shop-item ${x.done ? 'done' : ''}">
+    <button class="check ${x.done ? 'on' : ''}" data-act="shop-toggle" data-id="${x.id}" aria-label="${x.done ? 'Wieder offen' : 'Besorgt'}">${I.check}</button>
+    <div class="main"><div class="title">${esc(x.text)}</div><div class="sub">${x.done ? `✓ besorgt von ${x.doneBy === state.me ? 'dir' : esc(nameOf(x.doneBy))}` : `von ${x.by === state.me ? 'dir' : esc(nameOf(x.by))}`}</div></div>
+    ${x.by === state.me || x.done ? `<button class="icon-btn" data-act="shop-del" data-id="${x.id}" aria-label="Entfernen">${I.close}</button>` : ''}
+  </div>`;
+function shoppingCard() {
+  const open = shopOpen();
+  return `<h2 class="section-title">Einkaufsliste <button class="link" data-act="shopping">Alle</button></h2>
+    ${open.length ? `<div class="list card tight">${open.slice(0, 4).map(shopRow).join('')}${open.length > 4 ? `<button class="list-item more-row" data-act="shopping"><span class="main small muted">+ ${open.length - 4} weitere</span></button>` : ''}</div>`
+      : `<button class="card empty shop-empty" data-act="shopping"><div class="big">🛒</div>Nichts zu besorgen. <span class="link" style="color:var(--accent);font-weight:650">Etwas hinzufügen</span></button>`}`;
+}
+function shoppingSheet() {
+  const html = () => {
+    const open = shopOpen(), done = shopDone();
+    return `${open.length ? `<div class="list card tight">${open.map(shopRow).join('')}</div>` : '<div class="empty"><div class="big">🛒</div>Gerade fehlt nichts.</div>'}
+      ${done.length ? `<div class="group-label" style="margin-top:16px">Besorgt · ${done.length}</div><div class="list card tight">${showPart('shopdone', done, 10).map(shopRow).join('')}</div>${moreLess('shopdone', done.length, 10)}
+        <div class="center" style="margin-top:10px"><button class="btn sm" data-act="shop-clear">Besorgtes aufräumen</button></div>` : ''}`;
+  };
+  openSheet({
+    title: '🛒 Einkaufsliste',
+    html: `<form class="shop-add" id="sf"><input id="s-in" maxlength="80" placeholder="Was fehlt? z. B. Klopapier, Spüli …" autocomplete="off" enterkeyhint="done"><button class="btn primary" type="submit">${I.plus}</button></form>
+      <div id="sl">${html()}</div>`,
+    refresh: (api) => { const l = $('#sl', api.el); const h = html(); if (l._last !== h) { l._last = h; l.innerHTML = h; } },
+    onMount: (api) => {
+      $('#sf', api.el).onsubmit = (e) => {
+        e.preventDefault();
+        const inp = $('#s-in', api.el), text = inp.value.trim().slice(0, 80);
+        if (!text) return;
+        if (shopOpen().some((x) => x.text.toLowerCase() === text.toLowerCase())) { toast('Steht schon auf der Liste 👍'); inp.value = ''; return; }
+        addDoc('shopping', { text, by: state.me, createdAt: Date.now(), done: false });
+        emit('shopping', { title: `🛒 ${myName()} hat etwas auf die Einkaufsliste gesetzt`, body: text, tab: 'home', tag: 'shopping' });
+        inp.value = ''; haptic(8);
+      };
+    },
+  });
+}
+
+/* ─── Verleih-Liste ───────────────────────────────────────────────────────── */
+const loansOpen = () => state.loans.filter((x) => !x.returned).sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+const myLoans = () => loansOpen().filter((x) => x.owner === state.me || x.borrower === state.me);
+function loanRow(x) {
+  const days = Math.floor((Date.now() - (x.createdAt || Date.now())) / 864e5);
+  const who = x.owner === state.me ? `Du → ${esc(nameOf(x.borrower))}` : x.borrower === state.me ? `${esc(nameOf(x.owner))} → dir` : `${esc(nameOf(x.owner))} → ${esc(nameOf(x.borrower))}`;
+  return `<div class="list-item loan-item ${x.returned ? 'done' : ''}">
+    <span class="loan-ico">${x.returned ? '✅' : '🔁'}</span>
+    <div class="main"><div class="title">${esc(x.item)}</div><div class="sub">${who} · ${x.returned ? `zurück ${relTime(x.returnedAt)}` : days ? `seit ${plural(days, 'Tag', 'Tagen')}` : 'seit heute'}${!x.returned && days >= 7 ? ' · <span style="color:var(--danger)">schon über eine Woche</span>' : ''}</div></div>
+    ${!x.returned && (x.owner === state.me || x.borrower === state.me) ? `<button class="btn sm" data-act="loan-back" data-id="${x.id}">Zurück</button>` : ''}
+    ${x.returned && (x.owner === state.me || x.borrower === state.me) ? `<button class="icon-btn" data-act="loan-del" data-id="${x.id}" aria-label="Entfernen">${I.close}</button>` : ''}
+  </div>`;
+}
+function loansSheet() {
+  let dir = 'lent';
+  const html = () => {
+    const open = loansOpen(), back = state.loans.filter((x) => x.returned).sort((a, b) => (b.returnedAt || 0) - (a.returnedAt || 0));
+    return `${open.length ? `<div class="group-label">Gerade verliehen · ${open.length}</div><div class="list card tight">${open.map(loanRow).join('')}</div>` : '<div class="empty"><div class="big">🔁</div>Gerade ist nichts verliehen.</div>'}
+      ${back.length ? `<div class="group-label" style="margin-top:16px">Zurückgegeben</div><div class="list card tight">${showPart('loanback', back, 5).map(loanRow).join('')}</div>${moreLess('loanback', back.length, 5)}` : ''}`;
+  };
+  const others = membersSorted().filter((m) => m.id !== state.me);
+  openSheet({
+    title: '🔁 Verleih-Liste',
+    html: `<form id="lf" class="card loan-form">
+        ${segmented([['lent', 'Ich verleihe'], ['borrowed', 'Ich leihe mir']], dir, 'noop')}
+        <div class="field"><label for="l-item">Was?</label><input id="l-item" maxlength="60" placeholder="z. B. Bohrmaschine, Leiter, Raclette …" required></div>
+        <div class="field"><label for="l-who" id="l-wholabel">An wen?</label><select id="l-who">${others.map((m) => `<option value="${m.id}">${esc(m.emoji || '')} ${esc(dn(m.id))}</option>`).join('')}</select></div>
+        <button class="btn primary block" type="submit" ${others.length ? '' : 'disabled'}>Eintragen</button>
+        <p class="small muted" style="margin:8px 2px 0">Nach einer Woche erinnert die App automatisch ans Zurückgeben.</p>
+      </form>
+      <div id="ll" style="margin-top:16px">${html()}</div>`,
+    refresh: (api) => { const l = $('#ll', api.el); const h = html(); if (l._last !== h) { l._last = h; l.innerHTML = h; } },
+    onMount: (api) => {
+      const f = $('#lf', api.el);
+      f.addEventListener('click', (e) => {
+        const b = e.target.closest('.seg [data-v]');
+        if (!b) return;
+        dir = b.dataset.v;
+        $('#l-wholabel', f).textContent = dir === 'lent' ? 'An wen?' : 'Von wem?';
+      });
+      f.onsubmit = (e) => {
+        e.preventDefault();
+        const item = $('#l-item', f).value.trim().slice(0, 60), other = $('#l-who', f).value;
+        if (!item || !other) return;
+        const owner = dir === 'lent' ? state.me : other, borrower = dir === 'lent' ? other : state.me;
+        addDoc('loans', { item, owner, borrower, by: state.me, createdAt: Date.now(), returned: false });
+        emit('loan', { title: dir === 'lent' ? `🔁 ${myName()} hat dir etwas geliehen` : `🔁 ${myName()} hat sich etwas von dir geliehen`, body: item, to: [other], tab: 'house', tag: `loan-${item}` });
+        $('#l-item', f).value = '';
+        toast(dir === 'lent' ? `🔁 ${item} an ${dn(other)} verliehen` : `🔁 ${item} von ${dn(other)} geliehen`);
+      };
+    },
+  });
+}
+function loansHint() {
+  const mine = myLoans();
+  if (!mine.length) return '';
+  const owe = mine.filter((x) => x.borrower === state.me);
+  return `<button class="card loan-hint" data-act="loans"><span class="loan-ico">🔁</span><span class="main"><b>${owe.length ? `Du hast ${plural(owe.length, 'Sache', 'Sachen')} geliehen` : `Du hast ${plural(mine.length, 'Sache', 'Sachen')} verliehen`}</b>
+    <span class="small muted">${esc(mine.slice(0, 3).map((x) => x.item).join(', '))}${mine.length > 3 ? ' …' : ''}</span></span><span class="chev">${I.chev}</span></button>`;
+}
+
+/* ─── Wochen-Champion ─────────────────────────────────────────────────────── */
+function weekRange(offset = 0) {
+  const mon = addDays(weekStart(today()), offset * 7);
+  return { from: parseISO(mon).getTime(), to: parseISO(addDays(mon, 7)).getTime() };
+}
+function championCard() {
+  const pts = weekPoints({ tasks: tasksRaw || state.tasks, bins: state.trash, ...weekRange(0) });
+  const rank = Object.entries(pts).filter(([id]) => member(id)).sort((a, b) => b[1] - a[1]);
+  const last = Object.entries(weekPoints({ tasks: tasksRaw || state.tasks, bins: state.trash, ...weekRange(-1) })).filter(([id]) => member(id)).sort((a, b) => b[1] - a[1])[0];
+  const medal = ['🥇', '🥈', '🥉'];
+  return `<h2 class="section-title">🏆 Wochen-Champion</h2>
+    <div class="card champ-card">
+      ${rank.length ? rank.slice(0, 3).map(([id, n], i) => `<div class="champ-row ${i === 0 ? 'top' : ''}"><span class="champ-medal">${medal[i]}</span>${avatar(id, i === 0 ? 38 : 30)}<span class="main">${nameHtml(id, id === state.me ? 'Du' : dn(id))}</span><b>${plural(n, 'Punkt', 'Punkte')}</b></div>`).join('')
+        : '<div class="small muted center" style="padding:6px 0">Diese Woche ist noch alles offen. Wer erledigt die erste Aufgabe? 💪</div>'}
+      <div class="small muted champ-foot">1 Punkt je erledigter Aufgabe und rausgestellter Tonne · zählt ab Montag${last ? ` · Letzte Woche: 🏆 ${esc(last[0] === state.me ? 'Du' : nameOf(last[0]))} (${last[1]})` : ''}</div>
+    </div>`;
+}
+
 /** „Wofür ist die App hilfreich?“ – Überblick über Nutzen und Funktionen */
 function aboutSheet() {
   const sec = (icon, title, text, items) => `<div class="about-sec card"><h3>${icon} ${title}</h3><p>${text}</p>${items ? `<ul>${items.map((x) => `<li>${x}</li>`).join('')}</ul>` : ''}</div>`;
@@ -5053,7 +5305,8 @@ function memberSheet(id, { asMe = false } = {}) {
         <div class="small muted">${[m.floor ? `🏠 ${esc(floorName(m.floor))}` : '', presenceText(m.id)].filter(Boolean).join(' · ')}</div>
       </div>
       <div class="row" style="gap:8px;margin-bottom:8px"><button type="button" class="btn block primary" id="m-dm">${I.dm}Nachricht</button><button type="button" class="btn block" id="m-task">${I.tasks}Aufgabe</button></div>
-      <button type="button" class="btn block poke-wide" id="m-poke" style="margin-bottom:14px">👋 ${esc(dn(m.id))} anstupsen</button>
+      <div class="row" style="gap:8px;margin-bottom:14px"><button type="button" class="btn block poke-wide" id="m-poke">👋 Anstupsen</button><button type="button" class="btn block" id="m-parcel">📦 Paket angenommen</button></div>
+      ${bdayOf(m) || isAway(m, today()) ? `<p class="small muted center" style="margin:-4px 0 14px">${[bdayOf(m) ? `🎂 ${esc(bdayLabel(bdayOf(m)))}` : '', isAway(m, today()) ? `🏝️ Abwesend bis ${esc(fmt(m.away.to, { day: 'numeric', month: 'long' }))}` : ''].filter(Boolean).join(' · ')}</p>` : ''}
       <div class="field nick-field"><label for="m-nick">🏷️ Dein Spitzname für ${esc(m.name)}</label><input id="m-nick" maxlength="30" placeholder="z. B. Schatz, Flocke …" value="${esc(nickOf(m.id))}">
         <p class="small muted" style="margin:6px 4px 0">Nur du siehst ihn – überall in der App statt „${esc(m.name)}“.</p></div>
       ${hasPin(m.id) && houseAdmin() === state.me ? '<button type="button" class="btn block sm" id="m-pinreset" style="margin-bottom:8px">🔓 PIN zurücksetzen</button>' : ''}
@@ -5070,6 +5323,7 @@ function memberSheet(id, { asMe = false } = {}) {
       });
       $('#m-dm', api.el)?.addEventListener('click', () => { api.close(); chatSheet(m.id); });
       $('#m-poke', api.el)?.addEventListener('click', () => poke(m.id));
+      $('#m-parcel', api.el)?.addEventListener('click', () => { api.close(); parcel(m.id); });
       $('#m-task', api.el)?.addEventListener('click', () => { api.close(); taskSheet(null, { assignee: m.id, title: `Aufgabe für ${dn(m.id)}` }); });
       const nickIn = $('#m-nick', api.el);
       nickIn?.addEventListener('change', () => {
@@ -5226,6 +5480,26 @@ const ACTIONS = {
   notify: () => notifySheet(),
   about: () => aboutSheet(),
   poke: (d) => poke(d.id),
+  parcel: (d) => parcel(d.id),
+  shopping: () => shoppingSheet(),
+  'shop-toggle': (d) => {
+    const x = state.shopping.find((y) => y.id === d.id); if (!x) return;
+    haptic(10);
+    mutate('shopping', d.id, (y) => ({ ...y, done: !y.done, doneBy: y.done ? null : state.me, doneAt: y.done ? null : Date.now() }));
+  },
+  'shop-del': (d) => removeDoc('shopping', d.id),
+  'shop-clear': async () => { if (await confirmSheet('Alles Besorgte von der Liste entfernen?', 'Aufräumen')) shopDone().forEach((x) => removeDoc('shopping', x.id)); },
+  loans: () => loansSheet(),
+  'loan-back': (d) => {
+    const x = state.loans.find((y) => y.id === d.id); if (!x) return;
+    mutate('loans', d.id, (y) => ({ ...y, returned: true, returnedAt: Date.now() }));
+    const other = x.owner === state.me ? x.borrower : x.owner;
+    emit('loan', { title: `✅ ${x.item} ist zurück`, body: `${myName()} hat es als zurückgegeben markiert`, to: [other], tab: 'house', tag: `loan-${x.id}` });
+    toast(`✅ ${x.item} ist zurück`);
+  },
+  'loan-del': (d) => removeDoc('loans', d.id),
+  'bday-set': () => birthdaySheet(),
+  'away-set': () => awaySheet(),
   'bin-new': () => binSheet(),
   'bin-edit': (d) => binSheet(d.id),
   'ics-import': () => icsImport(),

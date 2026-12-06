@@ -2189,3 +2189,42 @@ html.xmas .profile-photo .av::before, html.xmas .profile-view .av::before { disp
 .founder-name { background: linear-gradient(100deg, #f7d774 0%, #e9b44c 45%, #fff1b8 60%, #d99a2b 100%); -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-fill-color: transparent; font-weight: inherit; }
 :root[data-theme="light"] .founder-name { background: linear-gradient(100deg, #c8901f 0%, #a8730f 50%, #d9a53a 100%); -webkit-background-clip: text; background-clip: text; }
 @media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) .founder-name { background: linear-gradient(100deg, #c8901f 0%, #a8730f 50%, #d9a53a 100%); -webkit-background-clip: text; background-clip: text; } }
+
+/* ─── Geburtstage ─────────────────────────────────────────────────────── */
+.bday-card { padding: 12px 14px; display: grid; gap: 10px; background: linear-gradient(135deg, color-mix(in srgb, #ff6b9a 18%, var(--glass-bg)), color-mix(in srgb, #ffd43b 14%, var(--glass-bg))); }
+.bday-row { display: flex; align-items: center; gap: 10px; }
+.bday-row .main { flex: 1; min-width: 0; }
+.bday-ico { font-size: 30px; }
+.bday-row.me b { font-size: 16px; }
+.confetti { position: fixed; inset: 0; z-index: 3000; pointer-events: none; overflow: hidden; }
+.confetti i { position: absolute; top: -12px; width: 8px; height: 13px; border-radius: 2px; animation: confFall 3s cubic-bezier(.25, .6, .4, 1) forwards; }
+@keyframes confFall { to { transform: translate3d(calc(var(--r) / 6), 105vh, 0) rotate(var(--r)); opacity: .9; } }
+/* ─── Einkaufsliste ───────────────────────────────────────────────────── */
+.shop-add { display: flex; gap: 8px; margin-bottom: 14px; }
+.shop-add input { flex: 1; min-width: 0; }
+.shop-add .btn { flex: none; width: 48px; padding: 0; justify-content: center; }
+.shop-item .check { width: 26px; height: 26px; flex: none; border-radius: 50%; border: 2px solid color-mix(in srgb, var(--text) 30%, transparent); background: none; color: transparent; display: grid; place-items: center; padding: 0; cursor: pointer; }
+.shop-item .check svg { width: 15px; height: 15px; }
+.shop-item .check.on { background: var(--success, #34c759); border-color: transparent; color: #fff; }
+.shop-item.done .title { text-decoration: line-through; opacity: .55; }
+.shop-empty { width: 100%; font: inherit; color: inherit; cursor: pointer; }
+.more-row { width: 100%; background: none; border: 0; font: inherit; text-align: left; cursor: pointer; }
+/* ─── Verleih-Liste ───────────────────────────────────────────────────── */
+.loan-ico { font-size: 22px; flex: none; }
+.loan-item.done .title { opacity: .6; }
+.loan-form { padding: 14px; }
+.loan-hint { display: flex; align-items: center; gap: 12px; width: 100%; margin-top: 12px; padding: 12px 14px; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.loan-hint .main { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.loan-hint .chev svg { width: 18px; height: 18px; opacity: .5; }
+/* ─── Wochen-Champion ─────────────────────────────────────────────────── */
+.champ-card { padding: 12px 14px; display: grid; gap: 8px; }
+.champ-row { display: flex; align-items: center; gap: 10px; }
+.champ-row .main { flex: 1; min-width: 0; font-weight: 650; }
+.champ-row.top { padding-bottom: 6px; border-bottom: 1px solid color-mix(in srgb, var(--text) 8%, transparent); }
+.champ-row.top .main { font-size: 16px; }
+.champ-medal { font-size: 22px; width: 26px; text-align: center; }
+.champ-foot { margin-top: 2px; }
+/* ─── Abwesend ────────────────────────────────────────────────────────── */
+.presence.away { color: #f59f00; font-weight: 600; }
+.dm-mi .dm-mi-emo { width: 22px; text-align: center; font-size: 18px; flex: none; }
+.menu-list > button > :first-child:not(svg) { width: 22px; text-align: center; font-size: 19px; flex: none; }
