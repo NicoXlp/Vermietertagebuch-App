@@ -5886,7 +5886,7 @@ const isDark = () => {
 function applyPalette() {
   let key = LS.get('palette', 'indigo');
   // Abgelaufenes Sonder-Farbschema → zurück auf Indigo
-  if ((PALETTES[key] && !paletteAvailable(PALETTES[key])) || (!PALETTES[key] && key !== 'custom')) { key = 'indigo'; LS.set('palette', key); } // abgelaufen oder entfernt (z. B. GTA VI)
+  if (!PALETTES[key] || !paletteAvailable(PALETTES[key])) { key = 'indigo'; LS.set('palette', key); LS.del('accentCustom'); } // abgelaufen oder entfernt (z. B. GTA VI, eigene Farbe)
   const custom = LS.get('accentCustom', null);
   const p = PALETTES[key] || PALETTES.indigo;
   const d = isDark() ? 1 : 0;
@@ -5932,9 +5932,6 @@ function paletteHtml() {
     <button class="palette ${cur === k ? 'on' : ''} ${p.until ? 'limited' : ''}" data-act="palette" data-v="${k}" aria-label="Farbschema ${p.name}${p.until ? ` (nur ${p.badge})` : ''}">${p.badge ? `<b class="pal-badge" style="${p.badgeBg ? `background:${p.badgeBg}` : ''}">${p.badge}</b>` : ''}
       <span class="pal-swatch" style="background:linear-gradient(135deg, ${p[d ? 'dark' : 'light'][0]}, ${p[d ? 'dark' : 'light'][1]} 55%, ${p[d ? 'dark' : 'light'][2]})"><i style="background:${p.accent[d]}"></i></span>
       <span>${p.name}</span></button>`).join('')}
-    <label class="palette ${cur === 'custom' ? 'on' : ''}" aria-label="Eigene Farbe">
-      <span class="pal-swatch custom" style="${LS.get('accentCustom') ? `background:${esc(LS.get('accentCustom'))}` : ''}"><input type="color" id="pal-custom" value="${esc(LS.get('accentCustom', '#7c5cff'))}"></span>
-      <span>Eigene</span></label>
   </div>`;
 }
 
@@ -6359,12 +6356,5 @@ document.addEventListener('change', async (e) => {
   state.house = { ...(state.house || {}), feedbackTo: e.target.value };
   try { await store.setHouse(state.house); toast(`💡 Meldungen gehen jetzt an ${dn(e.target.value)}`); } catch { toast('⚠️ Konnte nicht speichern'); }
 });
-document.addEventListener('input', (e) => {
-  if (e.target.id !== 'pal-custom') return;
-  LS.set('accentCustom', e.target.value);
-  LS.set('palette', 'custom');
-  applyPalette();
-});
-document.addEventListener('change', (e) => { if (e.target.id === 'pal-custom') renderNow(false); });
 
 boot();
