@@ -65,10 +65,10 @@ Die gleiche Übersicht gibt es auch in der App unter **Haus → Über die App �
 - **Gemeinsame Einkaufsliste:** auf der Startseite und unter Haus; eintragen, beim Besorgen abhaken, Besorgtes aufräumen. Doppelte Einträge werden erkannt.
 - **Abwesenheit / Urlaub** (Haus → Über mich): Müll-Reihenfolge und reihum weitergegebene Aufgaben überspringen dich, keine Müll-Erinnerungen, alle sehen „🏝️ Abwesend bis …“
 - **📦 Paket angenommen:** im Profil oder im Privatchat (+-Knopf); die Person bekommt eine Nachricht, dass das Paket bei dir liegt
-- **🔁 Verleih-Liste** (Haus → Gemeinsam): „Ich verleihe“ / „Ich leihe mir“, als zurückgegeben markieren; nach einer Woche erinnert die App automatisch ans Zurückgeben
+- **🔁 Verleih-Liste** (Startseite und Haus → Gemeinsam): „Ich verleihe“ / „Ich leihe mir“, als zurückgegeben markieren; nach einer Woche erinnert die App automatisch ans Zurückgeben
 
 ### 🎉 Stimmung
-- **🎂 Geburtstage** (Haus → Über mich, ohne Jahr): Erinnerung am Vortag und am Tag selbst, Hinweis zum Gratulieren auf der Startseite, Konfetti für das Geburtstagskind
+- **🎂 Geburtstage** (Haus → Über mich, ohne Jahr): dauerhaft auf der Startseite mit Countdown, Erinnerung am Vortag und am Tag selbst, Hinweis zum Gratulieren, Konfetti für das Geburtstagskind
 - **🏆 Wochen-Champion:** 1 Punkt je erledigter Aufgabe und rausgestellter Tonne, Rangliste ab Montag auf der Startseite (inkl. Gewinner der Vorwoche)
 - **📊 Wochenrückblick:** sonntags ab 18 Uhr eine Mitteilung mit Aufgaben, Tonnen, Beiträgen und dem Champion der Woche
 - **👋 Anstupsen:** Mitbewohner:innen anstupsen, sie bekommen eine Mitteilung und können direkt antworten
