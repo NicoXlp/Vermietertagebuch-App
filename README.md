@@ -46,7 +46,7 @@ Die gleiche Übersicht gibt es auch in der App unter **Haus → Über die App �
 - **Eigene Sticker** aus Fotos erstellen: frei ausschneiden (mit Lupe), automatisch ausschneiden per KI direkt auf dem Gerät oder das ganze Bild verwenden
 - Sticker und GIFs aus der Handy-Tastatur
 - Auf Nachrichten antworten, Aufgaben zuteilen
-- Alle Extras (Foto/Video, GIF, Sticker, Aufgabe, Paket) gesammelt hinter einem **+-Knopf**
+- Alle Extras (Foto/Video, GIF, Sticker, Aufgabe, private Einkaufsliste, Paket) gesammelt hinter einem **+-Knopf**
 - Lange Chats laden die letzten 80 Nachrichten, ältere auf Wunsch („Ältere Nachrichten anzeigen“)
 
 ### 🎞️ GIFs
@@ -63,6 +63,7 @@ Die gleiche Übersicht gibt es auch in der App unter **Haus → Über die App �
 
 ### 🛒 Alltag
 - **Gemeinsame Einkaufsliste:** auf der Startseite und unter Haus; eintragen, beim Besorgen abhaken, Besorgtes aufräumen. Doppelte Einträge werden erkannt.
+- **🔒 Private Einkaufslisten:** auf der Startseite „Private Einkaufsliste anlegen“ (eine oder mehrere Personen auswählen) oder im Privatchat über den +-Knopf. Nur die Beteiligten sehen die Liste und bekommen Mitteilungen; Liste löschbar.
 - **Abwesenheit / Urlaub** (Haus → Über mich): Müll-Reihenfolge und reihum weitergegebene Aufgaben überspringen dich, keine Müll-Erinnerungen, alle sehen „🏝️ Abwesend bis …“
 - **📦 Paket angenommen:** im Profil oder im Privatchat (+-Knopf); die Person bekommt eine Nachricht, dass das Paket bei dir liegt
 - **🔁 Verleih-Liste** (Startseite und Haus → Gemeinsam): „Ich verleihe“ / „Ich leihe mir“, als zurückgegeben markieren; nach einer Woche erinnert die App automatisch ans Zurückgeben

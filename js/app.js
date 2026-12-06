@@ -455,7 +455,9 @@ const SANITIZE = {
     if (y.sticker && typeof y.sticker.data !== 'string') delete y.sticker;
     return y;
   },
-  shopping: (x) => ({ ...x, text: sStr(x.text).trim() || 'Ohne Namen', done: !!x.done, createdAt: sNum(x.createdAt), doneAt: sNum(x.doneAt) }),
+  shopping: (x) => (x.kind === 'list'
+    ? { ...x, members: sArr(x.members), createdAt: sNum(x.createdAt) }
+    : { ...x, text: sStr(x.text).trim() || 'Ohne Namen', done: !!x.done, createdAt: sNum(x.createdAt), doneAt: sNum(x.doneAt) }),
   loans: (x) => ({ ...x, item: sStr(x.item).trim() || 'Etwas', returned: !!x.returned, createdAt: sNum(x.createdAt), returnedAt: sNum(x.returnedAt) }),
   feedback: (x) => ({ ...x, title: sStr(x.title) || 'Ohne Titel', text: sStr(x.text), kind: x.kind === 'bug' ? 'bug' : 'wish', votes: sArr(x.votes), createdAt: sNum(x.createdAt) }),
 };
@@ -2527,6 +2529,7 @@ function chatSheet(id) {
             <button type="button" class="dm-mi" id="dm-gif" role="menuitem">${GIF_LABEL}<span>GIF</span></button>
             <button type="button" class="dm-mi" id="dm-stk" role="menuitem">${I.sticker}<span>Sticker</span></button>
             <button type="button" class="dm-mi" id="dm-task" role="menuitem">${I.tasks}<span>Aufgabe zuteilen</span></button>
+            <button type="button" class="dm-mi" data-act="shop-private" data-id="${id}" role="menuitem"><span class="dm-mi-emo">🛒</span><span>Private Einkaufsliste</span></button>
             <button type="button" class="dm-mi" data-act="parcel" data-id="${id}" role="menuitem"><span class="dm-mi-emo">📦</span><span>Paket angenommen</span></button>
           </div>
         </div>
@@ -4654,8 +4657,18 @@ async function parcel(id) {
 }
 
 /* ─── Einkaufsliste ───────────────────────────────────────────────────────── */
-const shopOpen = () => state.shopping.filter((x) => !x.done).sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
-const shopDone = () => state.shopping.filter((x) => x.done).sort((a, b) => (b.doneAt || 0) - (a.doneAt || 0));
+/* Einträge: { text, by, done, list } – list leer = gemeinsame Hausliste, sonst die ID einer privaten Liste.
+   Private Listen: { kind: 'list', members: [ids], createdBy } – nur die Mitglieder sehen sie. */
+const isShopList = (x) => x.kind === 'list';
+const privLists = () => state.shopping.filter((x) => isShopList(x) && (x.members || []).includes(state.me));
+const shopList = (id) => (id ? state.shopping.find((x) => x.id === id && isShopList(x)) : null);
+const shopItems = (list = null) => state.shopping.filter((x) => !isShopList(x) && (x.list || null) === (list || null));
+const shopOpen = (list = null) => shopItems(list).filter((x) => !x.done).sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+const shopDone = (list = null) => shopItems(list).filter((x) => x.done).sort((a, b) => (b.doneAt || 0) - (a.doneAt || 0));
+const listOthers = (l) => (l?.members || []).filter((id) => id !== state.me && member(id));
+const listTitle = (l) => `Mit ${listOthers(l).map((id) => dn(id)).join(', ') || 'dir allein'}`;
+/** Private Liste genau mit diesen Personen (falls vorhanden) */
+const findPrivList = (ids) => { const key = [...new Set([state.me, ...ids])].sort().join(','); return privLists().find((l) => [...l.members].sort().join(',') === key) || null; };
 const shopRow = (x) => `<div class="list-item shop-item ${x.done ? 'done' : ''}">
     <button class="check ${x.done ? 'on' : ''}" data-act="shop-toggle" data-id="${x.id}" aria-label="${x.done ? 'Wieder offen' : 'Besorgt'}">${I.check}</button>
     <div class="main"><div class="title">${esc(x.text)}</div><div class="sub">${x.done ? `✓ besorgt von ${x.doneBy === state.me ? 'dir' : esc(nameOf(x.doneBy))}` : `von ${x.by === state.me ? 'dir' : esc(nameOf(x.by))}`}</div></div>
@@ -4663,20 +4676,59 @@ const shopRow = (x) => `<div class="list-item shop-item ${x.done ? 'done' : ''}"
   </div>`;
 function shoppingCard() {
   const open = shopOpen();
+  const priv = privLists().sort((a, b) => shopOpen(b.id).length - shopOpen(a.id).length);
   return `<h2 class="section-title">Einkaufsliste <button class="link" data-act="shopping">Alle</button></h2>
     ${open.length ? `<div class="list card tight">${open.slice(0, 4).map(shopRow).join('')}${open.length > 4 ? `<button class="list-item more-row" data-act="shopping"><span class="main small muted">+ ${open.length - 4} weitere</span></button>` : ''}</div>`
-      : `<button class="card empty shop-empty" data-act="shopping"><div class="big">🛒</div>Nichts zu besorgen. <span class="link" style="color:var(--accent);font-weight:650">Etwas hinzufügen</span></button>`}`;
+      : `<button class="card empty shop-empty" data-act="shopping"><div class="big">🛒</div>Nichts zu besorgen. <span class="link" style="color:var(--accent);font-weight:650">Etwas hinzufügen</span></button>`}
+    <div class="list card tight priv-lists">
+      ${priv.map((l) => { const n = shopOpen(l.id).length; return `<button class="list-item" data-act="shopping" data-v="${l.id}"><span class="priv-ico">🔒</span><span class="main"><span class="title">${esc(listTitle(l))}</span><span class="sub">${n ? `${plural(n, 'Sache', 'Sachen')} zu besorgen` : 'Nichts zu besorgen'}</span></span><span class="av-stack">${listOthers(l).slice(0, 3).map((id) => avatar(id, 24)).join('')}</span></button>`; }).join('')}
+      <button class="list-item priv-new" data-act="shop-private-new"><span class="priv-ico">${I.plus}</span><span class="main title">Private Einkaufsliste anlegen</span></button>
+    </div>`;
 }
-function shoppingSheet() {
-  const html = () => {
-    const open = shopOpen(), done = shopDone();
-    return `${open.length ? `<div class="list card tight">${open.map(shopRow).join('')}</div>` : '<div class="empty"><div class="big">🛒</div>Gerade fehlt nichts.</div>'}
-      ${done.length ? `<div class="group-label" style="margin-top:16px">Besorgt · ${done.length}</div><div class="list card tight">${showPart('shopdone', done, 10).map(shopRow).join('')}</div>${moreLess('shopdone', done.length, 10)}
-        <div class="center" style="margin-top:10px"><button class="btn sm" data-act="shop-clear">Besorgtes aufräumen</button></div>` : ''}`;
-  };
+/** Private Liste anlegen: Personen auswählen */
+function privateListPicker() {
+  const others = membersSorted().filter((m) => m.id !== state.me);
+  if (!others.length) return toast('Es gibt noch keine anderen Mitbewohner:innen');
   openSheet({
-    title: '🛒 Einkaufsliste',
-    html: `<form class="shop-add" id="sf"><input id="s-in" maxlength="80" placeholder="Was fehlt? z. B. Klopapier, Spüli …" autocomplete="off" enterkeyhint="done"><button class="btn primary" type="submit">${I.plus}</button></form>
+    title: '🔒 Private Einkaufsliste',
+    html: `<form id="pf"><p class="small muted" style="margin-top:0">Nur du und die ausgewählten Personen sehen diese Liste und bekommen Bescheid, wenn etwas dazukommt.</p>
+      <div class="list card tight pick-list">${others.map((m) => `<label class="list-item pick-row"><input type="checkbox" value="${m.id}">${avatar(m.id, 32)}<span class="main title">${nameHtml(m.id, dn(m.id))}</span></label>`).join('')}</div>
+      <div class="sheet-actions"><button class="btn primary block" type="submit">Liste anlegen</button></div></form>`,
+    onMount: (api) => {
+      $('#pf', api.el).onsubmit = (e) => {
+        e.preventDefault();
+        const ids = $$('#pf input:checked', api.el).map((x) => x.value);
+        if (!ids.length) return toast('Bitte mindestens eine Person auswählen');
+        api.close();
+        setTimeout(() => openPrivateList(ids), 150);
+      };
+    },
+  });
+}
+/** Private Liste mit diesen Personen öffnen (wird beim ersten Mal angelegt) */
+function openPrivateList(ids) {
+  let l = findPrivList(ids);
+  if (!l) {
+    const id = addDoc('shopping', { kind: 'list', members: [...new Set([state.me, ...ids])].sort(), createdBy: state.me, createdAt: Date.now() });
+    l = shopList(id) || { id };
+  }
+  shoppingSheet(l.id);
+}
+function shoppingSheet(listId = null) {
+  const lst = () => shopList(listId);
+  const html = () => {
+    if (listId && !lst()) return '<div class="empty"><div class="big">🗑️</div>Diese Liste wurde gelöscht.</div>';
+    const open = shopOpen(listId), done = shopDone(listId), key = `shopdone-${listId || 'haus'}`;
+    return `${open.length ? `<div class="list card tight">${open.map(shopRow).join('')}</div>` : '<div class="empty"><div class="big">🛒</div>Gerade fehlt nichts.</div>'}
+      ${done.length ? `<div class="group-label" style="margin-top:16px">Besorgt · ${done.length}</div><div class="list card tight">${showPart(key, done, 10).map(shopRow).join('')}</div>${moreLess(key, done.length, 10)}
+        <div class="center" style="margin-top:10px"><button class="btn sm" data-act="shop-clear" data-v="${listId || ''}">Besorgtes aufräumen</button></div>` : ''}
+      ${listId ? `<div class="center" style="margin-top:14px"><button class="btn sm danger-soft" data-act="shop-list-del" data-v="${listId}">Private Liste löschen</button></div>` : ''}`;
+  };
+  const l0 = lst();
+  openSheet({
+    title: listId ? `🔒 ${l0 ? listTitle(l0) : 'Private Liste'}` : '🛒 Einkaufsliste',
+    html: `${listId ? `<p class="small muted" style="margin:0 4px 12px">🔒 Privat · nur ${esc(l0 ? [...listOthers(l0).map((id) => dn(id)), 'du'].join(', ') : 'ihr')} seht diese Liste.</p>` : ''}
+      <form class="shop-add" id="sf"><input id="s-in" maxlength="80" placeholder="Was fehlt? z. B. Klopapier, Spüli …" autocomplete="off" enterkeyhint="done"><button class="btn primary" type="submit">${I.plus}</button></form>
       <div id="sl">${html()}</div>`,
     refresh: (api) => { const l = $('#sl', api.el); const h = html(); if (l._last !== h) { l._last = h; l.innerHTML = h; } },
     onMount: (api) => {
@@ -4684,9 +4736,11 @@ function shoppingSheet() {
         e.preventDefault();
         const inp = $('#s-in', api.el), text = inp.value.trim().slice(0, 80);
         if (!text) return;
-        if (shopOpen().some((x) => x.text.toLowerCase() === text.toLowerCase())) { toast('Steht schon auf der Liste 👍'); inp.value = ''; return; }
-        addDoc('shopping', { text, by: state.me, createdAt: Date.now(), done: false });
-        emit('shopping', { title: `🛒 ${myName()} hat etwas auf die Einkaufsliste gesetzt`, body: text, tab: 'home', tag: 'shopping' });
+        if (listId && !lst()) return toast('Diese Liste wurde gelöscht');
+        if (shopOpen(listId).some((x) => x.text.toLowerCase() === text.toLowerCase())) { toast('Steht schon auf der Liste 👍'); inp.value = ''; return; }
+        addDoc('shopping', { text, by: state.me, createdAt: Date.now(), done: false, ...(listId ? { list: listId } : {}) });
+        if (listId) emit('shopping', { title: `🔒 ${myName()} hat etwas auf eure private Einkaufsliste gesetzt`, body: text, to: listOthers(lst()), tab: 'home', tag: `shopping-${listId}` });
+        else emit('shopping', { title: `🛒 ${myName()} hat etwas auf die Einkaufsliste gesetzt`, body: text, tab: 'home', tag: 'shopping' });
         inp.value = ''; haptic(8);
       };
     },
@@ -5532,14 +5586,22 @@ const ACTIONS = {
   about: () => aboutSheet(),
   poke: (d) => poke(d.id),
   parcel: (d) => parcel(d.id),
-  shopping: () => shoppingSheet(),
+  shopping: (d) => shoppingSheet(d.v || null),
+  'shop-private-new': () => privateListPicker(),
+  'shop-private': (d) => openPrivateList([d.id]),
+  'shop-list-del': async (d) => {
+    if (!(await confirmSheet('Private Einkaufsliste mit allen Einträgen löschen?', 'Löschen'))) return;
+    shopItems(d.v).forEach((x) => removeDoc('shopping', x.id));
+    removeDoc('shopping', d.v);
+    sheets.at(-1)?.close?.();
+  },
   'shop-toggle': (d) => {
     const x = state.shopping.find((y) => y.id === d.id); if (!x) return;
     haptic(10);
     mutate('shopping', d.id, (y) => ({ ...y, done: !y.done, doneBy: y.done ? null : state.me, doneAt: y.done ? null : Date.now() }));
   },
   'shop-del': (d) => removeDoc('shopping', d.id),
-  'shop-clear': async () => { if (await confirmSheet('Alles Besorgte von der Liste entfernen?', 'Aufräumen')) shopDone().forEach((x) => removeDoc('shopping', x.id)); },
+  'shop-clear': async (d) => { if (await confirmSheet('Alles Besorgte von der Liste entfernen?', 'Aufräumen')) shopDone(d.v || null).forEach((x) => removeDoc('shopping', x.id)); },
   loans: () => loansSheet(),
   'loan-back': (d) => {
     const x = state.loans.find((y) => y.id === d.id); if (!x) return;
