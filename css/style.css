@@ -2236,3 +2236,16 @@ html.xmas .profile-photo .av::before, html.xmas .profile-view .av::before { disp
 .bday-cd.now { background: linear-gradient(135deg, #ff6b9a, #ffb347); color: #fff; }
 .bday-item.today .title { font-weight: 750; }
 .bday-empty { width: 100%; font: inherit; color: inherit; cursor: pointer; }
+
+/* Wochenrückblick (Startseite) */
+.wr-card { padding: 12px 14px; }
+.wr-head { margin-bottom: 10px; }
+.wr-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.wr-tile { display: grid; justify-items: center; gap: 2px; padding: 10px 4px; border-radius: 16px; background: var(--fill); text-align: center; }
+.wr-ico { font-size: 20px; }
+.wr-n { font-size: 24px; font-weight: 800; line-height: 1.1; }
+.wr-l { font-size: 12px; color: var(--text-2); line-height: 1.2; }
+.wr-trend { font-size: 11px; font-weight: 700; color: var(--text-2); }
+.wr-trend.up { color: var(--success, #34c759); }
+.wr-trend.down { color: #f59f00; }
+.wr-foot { margin-top: 10px; }
