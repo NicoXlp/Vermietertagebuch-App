@@ -69,6 +69,7 @@ export const EVENT_TYPES = [
   ['social', '❤️ Likes, Kommentare & Reaktionen auf meine Beiträge'],
   ['bin_done', '🗑️ Tonne wurde rausgestellt'],
   ['mention', '🏷️ Wenn mich jemand markiert'],
+  ['poke', '👋 Wenn mich jemand anstupst'],
   ['feedback', '💡 Neue Wünsche & Bug-Meldungen'],
   ['app_news', '📰 Neues in der App (Neue Funktionen & Bug-Fixes)'],
 ];

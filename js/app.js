@@ -24,7 +24,7 @@ const LS = {
   set(k, v) { try { localStorage.setItem('vt.' + k, JSON.stringify(v)); } catch { /* privat */ } },
   del(k) { try { localStorage.removeItem('vt.' + k); } catch { /* privat */ } },
 };
-const haptic = (ms = 8) => { try { navigator.vibrate?.(ms); } catch { /* egal */ } };
+const haptic = (ms = 8) => { try { navigator.vibrate?.(ms); } catch { /* egal */ } }; // ms darf auch ein Muster sein
 
 // Datum (immer lokale Kalendertage als 'YYYY-MM-DD')
 const today = () => iso(new Date());
@@ -1544,7 +1544,7 @@ function postCard(p, compact = false) {
     <div class="post-head">
       ${avatar(p.author, 40)}
       <div style="flex:1;min-width:0">
-        <div class="who">${esc((member(p.author) ? dn(p.author) : 'Ehemaliges Mitglied'))}</div>
+        <div class="who">${esc((member(p.author) ? dn(p.author) : 'Ehemaliges Mitglied'))}${founderBadge(p.author, true)}</div>
         <div class="meta">${p.pinned ? `<span class="pin-tag">${I.pinned}</span>` : ''}${tag}<span>${relTime(p.createdAt)}</span>${p.editedAt ? '<span>· bearbeitet</span>' : ''}</div>
       </div>
       <button class="icon-btn" data-act="post-menu" data-id="${p.id}" aria-label="Optionen">${I.more}</button>
@@ -2248,9 +2248,10 @@ const VIEWS = {
         return `<div class="list-item member-row">
           <button class="main" data-act="member-edit" data-id="${p.id}">
             ${avatar(p.id, 40)}
-            <span class="txt"><div class="title name-row"><span>${esc(dn(p.id))}</span>${nickOf(p.id) ? `<span class="floor-tag">${esc(p.name)}</span>` : ''}${p.id === state.me ? '<span class="pill blue you-pill">Du</span>' : ''}</div>
+            <span class="txt"><div class="title name-row"><span>${esc(dn(p.id))}</span>${founderBadge(p.id)}${nickOf(p.id) ? `<span class="floor-tag">${esc(p.name)}</span>` : ''}${p.id === state.me ? '<span class="pill blue you-pill">Du</span>' : ''}</div>
             ${presenceText(p.id) ? `<div class="sub">${presenceText(p.id)}</div>` : ''}<div class="sub">${plural(open, 'offene Aufgabe', 'offene Aufgaben')} · ${done} erledigt</div></span>
           </button>
+          ${p.id !== state.me ? `<button class="icon-btn poke-btn" data-act="poke" data-id="${p.id}" aria-label="${esc(dn(p.id))} anstupsen" title="Anstupsen">👋</button>` : ''}
           ${p.id !== state.me ? `<button class="icon-btn" data-act="dm-open" data-id="${p.id}" aria-label="Nachricht an ${esc(dn(p.id))}">${I.dm}${dmUnread(p.id) ? `<b class="badge">${dmUnread(p.id)}</b>` : ''}</button>` : ''}
         </div>`;
       }).join('')}</div>`).join('')}
@@ -2483,7 +2484,7 @@ function chatSheet(id) {
   const api = openSheet({
     title: dn(id),
     onClose: () => holdRec?.cancel(),
-    html: `<div class="dm-pres small muted" id="dm-pres">${[nickOf(id) ? esc(other.name) : '', floorName(other.floor), presenceText(id)].filter(Boolean).join(' · ')}</div>
+    html: `<div class="dm-pres small muted" id="dm-pres">${[isFounder(id) ? '👑 Gründer' : '', nickOf(id) ? esc(other.name) : '', floorName(other.floor), presenceText(id)].filter(Boolean).join(' · ')}</div>
       <div class="dm-list" id="dmlist"></div>
       <div class="dm-replybar" id="dm-rb" hidden></div>
       <form class="composer dm-bar" id="dmf">
@@ -2502,7 +2503,7 @@ function chatSheet(id) {
       </form>`,
     refresh: (api) => {
       if (!member(id)) return api.close();
-      $('#dm-pres', api.el).innerHTML = [nickOf(id) ? esc(member(id).name) : '', floorName(member(id).floor), presenceText(id)].filter(Boolean).join(' · ');
+      $('#dm-pres', api.el).innerHTML = [isFounder(id) ? '👑 Gründer' : '', nickOf(id) ? esc(member(id).name) : '', floorName(member(id).floor), presenceText(id)].filter(Boolean).join(' · ');
       const h2 = $('.sheet-head h2', api.el); if (h2.textContent !== dn(id)) h2.textContent = dn(id);
       paint();
       if (!document.hidden) dmMarkRead(id);
@@ -3521,6 +3522,21 @@ const FB_STATUS = { open: ['Offen', ''], doing: ['In Arbeit', 'blue'], done: ['E
 const fbIsOwner = () => fbOwner() === state.me;
 /** Einstellung „Meldungen werden zugestellt an“ – nur für Nico sichtbar */
 /** Wer verwaltet das Haus? Fest: Nico (bzw. die erste Person im Haus) */
+/** Gründer-Abzeichen: Nico hat die App gegründet */
+const isFounder = (id) => !!id && id === houseAdmin();
+const founderBadge = (id, small = false) => (isFounder(id) ? `<span class="founder-badge ${small ? 'sm' : ''}" title="Gründer der App">👑${small ? '' : ' Gründer'}</span>` : '');
+
+/** Jemanden anstupsen → Mitteilung an diese Person (höchstens einmal pro Minute je Person) */
+function poke(id) {
+  if (!id || id === state.me || !member(id)) return;
+  const key = `poke-${id}`, last = LS.get(key, 0);
+  if (Date.now() - last < 60000) return toast(`⏳ Du hast ${dn(id)} gerade erst angestupst`);
+  LS.set(key, Date.now());
+  haptic([10, 40, 10]);
+  emit('poke', { title: `👋 ${myName()} hat dich angestupst`, body: 'Tippe hier, um zu antworten', to: [id], tab: `dm:${state.me}`, tag: `poke-${state.me}` });
+  toast(`👋 Du hast ${dn(id)} angestupst`);
+}
+
 function houseAdmin() {
   if (state.house?.admin && member(state.house.admin)) return state.house.admin;
   return (state.members.find((m) => /^nico\b/i.test(String(m.name || '').trim())) || membersSorted()[0])?.id || null;
@@ -4318,7 +4334,7 @@ function commentsSheet(id) {
       : `${p.text ? longText(`p-${p.id}`, p.text) : ''}${mediaGrid(p)}`;
     const origin = `<div class="c-origin">
         <div class="post-head">${avatar(p.author, 36)}<div style="flex:1;min-width:0">
-          <div class="who">${esc(member(p.author) ? dn(p.author) : 'Ehemaliges Mitglied')}</div>
+          <div class="who">${esc(member(p.author) ? dn(p.author) : 'Ehemaliges Mitglied')}${founderBadge(p.author, true)}</div>
           <div class="meta">${tag}<span>${relTime(p.createdAt)}</span>${p.editedAt ? '<span>· bearbeitet</span>' : ''}</div></div></div>
         ${body}
       </div>
@@ -4332,7 +4348,7 @@ function commentsSheet(id) {
       const q = c.replyTo ? byId[c.replyTo] : null;
       const quote = c.replyTo ? `<button type="button" class="c-quote" data-cjump="${esc(c.replyTo)}">↪ ${q ? `<b>${esc(dn(q.author))}</b> ${esc(snippet(cText(q), 60))}` : 'Kommentar gelöscht'}</button>` : '';
       return `<div class="comment ${c.replyTo ? 'is-reply' : ''}" id="c-${esc(c.id)}">${avatar(c.author, 32)}<div style="min-width:0;flex:1">
-        <div class="bubble ${c.sticker || c.gif ? 'stk' : ''}">${quote}<div class="who">${esc(dn(c.author))}</div>${c.sticker ? `<img class="c-sticker" alt="Sticker" src="${esc(c.sticker.data)}" style="${stickerBox(c.sticker, 120)}">` : c.gif ? commentGif(c) : longText(`c-${c.id}`, c.text, 'txt', 280)}</div>
+        <div class="bubble ${c.sticker || c.gif ? 'stk' : ''}">${quote}<div class="who">${esc(dn(c.author))}${founderBadge(c.author, true)}</div>${c.sticker ? `<img class="c-sticker" alt="Sticker" src="${esc(c.sticker.data)}" style="${stickerBox(c.sticker, 120)}">` : c.gif ? commentGif(c) : longText(`c-${c.id}`, c.text, 'txt', 280)}</div>
         ${reacts.length ? `<div class="c-reacts">${reacts.map(([em, v]) => `<button type="button" class="reaction ${v.includes(state.me) ? 'mine' : ''}" data-creact="${esc(c.id)}" data-e="${esc(em)}" title="${esc(v.map(nameOf).join(', '))}"><span class="e">${esc(em)}</span>${v.length}</button>`).join('')}</div>` : ''}
         <div class="meta"><span>${relTime(c.at)}</span>
           <button type="button" class="c-like ${liked ? 'on' : ''}" data-clike="${esc(c.id)}" aria-pressed="${liked}" title="${esc(likes.map(nameOf).join(', '))}">${liked ? '❤️' : '🤍'}${likes.length ? ` ${likes.length}` : ''}</button>
@@ -5023,10 +5039,12 @@ function memberSheet(id, { asMe = false } = {}) {
     html: `${other ? `<div class="profile-view">
         ${avatar(m.id, 96)}
         <div class="pv-name">${esc(dn(m.id))}</div>
+        ${isFounder(m.id) ? '<div class="founder-line">👑 Gründer der App</div>' : ''}
         ${nickOf(m.id) ? `<div class="small muted">${esc(m.name)}</div>` : ''}
         <div class="small muted">${[m.floor ? `🏠 ${esc(floorName(m.floor))}` : '', presenceText(m.id)].filter(Boolean).join(' · ')}</div>
       </div>
-      <div class="row" style="gap:8px;margin-bottom:14px"><button type="button" class="btn block primary" id="m-dm">${I.dm}Nachricht</button><button type="button" class="btn block" id="m-task">${I.tasks}Aufgabe</button></div>
+      <div class="row" style="gap:8px;margin-bottom:8px"><button type="button" class="btn block primary" id="m-dm">${I.dm}Nachricht</button><button type="button" class="btn block" id="m-task">${I.tasks}Aufgabe</button></div>
+      <button type="button" class="btn block poke-wide" id="m-poke" style="margin-bottom:14px">👋 ${esc(dn(m.id))} anstupsen</button>
       <div class="field nick-field"><label for="m-nick">🏷️ Dein Spitzname für ${esc(m.name)}</label><input id="m-nick" maxlength="30" placeholder="z. B. Schatz, Flocke …" value="${esc(nickOf(m.id))}">
         <p class="small muted" style="margin:6px 4px 0">Nur du siehst ihn – überall in der App statt „${esc(m.name)}“.</p></div>
       ${hasPin(m.id) && houseAdmin() === state.me ? '<button type="button" class="btn block sm" id="m-pinreset" style="margin-bottom:8px">🔓 PIN zurücksetzen</button>' : ''}
@@ -5042,6 +5060,7 @@ function memberSheet(id, { asMe = false } = {}) {
         api.close();
       });
       $('#m-dm', api.el)?.addEventListener('click', () => { api.close(); chatSheet(m.id); });
+      $('#m-poke', api.el)?.addEventListener('click', () => poke(m.id));
       $('#m-task', api.el)?.addEventListener('click', () => { api.close(); taskSheet(null, { assignee: m.id, title: `Aufgabe für ${dn(m.id)}` }); });
       const nickIn = $('#m-nick', api.el);
       nickIn?.addEventListener('change', () => {
@@ -5197,6 +5216,7 @@ const ACTIONS = {
   'bin-view': (d) => { state.binView = d.v; LS.set('binView', d.v); renderNow(false); },
   notify: () => notifySheet(),
   about: () => aboutSheet(),
+  poke: (d) => poke(d.id),
   'bin-new': () => binSheet(),
   'bin-edit': (d) => binSheet(d.id),
   'ics-import': () => icsImport(),

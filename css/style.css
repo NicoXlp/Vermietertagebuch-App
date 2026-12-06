@@ -2172,3 +2172,12 @@ html.xmas .profile-photo .av::before, html.xmas .profile-view .av::before { disp
 
 /* Lange Chatnachricht (gekürzt): kein zusätzlicher Abstand nach oben */
 .dm-bubble > .txt.dm-plain { margin-top: 0; }
+
+/* Gründer-Abzeichen */
+.founder-badge { display: inline-flex; align-items: center; gap: 3px; margin-left: 6px; padding: 1px 8px; border-radius: 999px; font-size: 11px; font-weight: 750; line-height: 1.5; vertical-align: middle;
+  color: #6b4a00; background: linear-gradient(135deg, #ffe08a, #f5b942); box-shadow: 0 1px 3px rgba(180, 120, 0, .35); flex: none; white-space: nowrap; }
+.founder-badge.sm { padding: 0 4px; font-size: 11px; background: none; box-shadow: none; margin-left: 4px; }
+.founder-line { margin: 4px 0 2px; font-size: 13px; font-weight: 700; color: #f5b942; }
+/* Anstupsen */
+.poke-btn { font-size: 18px; }
+.poke-btn:active { transform: rotate(-18deg) scale(1.1); transition: transform .12s; }
