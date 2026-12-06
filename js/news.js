@@ -5,6 +5,14 @@
 // Bitte keine Browser-APIs hier verwenden.
 export const NEWS = [
   {
+    id: '2026-12-06-neu-anstupsen',
+    date: '2026-12-06',
+    label: '✨ Neue Funktionen',
+    items: [
+      { icon: '👋', title: 'Anstupsen', text: 'Ab sofort kannst du deine Mitbewohner:innen anstupsen. Tippe im Bereich Haus neben einer Person auf 👋 oder öffne ihr Profil und tippe auf „Anstupsen“. Sie bekommt dann sofort eine Mitteilung, dass du sie angestupst hast, und kann dir mit einem Tipp darauf direkt antworten. Wer keine Anstupser bekommen möchte, kann sie unter Mitteilungen ausschalten.', act: 'tab', v: 'house', btn: 'Zu den Mitbewohner:innen' },
+    ],
+  },
+  {
     id: '2026-12-03-fixes',
     date: '2026-12-03',
     label: '🛠️ Bug-Fixes',
