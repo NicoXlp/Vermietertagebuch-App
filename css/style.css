@@ -2259,3 +2259,6 @@ html.xmas .profile-photo .av::before, html.xmas .profile-view .av::before { disp
 .priv-new .title { color: var(--accent); font-weight: 650; }
 .pick-row { cursor: pointer; }
 .pick-row input { width: 20px; height: 20px; accent-color: var(--accent); flex: none; }
+
+.pick-row .chev svg { width: 18px; height: 18px; opacity: .5; }
+button.pick-row { width: 100%; background: none; border: 0; font: inherit; color: inherit; text-align: left; }
