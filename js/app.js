@@ -473,6 +473,29 @@ function sanitize(col, list) {
   return out;
 }
 
+/* ─── Android: App reicht bis unter die Navigationsleiste (Samsung u. a.) ─────────────────────
+   Neuere Android-Versionen lassen Web-Apps bis an den Bildschirmrand zeichnen. Melden sie dabei
+   keinen Abstand (safe-area = 0), lägen Navigationsleiste und Kopf unter den Leisten des Handys.
+   Dann setzen wir selbst einen Abstand. Ist die App nicht randlos, passiert nichts. */
+function androidInsets() {
+  const root = document.documentElement;
+  if (!/Android/i.test(navigator.userAgent)) return;
+  const probe = document.createElement('div');
+  probe.style.cssText = 'position:fixed;left:0;top:0;visibility:hidden;pointer-events:none;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)';
+  document.body.appendChild(probe);
+  const cs = getComputedStyle(probe), envT = parseFloat(cs.paddingTop) || 0, envB = parseFloat(cs.paddingBottom) || 0;
+  probe.remove();
+  const portrait = innerHeight >= innerWidth;
+  // randlos: das Fenster ist (fast) so hoch wie der ganze Bildschirm
+  const edge = portrait && screen.height > 0 && innerHeight >= screen.height - 12;
+  root.style.setProperty('--safe-b', edge && envB < 1 ? '48px' : `env(safe-area-inset-bottom, 0px)`);
+  root.style.setProperty('--safe-t', edge && envT < 1 ? '28px' : `env(safe-area-inset-top, 0px)`);
+  root.classList.toggle('android-edge', edge && (envB < 1 || envT < 1));
+}
+addEventListener('resize', () => requestAnimationFrame(androidInsets));
+addEventListener('orientationchange', () => setTimeout(androidInsets, 300));
+androidInsets();
+
 /* ─── Fehlerschutz: Fehler abfangen, merken (für die Fehlersuche) und die App weiterlaufen lassen ─── */
 let lastErrToast = 0;
 function reportError(e, where = '') {
