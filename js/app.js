@@ -1460,7 +1460,7 @@ function binDoneHistory(scope) {
 const binIcon = (bin, lg) => `<span class="bin-icon ${lg ? 'lg' : ''}" style="--c:${esc(binColorFor(bin))}">${I.trash}</span>`;
 /** „Wer ist zuständig?“ – feste Person oder alle, für die die Tonne gilt */
 function binWhoHtml(p, { size = 18, short = false } = {}) {
-  if (p.who) return `${avatar(p.who, size)} ${p.who === state.me ? '<b>Du bist dran</b>' : `${esc(dn(p.who))} ist dran`}`;
+  if (p.who) return `${avatar(p.who, size)} ${p.who === state.me ? '<b>Du bist dran</b>' : `${nameHtml(p.who, dn(p.who))} ist dran`}`;
   const ids = (p.bin.members || []).filter(member);
   const all = ids.length ? ids : membersSorted().map((m) => m.id);
   const label = ids.length ? `Für ${esc(binFor(p.bin))}` : 'Für alle';
@@ -1558,7 +1558,7 @@ function postCard(p, compact = false) {
       <button class="act" data-act="react-pick" data-id="${p.id}" aria-label="Reagieren">${I.smile}</button>
       ${likes.length ? `<span class="spacer"></span><span class="av-stack">${likes.slice(0, 4).map((id) => avatar(id, 24)).join('')}</span>` : ''}
     </div>
-    ${!compact && last ? `<button class="last-comment" data-act="comments" data-id="${p.id}">${avatar(last.author, 22)}<span><b>${esc(dn(last.author))}</b>${last.sticker ? `<img class="lc-sticker" alt="Sticker" src="${esc(last.sticker.data)}">` : last.gif ? ' 🎞️ GIF' : richText((last.text || '').slice(0, 120))}${comments.length > 1 ? ` <span class="muted">· alle ${comments.length} ansehen</span>` : ''}</span></button>` : ''}
+    ${!compact && last ? `<button class="last-comment" data-act="comments" data-id="${p.id}">${avatar(last.author, 22)}<span><b>${nameHtml(last.author, dn(last.author))}</b>${last.sticker ? `<img class="lc-sticker" alt="Sticker" src="${esc(last.sticker.data)}">` : last.gif ? ' 🎞️ GIF' : richText((last.text || '').slice(0, 120))}${comments.length > 1 ? ` <span class="muted">· alle ${comments.length} ansehen</span>` : ''}</span></button>` : ''}
   </article>`;
 }
 
@@ -2076,7 +2076,7 @@ const VIEWS = {
         const n = openTasks().filter((t) => t.assignee === p.id).length;
         const od = openTasks().filter((t) => t.assignee === p.id && t.due && t.due < today()).length;
         return `<button class="person card" data-act="goto-person" data-id="${p.id}">
-          <div class="row">${avatar(p.id, 34)}<div class="name">${esc(dn(p.id))}</div></div>
+          <div class="row">${avatar(p.id, 34)}<div class="name">${nameHtml(p.id, dn(p.id))}</div></div>
           <div class="stat load">${plural(n, 'offene Aufgabe', 'offene Aufgaben')}${od ? ` · <span style="color:var(--danger)">${od} überfällig</span>` : ''}</div>
           <div class="stat">${p.id === state.me ? '<span class="presence">Das bist du</span>' : presenceText(p.id) || '<span class="presence">–</span>'}</div>
           <div class="meter"><i style="width:${(n / maxLoad) * 100}%"></i></div></button>`;
@@ -2248,7 +2248,7 @@ const VIEWS = {
         return `<div class="list-item member-row">
           <button class="main" data-act="member-edit" data-id="${p.id}">
             ${avatar(p.id, 40)}
-            <span class="txt"><div class="title name-row"><span>${esc(dn(p.id))}</span>${founderBadge(p.id)}${nickOf(p.id) ? `<span class="floor-tag">${esc(p.name)}</span>` : ''}${p.id === state.me ? '<span class="pill blue you-pill">Du</span>' : ''}</div>
+            <span class="txt"><div class="title name-row"><span>${nameHtml(p.id, dn(p.id))}</span>${founderBadge(p.id)}${nickOf(p.id) ? `<span class="floor-tag">${esc(p.name)}</span>` : ''}${p.id === state.me ? '<span class="pill blue you-pill">Du</span>' : ''}</div>
             ${presenceText(p.id) ? `<div class="sub">${presenceText(p.id)}</div>` : ''}<div class="sub">${plural(open, 'offene Aufgabe', 'offene Aufgaben')} · ${done} erledigt</div></span>
           </button>
           ${p.id !== state.me ? `<button class="icon-btn poke-btn" data-act="poke" data-id="${p.id}" aria-label="${esc(dn(p.id))} anstupsen" title="Anstupsen">👋</button>` : ''}
@@ -3486,7 +3486,7 @@ function dmListSheet() {
       const l = last(m.id), n = dmUnread(m.id);
       return `<button class="list-item" data-dm="${m.id}">
         ${avatar(m.id, 44)}
-        <div class="main"><div class="title">${esc(dn(m.id))}${m.floor ? ` <span class="floor-tag">${esc(floorName(m.floor))}</span>` : ''}</div>
+        <div class="main"><div class="title">${nameHtml(m.id, dn(m.id))}${m.floor ? ` <span class="floor-tag">${esc(floorName(m.floor))}</span>` : ''}</div>
           <div class="sub ${n ? 'strong' : ''}">${l ? esc(dmPreview(l)) : 'Noch keine Nachrichten'}</div></div>
         <div class="dm-side">${l ? `<span class="small muted">${esc(shortTime(l.createdAt))}</span>` : ''}${n ? `<b class="badge">${n}</b>` : ''}</div>
       </button>`;
@@ -3769,7 +3769,7 @@ function binSheet(id, preset = {}) {
   const rotHtml = () => {
     const rest = membersSorted().filter((m) => !rotation.includes(m.id));
     return `${rotation.length ? rotation.map((id, i) => `<div class="list-item" style="padding:8px 4px;min-height:0">
-        <span class="pill">${i + 1}</span>${avatar(id, 28)}<div class="main title">${esc(dn(id))}</div>
+        <span class="pill">${i + 1}</span>${avatar(id, 28)}<div class="main title">${nameHtml(id, dn(id))}</div>
         <button type="button" class="icon-btn" data-rot-up="${i}" aria-label="Nach oben" ${i ? '' : 'disabled style="opacity:.3"'}>↑</button>
         <button type="button" class="icon-btn" data-rot-del="${i}" aria-label="Entfernen">${I.close}</button></div>`).join('')
       : '<p class="small muted" style="margin:4px">Keine feste Reihenfolge – die Tonne ist für alle, alle werden erinnert.</p>'}
@@ -4354,7 +4354,7 @@ function commentsSheet(id) {
       const liked = likes.includes(state.me);
       const reacts = Object.entries(c.reactions || {}).filter(([, v]) => v.length).sort((a, b) => b[1].length - a[1].length);
       const q = c.replyTo ? byId[c.replyTo] : null;
-      const quote = c.replyTo ? `<button type="button" class="c-quote" data-cjump="${esc(c.replyTo)}">↪ ${q ? `<b>${esc(dn(q.author))}</b> ${esc(snippet(cText(q), 60))}` : 'Kommentar gelöscht'}</button>` : '';
+      const quote = c.replyTo ? `<button type="button" class="c-quote" data-cjump="${esc(c.replyTo)}">↪ ${q ? `<b>${nameHtml(q.author, dn(q.author))}</b> ${esc(snippet(cText(q), 60))}` : 'Kommentar gelöscht'}</button>` : '';
       return `<div class="comment ${c.replyTo ? 'is-reply' : ''}" id="c-${esc(c.id)}">${avatar(c.author, 32)}<div style="min-width:0;flex:1">
         <div class="bubble ${c.sticker || c.gif ? 'stk' : ''}">${quote}<div class="who">${nameHtml(c.author, dn(c.author))}</div>${c.sticker ? `<img class="c-sticker" alt="Sticker" src="${esc(c.sticker.data)}" style="${stickerBox(c.sticker, 120)}">` : c.gif ? commentGif(c) : longText(`c-${c.id}`, c.text, 'txt', 280)}</div>
         ${reacts.length ? `<div class="c-reacts">${reacts.map(([em, v]) => `<button type="button" class="reaction ${v.includes(state.me) ? 'mine' : ''}" data-creact="${esc(c.id)}" data-e="${esc(em)}" title="${esc(v.map(nameOf).join(', '))}"><span class="e">${esc(em)}</span>${v.length}</button>`).join('')}</div>` : ''}
@@ -5046,7 +5046,7 @@ function memberSheet(id, { asMe = false } = {}) {
     title: m ? (m.id === state.me ? 'Mein Profil' : dn(m.id)) : asMe ? 'Wer bist du?' : 'Mitglied hinzufügen',
     html: `${other ? `<div class="profile-view">
         ${avatar(m.id, 96)}
-        <div class="pv-name">${esc(dn(m.id))}</div>
+        <div class="pv-name">${nameHtml(m.id, dn(m.id))}</div>
         ${isFounder(m.id) ? '<div class="founder-line">👑 Gründer der App</div>' : ''}
         ${nickOf(m.id) ? `<div class="small muted">${esc(m.name)}</div>` : ''}
         <div class="small muted">${[m.floor ? `🏠 ${esc(floorName(m.floor))}` : '', presenceText(m.id)].filter(Boolean).join(' · ')}</div>
