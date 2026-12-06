@@ -4714,7 +4714,7 @@ const shopItems = (list = null) => state.shopping.filter((x) => !isShopList(x) &
 const shopOpen = (list = null) => shopItems(list).filter((x) => !x.done).sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
 const shopDone = (list = null) => shopItems(list).filter((x) => x.done).sort((a, b) => (b.doneAt || 0) - (a.doneAt || 0));
 const listOthers = (l) => (l?.members || []).filter((id) => id !== state.me && member(id));
-const listTitle = (l) => `Mit ${listOthers(l).map((id) => dn(id)).join(', ') || 'dir allein'}`;
+const listTitle = (l) => (listOthers(l).length ? `Mit ${listOthers(l).map((id) => dn(id)).join(', ')}` : 'Nur für mich');
 /** Private Liste genau mit diesen Personen (falls vorhanden) */
 const findPrivList = (ids) => { const key = [...new Set([state.me, ...ids])].sort().join(','); return privLists().find((l) => [...l.members].sort().join(',') === key) || null; };
 const shopRow = (x) => `<div class="list-item shop-item ${x.done ? 'done' : ''}">
@@ -4729,24 +4729,29 @@ function shoppingCard() {
     ${open.length ? `<div class="list card tight">${open.slice(0, 4).map(shopRow).join('')}${open.length > 4 ? `<button class="list-item more-row" data-act="shopping"><span class="main small muted">+ ${open.length - 4} weitere</span></button>` : ''}</div>`
       : `<button class="card empty shop-empty" data-act="shopping"><div class="big">🛒</div>Nichts zu besorgen. <span class="link" style="color:var(--accent);font-weight:650">Etwas hinzufügen</span></button>`}
     <div class="list card tight priv-lists">
-      ${priv.map((l) => { const n = shopOpen(l.id).length; return `<button class="list-item" data-act="shopping" data-v="${l.id}"><span class="priv-ico">🔒</span><span class="main"><span class="title">${esc(listTitle(l))}</span><span class="sub">${n ? `${plural(n, 'Sache', 'Sachen')} zu besorgen` : 'Nichts zu besorgen'}</span></span><span class="av-stack">${listOthers(l).slice(0, 3).map((id) => avatar(id, 24)).join('')}</span></button>`; }).join('')}
+      ${priv.map((l) => { const n = shopOpen(l.id).length; return `<button class="list-item" data-act="shopping" data-v="${l.id}"><span class="priv-ico">🔒</span><span class="main"><span class="title">${esc(listTitle(l))}</span><span class="sub">${n ? `${plural(n, 'Sache', 'Sachen')} zu besorgen` : 'Nichts zu besorgen'}</span></span><span class="av-stack">${(listOthers(l).length ? listOthers(l) : [state.me]).slice(0, 3).map((id) => avatar(id, 24)).join('')}</span></button>`; }).join('')}
       <button class="list-item priv-new" data-act="shop-private-new"><span class="priv-ico">${I.plus}</span><span class="main title">Private Einkaufsliste anlegen</span></button>
     </div>`;
 }
 /** Private Liste anlegen: Personen auswählen */
 function privateListPicker() {
   const others = membersSorted().filter((m) => m.id !== state.me);
-  if (!others.length) return toast('Es gibt noch keine anderen Mitbewohner:innen');
   openSheet({
     title: '🔒 Private Einkaufsliste',
-    html: `<form id="pf"><p class="small muted" style="margin-top:0">Nur du und die ausgewählten Personen sehen diese Liste und bekommen Bescheid, wenn etwas dazukommt.</p>
+    html: `<form id="pf"><p class="small muted" style="margin-top:0">Leg eine Liste nur für dich an oder wähle Personen aus. Nur ihr seht die Liste und bekommt Bescheid, wenn etwas dazukommt.</p>
+      <div class="list card tight pick-list"><label class="list-item pick-row pick-solo"><input type="checkbox" value="" id="p-solo">${avatar(state.me, 32)}<span class="main title">Nur für mich<span class="sub" style="display:block">Deine eigene Liste, niemand sonst sieht sie</span></span></label></div>
+      ${others.length ? '<div class="group-label" style="margin-top:12px">Oder gemeinsam mit</div>' : ''}
       <div class="list card tight pick-list">${others.map((m) => `<label class="list-item pick-row"><input type="checkbox" value="${m.id}">${avatar(m.id, 32)}<span class="main title">${nameHtml(m.id, dn(m.id))}</span></label>`).join('')}</div>
       <div class="sheet-actions"><button class="btn primary block" type="submit">Liste anlegen</button></div></form>`,
     onMount: (api) => {
+      const solo = $('#p-solo', api.el), people = () => $$('#pf input:not(#p-solo)', api.el);
+      // „Nur für mich“ und Personen schließen sich gegenseitig aus
+      solo.addEventListener('change', () => { if (solo.checked) people().forEach((x) => { x.checked = false; }); });
+      people().forEach((x) => x.addEventListener('change', () => { if (x.checked) solo.checked = false; }));
       $('#pf', api.el).onsubmit = (e) => {
         e.preventDefault();
-        const ids = $$('#pf input:checked', api.el).map((x) => x.value);
-        if (!ids.length) return toast('Bitte mindestens eine Person auswählen');
+        const ids = people().filter((x) => x.checked).map((x) => x.value);
+        if (!ids.length && !solo.checked) return toast('Bitte „Nur für mich“ oder mindestens eine Person auswählen');
         api.close();
         setTimeout(() => openPrivateList(ids), 150);
       };
@@ -4775,7 +4780,7 @@ function shoppingSheet(listId = null) {
   const l0 = lst();
   openSheet({
     title: listId ? `🔒 ${l0 ? listTitle(l0) : 'Private Liste'}` : '🛒 Einkaufsliste',
-    html: `${listId ? `<p class="small muted" style="margin:0 4px 12px">🔒 Privat · nur ${esc(l0 ? [...listOthers(l0).map((id) => dn(id)), 'du'].join(', ') : 'ihr')} seht diese Liste.</p>` : ''}
+    html: `${listId ? `<p class="small muted" style="margin:0 4px 12px">🔒 Privat · ${l0 && !listOthers(l0).length ? 'nur du siehst diese Liste.' : `nur ${esc(l0 ? [...listOthers(l0).map((id) => dn(id)), 'du'].join(', ') : 'ihr')} seht diese Liste.`}</p>` : ''}
       <form class="shop-add" id="sf"><input id="s-in" maxlength="80" placeholder="${listId ? 'Was fehlt? z. B. Kaffee, Milch …' : 'Was fehlt fürs Haus? z. B. Streusalz, Glühbirne …'}" autocomplete="off" enterkeyhint="done"><button class="btn primary" type="submit">${I.plus}</button></form>
       <div id="sl">${html()}</div>`,
     refresh: (api) => { const l = $('#sl', api.el); const h = html(); if (l._last !== h) { l._last = h; l.innerHTML = h; } },
@@ -4787,7 +4792,7 @@ function shoppingSheet(listId = null) {
         if (listId && !lst()) return toast('Diese Liste wurde gelöscht');
         if (shopOpen(listId).some((x) => x.text.toLowerCase() === text.toLowerCase())) { toast('Steht schon auf der Liste 👍'); inp.value = ''; return; }
         addDoc('shopping', { text, by: state.me, createdAt: Date.now(), done: false, ...(listId ? { list: listId } : {}) });
-        if (listId) emit('shopping', { title: `🔒 ${myName()} hat etwas auf eure private Einkaufsliste gesetzt`, body: text, to: listOthers(lst()), tab: 'home', tag: `shopping-${listId}` });
+        if (listId && listOthers(lst()).length) emit('shopping', { title: `🔒 ${myName()} hat etwas auf eure private Einkaufsliste gesetzt`, body: text, to: listOthers(lst()), tab: 'home', tag: `shopping-${listId}` });
         else emit('shopping', { title: `🛒 ${myName()} hat etwas auf die Einkaufsliste gesetzt`, body: text, tab: 'home', tag: 'shopping' });
         inp.value = ''; haptic(8);
       };
