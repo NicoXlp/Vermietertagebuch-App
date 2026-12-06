@@ -95,6 +95,7 @@ export const EVENT_TYPES = [
   ['mention', '🏷️ Wenn mich jemand markiert'],
   ['poke', '👋 Wenn mich jemand anstupst'],
   ['shopping', '🛒 Neues auf der Einkaufsliste'],
+  ['parcel', '📦 Pakete (abgeholt)'],
   ['loan', '🔁 Verleih-Liste (Verliehen, Erinnerungen)'],
   ['birthday', '🎂 Geburtstage'],
   ['weekly', '📊 Wochenrückblick am Sonntag'],

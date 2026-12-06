@@ -168,7 +168,7 @@ const state = {
   ready: false,
   hid: null,
   house: null,
-  members: [], tasks: [], feed: [], trash: [], messages: [], feedback: [], shopping: [], loans: [],
+  members: [], tasks: [], feed: [], trash: [], messages: [], feedback: [], shopping: [], loans: [], parcels: [],
   loaded: new Set(),
   synced: new Set(), // Sammlungen, die wirklich vom Server (nicht nur aus dem Zwischenspeicher) kamen
   me: null,
@@ -458,6 +458,7 @@ const SANITIZE = {
   shopping: (x) => (x.kind === 'list'
     ? { ...x, members: sArr(x.members), createdAt: sNum(x.createdAt) }
     : { ...x, text: sStr(x.text).trim() || 'Ohne Namen', done: !!x.done, createdAt: sNum(x.createdAt), doneAt: sNum(x.doneAt) }),
+  parcels: (x) => ({ ...x, pickedUp: !!x.pickedUp, createdAt: sNum(x.createdAt), pickedAt: sNum(x.pickedAt) }),
   loans: (x) => ({ ...x, item: sStr(x.item).trim() || 'Etwas', returned: !!x.returned, createdAt: sNum(x.createdAt), returnedAt: sNum(x.returnedAt) }),
   feedback: (x) => ({ ...x, title: sStr(x.title) || 'Ohne Titel', text: sStr(x.text), kind: x.kind === 'bug' ? 'bug' : 'wish', votes: sArr(x.votes), createdAt: sNum(x.createdAt) }),
 };
@@ -2083,6 +2084,8 @@ const VIEWS = {
       <h2 class="section-title">Deine Aufgaben <button class="link" data-act="goto-tasks" data-v="mine">Alle</button></h2>
       ${mine.length ? `<div class="list card tight">${mine.slice(0, 5).map((t) => taskRow(t, { home: true })).join('')}</div>`
         : `<div class="card empty"><div class="big">🎉</div>Alles erledigt – gönn dir was!</div>`}
+
+      ${parcelsCard()}
 
       ${shoppingCard()}
       ${loansCard()}
@@ -4652,8 +4655,25 @@ const awayDesc = () => { const a = me()?.away; return a && a.to >= today() ? `${
 async function parcel(id) {
   if (!id || id === state.me || !member(id)) return;
   if (!(await confirmSheet(`Ein Paket für ${dn(id)} angenommen und ins Haus gelegt? ${dn(id)} bekommt sofort Bescheid.`, '📦 Bescheid geben'))) return;
+  addDoc('parcels', { for: id, by: state.me, createdAt: Date.now(), pickedUp: false });
   sendDm(id, { text: '📦 Ich habe ein Paket für dich angenommen. Es liegt im Haus.', parcel: true }, { pushBody: '📦 Paket für dich angenommen, es liegt im Haus' });
   toast(`📦 ${dn(id)} weiß jetzt Bescheid`);
+}
+
+/** Startseite: Pakete, die gerade im Haus liegen */
+const parcelsOpen = () => state.parcels.filter((x) => !x.pickedUp && member(x.for)).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+function parcelsCard() {
+  const open = parcelsOpen();
+  const mine = open.filter((x) => x.for === state.me).length;
+  const row = (x) => `<div class="list-item parcel-item ${x.for === state.me ? 'mine' : ''}">${avatar(x.for, 34)}
+      <div class="main"><div class="title">${x.for === state.me ? '<b>Für dich</b>' : `Für ${nameHtml(x.for, dn(x.for))}`}</div>
+        <div class="sub">angenommen von ${x.by === state.me ? 'dir' : esc(nameOf(x.by))} · ${relTime(x.createdAt)}</div></div>
+      ${x.for === state.me || x.by === state.me ? `<button class="btn sm ${x.for === state.me ? 'primary' : ''}" data-act="parcel-done" data-id="${x.id}">Abgeholt</button>` : ''}
+    </div>`;
+  return `<h2 class="section-title">📦 Pakete im Haus <button class="link" data-act="parcel">Paket angenommen</button></h2>
+    ${mine ? `<div class="parcel-alert">📦 Für dich ${mine === 1 ? 'liegt ein Paket' : `liegen ${mine} Pakete`} im Haus!</div>` : ''}
+    ${open.length ? `<div class="list card tight">${showPart('parcels', open, 3).map(row).join('')}</div>${moreLess('parcels', open.length, 3)}`
+      : '<button class="card empty shop-empty" data-act="parcel"><div class="big">📦</div>Gerade liegt kein Paket im Haus. <span class="link" style="color:var(--accent);font-weight:650">Paket angenommen?</span></button>'}`;
 }
 
 /** Paket-Hinweis ohne Umweg: Person auswählen → Bescheid geben (z. B. aus „Neues“) */
@@ -5603,6 +5623,13 @@ const ACTIONS = {
   about: () => aboutSheet(),
   poke: (d) => poke(d.id),
   parcel: (d) => (d.id ? parcel(d.id) : parcelPicker()),
+  'parcel-done': (d) => {
+    const x = state.parcels.find((y) => y.id === d.id); if (!x) return;
+    haptic(10);
+    mutate('parcels', d.id, (y) => ({ ...y, pickedUp: true, pickedAt: Date.now(), pickedBy: state.me }));
+    if (x.for === state.me && x.by !== state.me) emit('parcel', { title: `✅ ${myName()} hat das Paket abgeholt`, body: 'Danke fürs Annehmen 🙏', to: [x.by], tab: 'home', tag: `parcel-${x.id}` });
+    toast('✅ Paket abgeholt');
+  },
   shopping: (d) => shoppingSheet(d.v || null),
   'shop-private-new': () => privateListPicker(),
   'shop-private': (d) => openPrivateList([d.id]),
