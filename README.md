@@ -11,7 +11,7 @@ In einem Haus mit mehreren Parteien oder einer WG gehen Absprachen schnell unter
 - 🗑️ **Nie wieder die Tonne vergessen:** Die App kennt die Abholtermine, weiß, wer dran ist, und erinnert rechtzeitig.
 - 💬 **Gemeinschaft stärken:** Neuigkeiten, Fotos, Umfragen und Ereignisse teilen, vom Grillabend bis zur Hausversammlung.
 - 🔔 **Immer informiert:** Push-Mitteilungen, auch wenn die App geschlossen ist. Jede:r stellt selbst ein, was ankommt.
-- 🛒 **Alltag leichter machen:** gemeinsame Einkaufsliste, Verleih-Liste, Paket-Hinweise und Abwesenheiten für den Urlaub.
+- 🛒 **Alltag leichter machen:** gemeinsame Einkaufsliste fürs Haus, private Einkaufslisten, Verleih-Liste, Paket-Hinweise und Abwesenheiten für den Urlaub.
 - 🎉 **Gute Stimmung:** Geburtstage mit Konfetti, Wochen-Champion und ein Wochenrückblick am Sonntag.
 - 🛡️ **Privatsphäre:** Profil-PIN, ausblendbarer Online-Status und automatisches Löschen von Fotos und Videos nach 4 Wochen.
 
@@ -62,7 +62,7 @@ Die gleiche Übersicht gibt es auch in der App unter **Haus → Über die App �
 - Die Suche läuft über den Cloudflare Worker, damit der GIPHY-Schlüssel geheim bleibt (Einrichtung siehe [Abschnitt 6](#6-gif-suche-giphy-kostenlos)).
 
 ### 🛒 Alltag
-- **Gemeinsame Einkaufsliste:** auf der Startseite und unter Haus; eintragen, beim Besorgen abhaken, Besorgtes aufräumen. Doppelte Einträge werden erkannt.
+- **Gemeinsame Einkaufsliste** für Dinge, die das ganze Haus braucht (z. B. Streusalz, Glühbirnen fürs Treppenhaus, Putzmittel für den Flur): auf der Startseite und unter Haus; eintragen, beim Besorgen abhaken, Besorgtes aufräumen. Doppelte Einträge werden erkannt.
 - **🔒 Private Einkaufslisten:** auf der Startseite „Private Einkaufsliste anlegen“ (eine oder mehrere Personen auswählen) oder im Privatchat über den +-Knopf. Nur die Beteiligten sehen die Liste und bekommen Mitteilungen; Liste löschbar.
 - **Abwesenheit / Urlaub** (Haus → Über mich): Müll-Reihenfolge und reihum weitergegebene Aufgaben überspringen dich, keine Müll-Erinnerungen, alle sehen „🏝️ Abwesend bis …“
 - **📦 Paket angenommen:** im Profil oder im Privatchat (+-Knopf); die Person bekommt eine Nachricht, dass das Paket bei dir liegt

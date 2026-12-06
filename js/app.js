@@ -4728,7 +4728,7 @@ function shoppingSheet(listId = null) {
   openSheet({
     title: listId ? `🔒 ${l0 ? listTitle(l0) : 'Private Liste'}` : '🛒 Einkaufsliste',
     html: `${listId ? `<p class="small muted" style="margin:0 4px 12px">🔒 Privat · nur ${esc(l0 ? [...listOthers(l0).map((id) => dn(id)), 'du'].join(', ') : 'ihr')} seht diese Liste.</p>` : ''}
-      <form class="shop-add" id="sf"><input id="s-in" maxlength="80" placeholder="Was fehlt? z. B. Klopapier, Spüli …" autocomplete="off" enterkeyhint="done"><button class="btn primary" type="submit">${I.plus}</button></form>
+      <form class="shop-add" id="sf"><input id="s-in" maxlength="80" placeholder="${listId ? 'Was fehlt? z. B. Kaffee, Milch …' : 'Was fehlt fürs Haus? z. B. Streusalz, Glühbirne …'}" autocomplete="off" enterkeyhint="done"><button class="btn primary" type="submit">${I.plus}</button></form>
       <div id="sl">${html()}</div>`,
     refresh: (api) => { const l = $('#sl', api.el); const h = html(); if (l._last !== h) { l._last = h; l.innerHTML = h; } },
     onMount: (api) => {
