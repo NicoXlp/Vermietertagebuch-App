@@ -19,6 +19,13 @@ Die gleiche Übersicht gibt es auch in der App unter **Haus → Über die App �
 
 ## ✨ Funktionen
 
+### 🏠 Startseite auf einen Blick
+- Begrüßung, Kennzahlen (für dich offen, heute fällig, überfällig) und „Neues“ zur App
+- Hinweise oben, wenn es etwas Besonderes gibt: Geburtstag heute/morgen, Mitteilungen auf diesem Gerät noch nicht aktiv
+- **Nächste Abholung**, **deine Aufgaben**, **📦 Pakete im Haus**, **Einkaufsliste** (plus private Listen), **🔁 Verliehen**, „Wer hat was zu tun?“
+- **📊 Wochenrückblick**, **🏆 Wochen-Champion**, **🎂 Geburtstage mit Countdown**, offene Umfragen, neuester Beitrag, anstehende Ereignisse, Wünsche & Anregungen
+- Auf iPad, Tablet und PC zweispaltig
+
 ### ✅ Aufgaben
 - Aufgaben eintragen, zuweisen, wiederholen (täglich, wöchentlich, monatlich) und reihum weitergeben
 - Übersicht pro Person: überfällig, heute, demnächst
@@ -87,12 +94,23 @@ Die gleiche Übersicht gibt es auch in der App unter **Haus → Über die App �
 - Bugs melden und Wünsche äußern, mit „👍 Ich auch“
 - Die zuständige Person setzt den Status (Offen, In Arbeit, Erledigt), die meldende Person bekommt Bescheid
 
+### 🔔 Mitteilungen
+- Push-Mitteilungen auch bei geschlossener App: Aufgaben, Müll, Beiträge, Kommentare & Reaktionen, Privatnachrichten, Markierungen, Anstupsen, Einkaufslisten, Verleih, Pakete, Geburtstage, Wochenrückblick, Wünsche und „Neues“
+- **Standardmäßig an**; jede Art einzeln abschaltbar. Die Einstellungen werden je Profil gesichert und nach einer Neuinstallation übernommen
+- Ist ein Gerät nicht angemeldet, zeigt die Startseite „Mitteilungen auf diesem Gerät noch nicht aktiv · Jetzt aktivieren“
+- **Android/Samsung:** Anleitung unter Mitteilungen (Benachrichtigungen erlauben, Akku „Nicht eingeschränkt“, nicht in „Apps im Tiefschlaf“); alle Mitteilungen werden mit hoher Dringlichkeit verschickt
+- **iPhone/iPad:** nur als App auf dem Home-Bildschirm (ab iOS 16.4)
+
 ### 📰 Neues
-- Kachel auf der Startseite mit allen Neuigkeiten zur App (Neue Funktionen, Wichtiges, Bug-Fixes), auf Wunsch per Push
+- Kachel auf der Startseite mit allen Neuigkeiten zur App (✨ Neue Funktionen, ❗ Wichtiges, 🛠️ Bug-Fixes), ältere Meldungen zum Nachscrollen
+- Jede neue Meldung kommt einmal als Push-Mitteilung; manche Einträge haben einen Knopf, der direkt zur Funktion führt
 
 ### 🎨 Und außerdem
-- Hell/Dunkel und mehrere Farbschemas, saisonale Extras (z. B. Schneefall und Weihnachtsmützen im Dezember)
-- Navigationsleiste unten (Handy) bzw. senkrecht rechts (iPad, Tablet, PC)
+- Hell/Dunkel/Automatisch und Farbschemata **Indigo, Ozean, Sonnenuntergang, Wald, Rosé, Graphit** (im Dezember zusätzlich **Weihnachten** bis 26.12.)
+- Saisonale Extras bis 26.12.: Schneefall, Weihnachtsmützen auf den Profilbildern und ein kleines Weihnachts-Easter-Egg auf der Startseite
+- Startanimation im Stil des App-Icons (Tagebuch mit Füller, der die Zeilen schreibt)
+- Navigationsleiste unten (Handy) bzw. senkrecht rechts (iPad, Tablet, PC), mit ziehbarer Glas-Linse
+- Passt sich an Notch/Dynamic Island und an Android-Navigationsleisten an (auch Samsung-Geräte, bei denen die App bis unter die Systemleiste reicht)
 - Offline-fähig, installierbar als App (PWA)
 - Fotos und Videos werden nach **4 Wochen automatisch gelöscht**, das spart Speicher
 - **„Mehr anzeigen“ / „Weniger anzeigen“** bei langen Listen (Social Hub, Aufgaben, Müll-Verlauf, Kommentare, Wünsche, Einkaufs- und Verleih-Liste) und langen Texten
@@ -130,9 +148,11 @@ Damit alle dieselben Daten sehen:
 
 Der **Haus-Code** (z. B. `K7QXM-3PZ9A`) ist euer gemeinsamer Schlüssel – nur wer ihn kennt, sieht eure Daten.
 
-## 4. Push-Erinnerungen für die Müllabfuhr
+Gespeichert wird unter `households/{Haus-Code}/…` in diesen Sammlungen: `members`, `tasks`, `trash`, `feed`, `messages`, `feedback`, `shopping` (Einträge und private Listen), `loans`, `parcels`, `stickers`, `presence`, dazu `chunks`/`audio` (Medien), `subs`/`notifyPrefs` (Push) sowie `events` und `meta` für den Versand.
 
-Die Erinnerungen werden **stündlich per GitHub Action** verschickt (`.github/workflows/reminders.yml`) – kein eigener Server und keine Kosten.
+## 4. Push-Mitteilungen (Müll-Erinnerungen, Neuigkeiten, Geburtstage …)
+
+Die Mitteilungen werden **alle 5 Minuten per GitHub Action** verschickt (`.github/workflows/reminders.yml`) – kein eigener Server und keine Kosten. Dieselbe Action räumt Fotos/Videos nach 4 Wochen auf, verschickt Geburtstags- und Verleih-Erinnerungen und sonntags den Wochenrückblick. Im Protokoll steht eine Übersicht der angemeldeten Gerätearten (ohne persönliche Daten).
 
 1. VAPID-Schlüssel erzeugen:
    ```bash
@@ -149,8 +169,8 @@ Die Erinnerungen werden **stündlich per GitHub Action** verschickt (`.github/wo
    | `VAPID_PRIVATE_KEY` | Private Key aus Schritt 1 (**geheim halten!**) |
    | `VAPID_SUBJECT` | optional, z. B. `mailto:ihr@example.com` |
 
-5. Im selben Bereich unter dem Reiter **Variables** die Variable `PUSH_ENABLED` mit dem Wert `true` anlegen – erst dann startet der stündliche Versand.
-6. In der App: **Müll → Erinnerungen einschalten**, Uhrzeit wählen, speichern.
+5. Im selben Bereich unter dem Reiter **Variables** die Variable `PUSH_ENABLED` mit dem Wert `true` anlegen – erst dann startet der Versand.
+6. In der App: Mitteilungen erlauben (Startseite „Jetzt aktivieren“ oder **Haus → Mitteilungen**), Uhrzeit für den Müll wählen, speichern.
 
 **iPhone/iPad:** Push funktioniert ab iOS 16.4 nur, wenn die App über **Teilen → „Zum Home-Bildschirm“** installiert und von dort geöffnet wurde.
 
@@ -188,7 +208,7 @@ Der Schlüssel liegt damit nur beim Cloudflare Worker (Endpunkt `GET /gifs?q=…
 | --- | --- |
 | `index.html` | Grundgerüst, SVG-Filter für die Glas-Lichtbrechung |
 | `css/style.css` | Liquid-Glass-Designsystem (Hell/Dunkel) |
-| `js/app.js` | Ansichten, Tab-Leiste mit ziehbarer Glas-Linse, Sheets, Aufnahme, Sticker, GIF-Auswahl |
+| `js/app.js` | Ansichten, Tab-Leiste mit ziehbarer Glas-Linse, Sheets, Aufnahme, Sticker, GIF-Auswahl, Einkaufs-/Verleih-Listen, Pakete, Geburtstage, Wochenrückblick, Absturzschutz |
 | `js/news.js` | Meldungen für „Neues“ (neue Meldung = Push an alle) |
 | `js/store.js` | Datenschicht: lokal (localStorage) oder Firebase Firestore |
 | `js/trash-logic.js` | Abholtermine, Rotation (mit Abwesenheit), Erinnerungslogik, Wochenpunkte (App **und** Server) |
@@ -197,6 +217,7 @@ Der Schlüssel liegt damit nur beim Cloudflare Worker (Endpunkt `GET /gifs?q=…
 | `scripts/send-reminders.mjs` | Push-Versand alle 5 Min., Müll-Erinnerungen, Geburtstage, Verleih-Erinnerungen, Wochenrückblick, Aufräumen alter Fotos/Videos (GitHub Action) |
 | `push-worker/` | Sofort-Push (Cloudflare Worker, Web Push mit WebCrypto) und GIF-Suche |
 | `sw.js` | Offline-Cache, Push-Empfang, „✓ Rausgestellt“ aus der Mitteilung |
+| `.github/workflows/` | `pages.yml` (Veröffentlichen), `reminders.yml` (Mitteilungen alle 5 Min.), `push-worker.yml` (Cloudflare Worker) |
 
 Sprachnachrichten (ca. 32 kbit/s, max. ~2–3 Minuten), Fotos (automatisch auf max. 1600 px verkleinert), GIFs und Videos (bis 1 Minute; größere oder längere Videos werden im Browser auf 720p verkleinert bzw. auf 1 Minute gekürzt) werden in ~1-MB-Stücken direkt in Firestore gespeichert. Firebase Storage (kostenpflichtiger Tarif) ist nicht nötig. Damit der kostenlose Firestore-Speicher (1 GB) reicht, löscht die GitHub Action Fotos und Videos nach **4 Wochen** automatisch; Texte bleiben erhalten.
 
