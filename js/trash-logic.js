@@ -25,13 +25,37 @@ export function binDates(bin, from, to) {
   return out;
 }
 
-/** Wer ist für diesen Termin dran? memberIds = existierende Mitglieder */
-export function binWho(bin, p, memberIds) {
+/** Ist ein Mitglied an diesem Tag abwesend (Urlaub)? m = Mitglied mit away: { from, to } (YYYY-MM-DD) */
+export const isAway = (m, date) => !!(m?.away?.from && m.away.to && date >= m.away.from && date <= m.away.to);
+
+/** Wer ist für diesen Termin dran? memberIds = existierende Mitglieder, awayOn(id, date) = abwesend? */
+export function binWho(bin, p, memberIds, awayOn = null) {
   if (bin.assign?.[p.date]) return bin.assign[p.date];
   // Nur wenn jemand bewusst eine Reihenfolge festgelegt hat – sonst ist die Tonne für alle
   if (!bin.rotationSet) return null;
   const rot = (bin.rotation || []).filter((id) => memberIds.includes(id));
-  return rot.length ? rot[p.idx % rot.length] : null;
+  if (!rot.length) return null;
+  const i = p.idx % rot.length;
+  // Abwesende werden übersprungen – die nächste Person in der Reihenfolge übernimmt
+  if (awayOn) for (let k = 0; k < rot.length; k++) { const id = rot[(i + k) % rot.length]; if (!awayOn(id, p.date)) return id; }
+  return rot[i];
+}
+
+/** Montag der Woche zu einem Datum (YYYY-MM-DD) */
+export function weekStart(date) {
+  const d = new Date(date + 'T12:00:00Z');
+  return addDays(date, -((d.getUTCDay() + 6) % 7));
+}
+/** Punkte je Person im Zeitraum [from, to) (ms): 1 Punkt je erledigter Aufgabe und je rausgestellter Tonne */
+export function weekPoints({ tasks = [], bins = [], from, to }) {
+  const pts = {};
+  const add = (id, at) => { if (id && at >= from && at < to) pts[id] = (pts[id] || 0) + 1; };
+  for (const t of tasks) {
+    if (t.done) add(t.doneBy, t.doneAt || 0);
+    for (const h of t.history || []) add(h.by, h.at || 0);
+  }
+  for (const b of bins) for (const date of Object.keys(b.done || {})) { const d = doneInfo(b, date); if (d) add(d.by, d.at || 0); }
+  return pts;
 }
 
 /** Anzeigefarbe: Papier/Pappe/Karton ist immer grün */
@@ -70,6 +94,10 @@ export const EVENT_TYPES = [
   ['bin_done', '🗑️ Tonne wurde rausgestellt'],
   ['mention', '🏷️ Wenn mich jemand markiert'],
   ['poke', '👋 Wenn mich jemand anstupst'],
+  ['shopping', '🛒 Neues auf der Einkaufsliste'],
+  ['loan', '🔁 Verleih-Liste (Verliehen, Erinnerungen)'],
+  ['birthday', '🎂 Geburtstage'],
+  ['weekly', '📊 Wochenrückblick am Sonntag'],
   ['feedback', '💡 Neue Wünsche & Bug-Meldungen'],
   ['app_news', '📰 Neues in der App (Neue Funktionen & Bug-Fixes)'],
 ];
@@ -100,7 +128,7 @@ export function eventsFor(events, memberId, prefs, now = Date.now()) {
  * Liefert [{key, bin, date, who, kind:'main'|'follow'}]. „sent“ = bereits verschickte Keys.
  * Ein Zeitfenster von 3 Stunden fängt verspätete Läufe ab; die Keys verhindern Doppelte.
  */
-export function dueReminders({ bins, memberId, memberIds, prefs, date, hour, sent = [] }) {
+export function dueReminders({ bins, memberId, memberIds, prefs, date, hour, sent = [], awayOn = null }) {
   const pr = { ...DEFAULT_PREFS, ...prefs };
   if (!pr.enabled || pr.trash === false) return [];
   const out = [];
@@ -111,9 +139,10 @@ export function dueReminders({ bins, memberId, memberIds, prefs, date, hour, sen
     if (hour < h || hour >= h + 3) continue;
     for (const bin of bins) {
       if (!binAppliesTo(bin, memberId)) continue;
+      if (awayOn?.(memberId, target)) continue; // im Urlaub → keine Müll-Erinnerung
       for (const p of binDates(bin, target, target)) {
         if (doneInfo(bin, p.date)) continue;
-        const who = binWho(bin, p, memberIds);
+        const who = binWho(bin, p, memberIds, awayOn);
         if (pr.mode === 'mine' && who && who !== memberId) continue;
         if (kind === 'follow' && who && who !== memberId) continue;
         const key = `${bin.id}:${p.date}:${kind}`;

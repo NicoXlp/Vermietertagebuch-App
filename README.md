@@ -11,6 +11,8 @@ In einem Haus mit mehreren Parteien oder einer WG gehen Absprachen schnell unter
 - 🗑️ **Nie wieder die Tonne vergessen:** Die App kennt die Abholtermine, weiß, wer dran ist, und erinnert rechtzeitig.
 - 💬 **Gemeinschaft stärken:** Neuigkeiten, Fotos, Umfragen und Ereignisse teilen, vom Grillabend bis zur Hausversammlung.
 - 🔔 **Immer informiert:** Push-Mitteilungen, auch wenn die App geschlossen ist. Jede:r stellt selbst ein, was ankommt.
+- 🛒 **Alltag leichter machen:** gemeinsame Einkaufsliste, Verleih-Liste, Paket-Hinweise und Abwesenheiten für den Urlaub.
+- 🎉 **Gute Stimmung:** Geburtstage mit Konfetti, Wochen-Champion und ein Wochenrückblick am Sonntag.
 - 🛡️ **Privatsphäre:** Profil-PIN, ausblendbarer Online-Status und automatisches Löschen von Fotos und Videos nach 4 Wochen.
 
 Die gleiche Übersicht gibt es auch in der App unter **Haus → Über die App → Wofür ist die App hilfreich?**
@@ -21,9 +23,10 @@ Die gleiche Übersicht gibt es auch in der App unter **Haus → Über die App �
 - Aufgaben eintragen, zuweisen, wiederholen (täglich, wöchentlich, monatlich) und reihum weitergeben
 - Übersicht pro Person: überfällig, heute, demnächst
 - Private Aufgaben direkt aus dem Privatchat zuteilen
+- Wer im Urlaub ist, wird beim Weitergeben reihum automatisch übersprungen
 
 ### 🗑️ Müllabfuhr
-- Abholplan mit Kalender und „Wer ist dran?“-Rotation
+- Abholplan mit Kalender und „Wer ist dran?“-Rotation (Abwesende werden übersprungen)
 - **Abfallkalender hochladen:** .ics-Kalender der Stadt importieren und festlegen, für wen er gilt
 - Tonnen als rausgestellt markieren, Reiter **„Erledigt“** mit allen rausgestellten Tonnen (ca. ein Jahr)
 - **Push-Erinnerungen** am Vorabend oder am Abholtag, mit Nachfassen und Knopf „✓ Rausgestellt“ direkt in der Mitteilung
@@ -43,6 +46,8 @@ Die gleiche Übersicht gibt es auch in der App unter **Haus → Über die App �
 - **Eigene Sticker** aus Fotos erstellen: frei ausschneiden (mit Lupe), automatisch ausschneiden per KI direkt auf dem Gerät oder das ganze Bild verwenden
 - Sticker und GIFs aus der Handy-Tastatur
 - Auf Nachrichten antworten, Aufgaben zuteilen
+- Alle Extras (Foto/Video, GIF, Sticker, Aufgabe, Paket) gesammelt hinter einem **+-Knopf**
+- Lange Chats laden die letzten 80 Nachrichten, ältere auf Wunsch („Ältere Nachrichten anzeigen“)
 
 ### 🎞️ GIFs
 - **Überall möglich:** in Privatchats, in Beiträgen im Social Hub und in Kommentaren
@@ -56,11 +61,25 @@ Die gleiche Übersicht gibt es auch in der App unter **Haus → Über die App �
 - **Speicher:** GIFs aus der Suche werden nur als Link gespeichert und kosten praktisch keinen Platz. GIFs aus der Galerie oder Tastatur werden wie Fotos gespeichert (max. 12 MB) und nach 4 Wochen automatisch gelöscht.
 - Die Suche läuft über den Cloudflare Worker, damit der GIPHY-Schlüssel geheim bleibt (Einrichtung siehe [Abschnitt 6](#6-gif-suche-giphy-kostenlos)).
 
+### 🛒 Alltag
+- **Gemeinsame Einkaufsliste:** auf der Startseite und unter Haus; eintragen, beim Besorgen abhaken, Besorgtes aufräumen. Doppelte Einträge werden erkannt.
+- **Abwesenheit / Urlaub** (Haus → Über mich): Müll-Reihenfolge und reihum weitergegebene Aufgaben überspringen dich, keine Müll-Erinnerungen, alle sehen „🏝️ Abwesend bis …“
+- **📦 Paket angenommen:** im Profil oder im Privatchat (+-Knopf); die Person bekommt eine Nachricht, dass das Paket bei dir liegt
+- **🔁 Verleih-Liste** (Haus → Gemeinsam): „Ich verleihe“ / „Ich leihe mir“, als zurückgegeben markieren; nach einer Woche erinnert die App automatisch ans Zurückgeben
+
+### 🎉 Stimmung
+- **🎂 Geburtstage** (Haus → Über mich, ohne Jahr): Erinnerung am Vortag und am Tag selbst, Hinweis zum Gratulieren auf der Startseite, Konfetti für das Geburtstagskind
+- **🏆 Wochen-Champion:** 1 Punkt je erledigter Aufgabe und rausgestellter Tonne, Rangliste ab Montag auf der Startseite (inkl. Gewinner der Vorwoche)
+- **📊 Wochenrückblick:** sonntags ab 18 Uhr eine Mitteilung mit Aufgaben, Tonnen, Beiträgen und dem Champion der Woche
+- **👋 Anstupsen:** Mitbewohner:innen anstupsen, sie bekommen eine Mitteilung und können direkt antworten
+
 ### 👥 Haus & Profile
 - Profile mit Foto oder Emoji, Spitznamen und Etage
 - **Profil-PIN** (4 bis 8 Ziffern) schützt vor versehentlichem Profilwechsel
 - Online-Status, auf Wunsch ausblendbar
+- **👑 Gründer-Abzeichen** und goldener Name für den Gründer der App
 - Einladen per Link, Backup herunterladen und wiederherstellen
+- Übersicht „Wofür ist die App hilfreich?“ (Haus → Über die App)
 
 ### 💡 Wünsche & Anregungen
 - Bugs melden und Wünsche äußern, mit „👍 Ich auch“
@@ -74,6 +93,9 @@ Die gleiche Übersicht gibt es auch in der App unter **Haus → Über die App �
 - Navigationsleiste unten (Handy) bzw. senkrecht rechts (iPad, Tablet, PC)
 - Offline-fähig, installierbar als App (PWA)
 - Fotos und Videos werden nach **4 Wochen automatisch gelöscht**, das spart Speicher
+- **„Mehr anzeigen“ / „Weniger anzeigen“** bei langen Listen (Social Hub, Aufgaben, Müll-Verlauf, Kommentare, Wünsche, Einkaufs- und Verleih-Liste) und langen Texten
+- **Stabil:** Absturzschutz je Ansicht, Prüfung unvollständiger Daten, begrenzter Speicher für Fotos und Videos
+- Jede Art von Mitteilung (Aufgaben, Müll, Chats, Anstupsen, Einkaufsliste, Verleih, Geburtstage, Wochenrückblick …) einzeln abschaltbar
 
 ---
 
@@ -167,10 +189,10 @@ Der Schlüssel liegt damit nur beim Cloudflare Worker (Endpunkt `GET /gifs?q=…
 | `js/app.js` | Ansichten, Tab-Leiste mit ziehbarer Glas-Linse, Sheets, Aufnahme, Sticker, GIF-Auswahl |
 | `js/news.js` | Meldungen für „Neues“ (neue Meldung = Push an alle) |
 | `js/store.js` | Datenschicht: lokal (localStorage) oder Firebase Firestore |
-| `js/trash-logic.js` | Abholtermine, Rotation, Erinnerungslogik (App **und** Server) |
+| `js/trash-logic.js` | Abholtermine, Rotation (mit Abwesenheit), Erinnerungslogik, Wochenpunkte (App **und** Server) |
 | `js/ics.js` | iCalendar Import/Export |
 | `js/media.js` | Fotos verkleinern, Videos verkleinern/kürzen, GIFs, stückweise speichern & laden |
-| `scripts/send-reminders.mjs` | Push-Versand alle 5 Min., Müll-Erinnerungen, Aufräumen alter Fotos/Videos (GitHub Action) |
+| `scripts/send-reminders.mjs` | Push-Versand alle 5 Min., Müll-Erinnerungen, Geburtstage, Verleih-Erinnerungen, Wochenrückblick, Aufräumen alter Fotos/Videos (GitHub Action) |
 | `push-worker/` | Sofort-Push (Cloudflare Worker, Web Push mit WebCrypto) und GIF-Suche |
 | `sw.js` | Offline-Cache, Push-Empfang, „✓ Rausgestellt“ aus der Mitteilung |
 
