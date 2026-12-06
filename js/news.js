@@ -5,13 +5,13 @@
 // Bitte keine Browser-APIs hier verwenden.
 export const NEWS = [
   {
-    id: '2026-12-06-neu-alltag-3',
+    id: '2026-12-06-neu-alltag-4',
     date: '2026-12-06',
     label: '✨ Neue Funktionen',
     items: [
       { icon: '👋', title: 'Anstupsen', text: 'Ab sofort kannst du deine Mitbewohner:innen anstupsen. Tippe im Bereich Haus neben einer Person auf 👋 oder öffne ihr Profil und tippe auf „Anstupsen“. Sie bekommt dann sofort eine Mitteilung, dass du sie angestupst hast, und kann dir mit einem Tipp darauf direkt antworten. Wer keine Anstupser bekommen möchte, kann sie unter Mitteilungen ausschalten.', act: 'tab', v: 'house', btn: 'Zu den Mitbewohner:innen' },
       { icon: '🛒', title: 'Gemeinsame Einkaufsliste', text: 'Fürs Haus fehlt etwas, zum Beispiel Streusalz für den Winter, eine Glühbirne fürs Treppenhaus oder Putzmittel für den Flur? Setz es einfach auf die gemeinsame Einkaufsliste auf der Startseite. Wer es besorgt, hakt es ab, und alle sehen sofort, was noch fehlt.' },
-      { icon: '🔒', title: 'Private Einkaufslisten', text: 'Ihr möchtet nur zu zweit oder in kleiner Runde einkaufen? Lege unter der Einkaufsliste auf der Startseite eine private Einkaufsliste an oder tippe im Privatchat beim Plus-Knopf auf „Private Einkaufsliste“. Nur ihr seht diese Liste und bekommt Bescheid, wenn etwas dazukommt.', act: 'shop-private-new', btn: 'Private Einkaufsliste anlegen' },
+      { icon: '🔒', title: 'Private Einkaufslisten', text: 'Du möchtest eine Liste nur für dich oder ihr wollt zu zweit oder in kleiner Runde einkaufen? Lege unter der Einkaufsliste auf der Startseite eine private Einkaufsliste an und wähle „Nur für mich“ oder die Personen, mit denen du sie teilen möchtest. Im Privatchat geht es auch über den Plus-Knopf mit „Private Einkaufsliste“. Nur ihr seht die Liste und bekommt Bescheid, wenn etwas dazukommt. Deine eigene Liste sieht niemand außer dir.', act: 'shop-private-new', btn: 'Private Einkaufsliste anlegen' },
       { icon: '🏝️', title: 'Abwesenheit und Urlaub', text: 'Unter Haus, „Abwesenheit / Urlaub“ trägst du ein, wann du weg bist. In der Zeit überspringen dich die Müll-Reihenfolge und reihum weitergegebene Aufgaben automatisch, du bekommst keine Müll-Erinnerungen, und alle sehen, bis wann du weg bist.' },
       { icon: '📦', title: 'Paket angenommen', text: 'Du hast ein Paket für jemanden angenommen und ins Haus gelegt? Gib mit dem Knopf hier direkt Bescheid oder tippe im Profil der Person oder im Privatchat beim Plus-Knopf auf „Paket angenommen“. Sie bekommt sofort eine Mitteilung, dass ihr Paket angenommen wurde und im Haus liegt.', act: 'parcel', btn: 'Paket angenommen, jetzt Bescheid geben' },
       { icon: '📦', title: 'Pakete im Haus', text: 'Auf der Startseite siehst du jetzt jederzeit, welche Pakete gerade im Haus liegen und für wen. Liegt eins für dich da, bekommst du dort einen Hinweis. Hast du es geholt, tippe auf „Abgeholt“, dann verschwindet es aus der Liste und die Person, die es angenommen hat, bekommt Bescheid.', act: 'tab', v: 'home', btn: 'Zur Übersicht' },
