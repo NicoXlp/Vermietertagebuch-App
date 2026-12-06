@@ -66,6 +66,7 @@ Die gleiche Übersicht gibt es auch in der App unter **Haus → Über die App �
 - **🔒 Private Einkaufslisten:** auf der Startseite „Private Einkaufsliste anlegen“ (eine oder mehrere Personen auswählen) oder im Privatchat über den +-Knopf. Nur die Beteiligten sehen die Liste und bekommen Mitteilungen; Liste löschbar.
 - **Abwesenheit / Urlaub** (Haus → Über mich): Müll-Reihenfolge und reihum weitergegebene Aufgaben überspringen dich, keine Müll-Erinnerungen, alle sehen „🏝️ Abwesend bis …“
 - **📦 Paket angenommen:** im Profil, im Privatchat (+-Knopf) oder direkt aus „Neues“ (Person auswählen); die Person bekommt eine Nachricht, dass ihr Paket angenommen wurde und im Haus liegt
+- **📦 Pakete im Haus:** dauerhaft auf der Startseite; zeigt, für wen gerade ein Paket im Haus liegt, Hinweis „Für dich liegt ein Paket im Haus!“, Knopf „Abgeholt“ (die annehmende Person bekommt Bescheid)
 - **🔁 Verleih-Liste** (Startseite und Haus → Gemeinsam): „Ich verleihe“ / „Ich leihe mir“, als zurückgegeben markieren; nach einer Woche erinnert die App automatisch ans Zurückgeben
 
 ### 🎉 Stimmung
