@@ -5087,13 +5087,30 @@ function pushStatus() {
   return LS.get('pushActive') ? '<div class="banner" style="background:color-mix(in srgb,var(--success) 16%,transparent)">✅ <span>Push ist auf diesem Gerät aktiv – auch wenn die App geschlossen ist.</span></div>' : '';
 }
 
+/** Android/Samsung: Energiesparen hält Mitteilungen zurück → Anleitung zum Freigeben */
+function androidPushHint() {
+  if (!/Android/i.test(navigator.userAgent)) return '';
+  const samsung = /SamsungBrowser|SM-|Samsung/i.test(navigator.userAgent) || /samsung/i.test(navigator.userAgentData?.platform || '');
+  const app = /SamsungBrowser/i.test(navigator.userAgent) ? 'Samsung Internet' : 'Chrome';
+  return `<details class="card android-hint" ${LS.get('androidHintSeen') ? '' : 'open'}>
+    <summary>📱 Mitteilungen kommen nicht an? ${samsung ? '(Samsung)' : '(Android)'}</summary>
+    <p class="small">Android und besonders Samsung schicken Apps im Hintergrund schlafen, dann kommen Mitteilungen erst spät oder gar nicht an. So erlaubst du sie dauerhaft:</p>
+    <ol class="small">
+      <li><b>Einstellungen → Apps → Vermietertagebuch</b> (falls nicht vorhanden: <b>${app}</b>) → <b>Benachrichtigungen</b> → einschalten, auch alle Kategorien darunter.</li>
+      <li>Dort weiter zu <b>Akku</b> → <b>„Nicht eingeschränkt“</b> wählen.</li>
+      ${samsung ? `<li><b>Einstellungen → Akku → Hintergrundnutzungslimits</b>: Vermietertagebuch und ${app} aus <b>„Inaktive Apps“</b> und <b>„Apps im Tiefschlaf“</b> entfernen und unter <b>„Nie inaktive Apps“</b> hinzufügen.</li>` : ''}
+      <li>Danach hier unten auf <b>Speichern</b> tippen.</li>
+    </ol>
+  </details>`;
+}
+
 function notifySheet() {
   const pr = notifyPrefs();
   const hours = (sel, from, to) => Array.from({ length: to - from + 1 }, (_, i) => from + i)
     .map((h) => `<option value="${h}" ${h === sel ? 'selected' : ''}>${pad(h)}:00 Uhr</option>`).join('');
   openSheet({
     title: 'Mitteilungen',
-    html: `${pushStatus()}
+    html: `${pushStatus()}${androidPushHint()}
       <form id="nf">
         ${toggle('n-on', '🔔 Mitteilungen auf diesem Gerät', pr.enabled || !LS.get('notify'))}
         <div class="label" style="margin:16px 4px 8px">Neuigkeiten aus dem Haus</div>

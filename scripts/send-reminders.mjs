@@ -31,6 +31,13 @@ let subsTotal = 0;
 let eventsTotal = 0;
 
 let newsTotal = 0;
+const kinds = {};
+const kindOf = (sub) => {
+  const ua = sub.device || '', host = (() => { try { return new URL(sub.subscription?.endpoint || '').host; } catch { return '?'; } })();
+  const dev = /SM-|Samsung/i.test(ua) ? 'Samsung' : /Android/i.test(ua) ? 'Android' : /iPhone|iPad|Macintosh.*Mobile/i.test(ua) ? 'Apple mobil' : 'PC/Mac';
+  const browser = /SamsungBrowser/i.test(ua) ? 'Samsung Internet' : /Firefox/i.test(ua) ? 'Firefox' : /Edg\//i.test(ua) ? 'Edge' : /Chrome/i.test(ua) ? 'Chrome' : 'Safari';
+  return `${dev} · ${browser} · ${host}`;
+};
 // Umgesetzte Wünsche & Anregungen: einmalig auf „Erledigt“ setzen und die meldende Person benachrichtigen.
 // Nur Einträge, die gerade „In Arbeit“ sind und genau so heißen.
 const FEEDBACK_DONE = ['gifs', 'videos', 'readme'];
@@ -179,13 +186,14 @@ for (const house of await db.collection('households').listDocuments()) {
   for (const sub of subs) {
     if (!sub.subscription || !memberIds.includes(sub.memberId)) continue;
     subsTotal++;
+    kinds[kindOf(sub)] = (kinds[kindOf(sub)] || 0) + 1;
     if (TEST) {
       try {
         await webpush.sendNotification(sub.subscription, JSON.stringify({
           title: '🔔 Test: Push funktioniert!',
           body: `Hallo ${nameOf(sub.memberId)}, ab jetzt erinnert dich das Vermietertagebuch an die Müllabfuhr.`,
           tag: 'push-test', url: './?tab=trash',
-        }), { TTL: 3600 });
+        }), { TTL: 3600, urgency: 'high' });
         sentTotal++;
         console.log('Test gesendet an', nameOf(sub.memberId), '·', (sub.device || '').slice(0, 60));
       } catch (e) {
@@ -201,7 +209,7 @@ for (const house of await db.collection('households').listDocuments()) {
         const t = newsPushText(n);
         if (DRY) { console.log('[dry-run]', house.id, sub.memberId, t.title, '–', t.body); continue; }
         try {
-          await webpush.sendNotification(sub.subscription, JSON.stringify({ ...t, tag: `app-news-${n.id}`, tab: 'home' }), { TTL: 24 * 3600 });
+          await webpush.sendNotification(sub.subscription, JSON.stringify({ ...t, tag: `app-news-${n.id}`, tab: 'home' }), { TTL: 24 * 3600, urgency: 'high' });
           sentTotal++; newsTotal++;
         } catch (e) {
           if (e.statusCode === 404 || e.statusCode === 410) break;
@@ -222,7 +230,7 @@ for (const house of await db.collection('households').listDocuments()) {
     for (const ev of sendNews) {
       if (DRY) { console.log('[dry-run]', house.id, sub.memberId, ev.title); continue; }
       try {
-        await webpush.sendNotification(sub.subscription, JSON.stringify({ title: ev.title, body: ev.body, tag: ev.tag, tab: ev.tab }), { TTL: 6 * 3600 });
+        await webpush.sendNotification(sub.subscription, JSON.stringify({ title: ev.title, body: ev.body, tag: ev.tag, tab: ev.tab }), { TTL: 6 * 3600, urgency: 'high' });
         sentTotal++;
       } catch (e) {
         if (e.statusCode === 404 || e.statusCode === 410) { gone = true; break; }
@@ -263,4 +271,5 @@ console.log(`„Neues“-Mitteilungen verschickt: ${newsTotal}`);
 if (mediaPurged) console.log(`Alte Fotos/Videos gelöscht: ${mediaPurged} Teil(e)`);
 if (feedbackDone) console.log(`Wünsche & Anregungen erledigt: ${feedbackDone}`);
 if (dailyTotal) console.log(`Geburtstage/Verleih/Wochenrückblick: ${dailyTotal} Mitteilung(en) vorbereitet`);
+console.log('Angemeldete Geräte:', JSON.stringify(kinds));
 console.log(`Fertig – ${subsTotal} Gerät(e), ${eventsTotal} Neuigkeit(en) verarbeitet, ${sentTotal} ${TEST ? 'Test-Mitteilung(en)' : 'Mitteilung(en)'} verschickt.`);
