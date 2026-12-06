@@ -5,12 +5,13 @@
 // Bitte keine Browser-APIs hier verwenden.
 export const NEWS = [
   {
-    id: '2026-12-06-neu-alltag',
+    id: '2026-12-06-neu-alltag-2',
     date: '2026-12-06',
     label: '✨ Neue Funktionen',
     items: [
       { icon: '👋', title: 'Anstupsen', text: 'Ab sofort kannst du deine Mitbewohner:innen anstupsen. Tippe im Bereich Haus neben einer Person auf 👋 oder öffne ihr Profil und tippe auf „Anstupsen“. Sie bekommt dann sofort eine Mitteilung, dass du sie angestupst hast, und kann dir mit einem Tipp darauf direkt antworten. Wer keine Anstupser bekommen möchte, kann sie unter Mitteilungen ausschalten.', act: 'tab', v: 'house', btn: 'Zu den Mitbewohner:innen' },
       { icon: '🛒', title: 'Gemeinsame Einkaufsliste', text: 'Klopapier alle? Spüli leer? Setz es einfach auf die Einkaufsliste auf der Startseite. Wer es besorgt, hakt es ab, und alle sehen sofort, was noch fehlt.' },
+      { icon: '🔒', title: 'Private Einkaufslisten', text: 'Ihr möchtet nur zu zweit oder in kleiner Runde einkaufen? Lege unter der Einkaufsliste auf der Startseite eine private Einkaufsliste an oder tippe im Privatchat beim Plus-Knopf auf „Private Einkaufsliste“. Nur ihr seht diese Liste und bekommt Bescheid, wenn etwas dazukommt.', act: 'shop-private-new', btn: 'Private Einkaufsliste anlegen' },
       { icon: '🏝️', title: 'Abwesenheit und Urlaub', text: 'Unter Haus, „Abwesenheit / Urlaub“ trägst du ein, wann du weg bist. In der Zeit überspringen dich die Müll-Reihenfolge und reihum weitergegebene Aufgaben automatisch, du bekommst keine Müll-Erinnerungen, und alle sehen, bis wann du weg bist.' },
       { icon: '📦', title: 'Paket angenommen', text: 'Du hast ein Paket für jemanden angenommen? Tippe in ihrem Profil oder im Privatchat beim Plus-Knopf auf „Paket angenommen“. Sie bekommt sofort Bescheid, dass es bei dir liegt.' },
       { icon: '🔁', title: 'Verleih-Liste', text: 'Unter Haus findest du die neue Verleih-Liste. Trag ein, was du verliehen oder dir geliehen hast, zum Beispiel Bohrmaschine, Leiter oder Raclette. Nach einer Woche erinnert die App automatisch ans Zurückgeben.' },

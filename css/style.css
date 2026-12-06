@@ -2249,3 +2249,13 @@ html.xmas .profile-photo .av::before, html.xmas .profile-view .av::before { disp
 .wr-trend.up { color: var(--success, #34c759); }
 .wr-trend.down { color: #f59f00; }
 .wr-foot { margin-top: 10px; }
+
+/* Private Einkaufslisten */
+.priv-lists { margin-top: 10px; }
+.priv-lists .list-item { width: 100%; background: none; border: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.priv-lists .main { display: grid; gap: 1px; }
+.priv-ico { width: 26px; text-align: center; font-size: 18px; flex: none; }
+.priv-ico svg { width: 20px; height: 20px; color: var(--accent); }
+.priv-new .title { color: var(--accent); font-weight: 650; }
+.pick-row { cursor: pointer; }
+.pick-row input { width: 20px; height: 20px; accent-color: var(--accent); flex: none; }
