@@ -2484,7 +2484,7 @@ function chatSheet(id) {
   const api = openSheet({
     title: dn(id),
     onClose: () => holdRec?.cancel(),
-    html: `<div class="dm-pres small muted" id="dm-pres">${[isFounder(id) ? '👑 Gründer' : '', nickOf(id) ? esc(other.name) : '', floorName(other.floor), presenceText(id)].filter(Boolean).join(' · ')}</div>
+    html: `<div class="dm-pres small muted" id="dm-pres">${[nickOf(id) ? esc(other.name) : '', floorName(other.floor), presenceText(id)].filter(Boolean).join(' · ')}</div>
       <div class="dm-list" id="dmlist"></div>
       <div class="dm-replybar" id="dm-rb" hidden></div>
       <form class="composer dm-bar" id="dmf">
@@ -2503,14 +2503,15 @@ function chatSheet(id) {
       </form>`,
     refresh: (api) => {
       if (!member(id)) return api.close();
-      $('#dm-pres', api.el).innerHTML = [isFounder(id) ? '👑 Gründer' : '', nickOf(id) ? esc(member(id).name) : '', floorName(member(id).floor), presenceText(id)].filter(Boolean).join(' · ');
-      const h2 = $('.sheet-head h2', api.el); if (h2.textContent !== dn(id)) h2.textContent = dn(id);
+      $('#dm-pres', api.el).innerHTML = [nickOf(id) ? esc(member(id).name) : '', floorName(member(id).floor), presenceText(id)].filter(Boolean).join(' · ');
+      const h2 = $('.sheet-head h2', api.el); if (h2.textContent !== dn(id)) h2.innerHTML = nameHtml(id, dn(id));
       paint();
       if (!document.hidden) dmMarkRead(id);
     },
     onMount: (api) => {
       root = api.el;
       api.el.classList.add('dm-sheet');
+      if (isFounder(id)) $('.sheet-head h2', api.el).innerHTML = nameHtml(id, dn(id)); // Gründer: goldener Name oben im Chat
       const f = $('#dmf', api.el), ta = $('#dmt', api.el), list = $('#dmlist', api.el);
       keepKeyboardOnSend($('#dm-send', f), f);
       ensureStickerSub();
