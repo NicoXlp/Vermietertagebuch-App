@@ -84,11 +84,12 @@ async function dailyJobs(house) {
       const b = /^\d{2}-\d{2}$/.test(m.birthday || '') ? m.birthday : null;
       if (!b) continue;
       const others = members.filter((x) => x.id !== m.id).map((x) => x.id);
+      const by = +m.birthYear, age = Number.isInteger(by) && by >= 1900 ? +date.slice(0, 4) + (b === md ? 0 : b === tomorrow && tomorrow < md ? 1 : 0) - by : null; // Silvester → Neujahr
       if (b === md) {
-        ev(`bday-${date}-${m.id}`, { pref: 'birthday', title: `🎉 Heute hat ${m.name} Geburtstag!`, body: 'Tippe hier, um zu gratulieren 🎂', to: others, tab: `dm:${m.id}` });
-        ev(`bdayme-${date}-${m.id}`, { pref: 'birthday', title: `🎉 Alles Gute zum Geburtstag, ${m.name}!`, body: 'Das ganze Haus feiert dich heute 🥳', to: [m.id] });
+        ev(`bday-${date}-${m.id}`, { pref: 'birthday', title: age ? `🎉 Heute wird ${m.name} ${age}!` : `🎉 Heute hat ${m.name} Geburtstag!`, body: 'Tippe hier, um zu gratulieren 🎂', to: others, tab: `dm:${m.id}` });
+        ev(`bdayme-${date}-${m.id}`, { pref: 'birthday', title: `🎉 Alles Gute zum ${age ? `${age}. ` : ''}Geburtstag, ${m.name}!`, body: 'Das ganze Haus feiert dich heute 🥳', to: [m.id] });
       }
-      if (b === tomorrow) ev(`bdaypre-${date}-${m.id}`, { pref: 'birthday', title: `🎂 Morgen hat ${m.name} Geburtstag`, body: 'Nicht vergessen zu gratulieren 😊', to: others });
+      if (b === tomorrow) ev(`bdaypre-${date}-${m.id}`, { pref: 'birthday', title: age ? `🎂 Morgen wird ${m.name} ${age}` : `🎂 Morgen hat ${m.name} Geburtstag`, body: 'Nicht vergessen zu gratulieren 😊', to: others });
     }
   }
   // 🔁 Verleih-Liste: nach einer Woche einmal ans Zurückgeben erinnern
