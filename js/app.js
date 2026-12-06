@@ -2311,7 +2311,7 @@ const VIEWS = {
 
       <h2 class="section-title">Über mich</h2>
       <div class="menu-list">
-        <button data-act="bday-set"><span class="mi-emo" aria-hidden="true">🎂</span><span>Mein Geburtstag<span class="desc">${bdayOf(me()) ? esc(bdayLabel(bdayOf(me()))) : 'Nicht eingetragen'}</span></span></button>
+        <button data-act="bday-set"><span class="mi-emo" aria-hidden="true">🎂</span><span>Mein Geburtstag<span class="desc">${bdayOf(me()) ? `${esc(bdayLabel(bdayOf(me())))}${bdayYear(me()) ? ` ${bdayYear(me())}` : ''}` : 'Nicht eingetragen'}</span></span></button>
         <button data-act="away-set"><span class="mi-emo" aria-hidden="true">🏝️</span><span>Abwesenheit / Urlaub<span class="desc">${esc(awayDesc())}</span></span></button>
       </div>
 
@@ -4558,6 +4558,13 @@ function daysToBday(m) {
   if (d < t) d = `${y + 1}-${b === '02-29' ? '02-28' : b}`;
   return daysBetween(t, d);
 }
+/** Alter, das jemand am nächsten (bzw. heutigen) Geburtstag erreicht – nur wenn ein Geburtsjahr eingetragen ist */
+const bdayYear = (m) => { const y = +m?.birthYear; return Number.isInteger(y) && y >= 1900 && y <= +today().slice(0, 4) ? y : null; };
+function ageAtNext(m) {
+  const y = bdayYear(m), n = daysToBday(m);
+  if (!y || n == null) return null;
+  return +addDays(today(), n).slice(0, 4) - y;
+}
 const bdayLabel = (b) => (b ? dtf({ day: 'numeric', month: 'long' }).format(new Date(2000, +b.slice(0, 2) - 1, +b.slice(3))) : '');
 function birthdayCard() {
   const list = state.members.map((m) => ({ m, n: daysToBday(m) })).filter((x) => x.n != null && x.n <= 1).sort((a, b) => a.n - b.n);
@@ -4566,8 +4573,9 @@ function birthdayCard() {
   if (mine) setTimeout(() => birthdayConfetti(), 400);
   return `<div class="card bday-card">
     ${list.map(({ m, n }) => {
-      if (m.id === state.me && n === 0) return `<div class="bday-row me"><span class="bday-ico">🎉</span><div class="main"><b>Alles Gute zum Geburtstag, ${esc(m.name)}!</b><div class="small muted">Das ganze Haus feiert dich heute 🥳</div></div></div>`;
-      const when = n === 0 ? 'hat heute Geburtstag! 🎉' : n === 1 ? 'hat morgen Geburtstag' : `hat in ${n} Tagen Geburtstag`;
+      const age = ageAtNext(m);
+      if (m.id === state.me && n === 0) return `<div class="bday-row me"><span class="bday-ico">🎉</span><div class="main"><b>Alles Gute zum ${age ? `${age}. ` : ''}Geburtstag, ${esc(m.name)}!</b><div class="small muted">Das ganze Haus feiert dich heute 🥳</div></div></div>`;
+      const when = n === 0 ? (age ? `wird heute ${age}! 🎉` : 'hat heute Geburtstag! 🎉') : n === 1 ? (age ? `wird morgen ${age}` : 'hat morgen Geburtstag') : `hat in ${n} Tagen Geburtstag`;
       return `<div class="bday-row">${avatar(m.id, 34)}<div class="main"><b>${nameHtml(m.id, dn(m.id))}</b> ${when}<div class="small muted">🎂 ${esc(bdayLabel(bdayOf(m)))}</div></div>
         ${m.id !== state.me ? `<button class="btn sm ${n === 0 ? 'primary' : ''}" data-act="dm-open" data-id="${m.id}">${n === 0 ? 'Gratulieren' : 'Nachricht'}</button>` : ''}</div>`;
     }).join('')}</div>`;
@@ -4581,7 +4589,7 @@ function birthdayList() {
   return `<h2 class="section-title">🎂 Geburtstage ${missing ? '<button class="link" data-act="bday-set">Meinen eintragen</button>' : ''}</h2>
     ${list.length ? `<div class="list card tight bday-list">${showPart('bdays', list, 4).map(({ m, n }) => `
       <div class="list-item bday-item ${n === 0 ? 'today' : ''}">${avatar(m.id, 34)}
-        <div class="main"><div class="title">${nameHtml(m.id, m.id === state.me ? 'Du' : dn(m.id))}</div><div class="sub">${esc(bdayLabel(bdayOf(m)))}</div></div>
+        <div class="main"><div class="title">${nameHtml(m.id, m.id === state.me ? 'Du' : dn(m.id))}</div><div class="sub">${esc(bdayLabel(bdayOf(m)))}${ageAtNext(m) ? ` · wird ${n === 0 ? 'heute ' : ''}${ageAtNext(m)}` : ''}</div></div>
         ${cd(n)}</div>`).join('')}</div>${moreLess('bdays', list.length, 4)}`
       : '<button class="card empty bday-empty" data-act="bday-set"><div class="big">🎂</div>Noch keine Geburtstage eingetragen.<br><span class="link" style="color:var(--accent);font-weight:650">Deinen eintragen</span></button>'}`;
 }
@@ -4606,11 +4614,12 @@ function birthdaySheet() {
   const b = bdayOf(m);
   openSheet({
     title: '🎂 Mein Geburtstag',
-    html: `<form id="bf"><p class="small muted" style="margin-top:0">Alle im Haus werden am Vortag und am Geburtstag erinnert. Das Jahr wird nicht gespeichert.</p>
+    html: `<form id="bf"><p class="small muted" style="margin-top:0">Alle im Haus werden am Vortag und am Geburtstag erinnert. Das Jahr ist freiwillig: Trägst du es ein, zeigt die App dein Alter an.</p>
       <div class="grid-2">
         <div class="field"><label for="b-d">Tag</label><select id="b-d">${Array.from({ length: 31 }, (_, i) => `<option value="${pad(i + 1)}" ${b && +b.slice(3) === i + 1 ? 'selected' : ''}>${i + 1}.</option>`).join('')}</select></div>
         <div class="field"><label for="b-m">Monat</label><select id="b-m">${Array.from({ length: 12 }, (_, i) => `<option value="${pad(i + 1)}" ${b && +b.slice(0, 2) === i + 1 ? 'selected' : ''}>${esc(dtf({ month: 'long' }).format(new Date(2000, i, 1)))}</option>`).join('')}</select></div>
       </div>
+      <div class="field"><label for="b-y">Jahr (freiwillig, für das Alter)</label><select id="b-y"><option value="">Kein Jahr angeben</option>${Array.from({ length: +today().slice(0, 4) - 1919 }, (_, i) => { const y = +today().slice(0, 4) - i; return `<option value="${y}" ${bdayYear(m) === y ? 'selected' : ''}>${y}</option>`; }).join('')}</select></div>
       <div class="sheet-actions">${b ? '<button type="button" class="btn" id="b-del">Entfernen</button>' : ''}<button class="btn primary" type="submit">Speichern</button></div></form>`,
     onMount: (api) => {
       $('#bf', api.el).onsubmit = (e) => {
@@ -4618,10 +4627,12 @@ function birthdaySheet() {
         const mm = $('#b-m', api.el).value, dd = $('#b-d', api.el).value;
         const max = new Date(2000, +mm, 0).getDate();
         if (+dd > max) return toast(`Der ${dtf({ month: 'long' }).format(new Date(2000, +mm - 1, 1))} hat nur ${max} Tage`);
-        mutate('members', state.me, (x) => ({ ...x, birthday: `${mm}-${dd}` }));
+        const yy = $('#b-y', api.el).value;
+        if (yy && mm === '02' && dd === '29' && !(+yy % 4 === 0 && (+yy % 100 !== 0 || +yy % 400 === 0))) return toast(`${yy} hatte keinen 29. Februar`);
+        mutate('members', state.me, (x) => { const y = { ...x, birthday: `${mm}-${dd}` }; if (yy) y.birthYear = +yy; else delete y.birthYear; return y; });
         toast('🎂 Geburtstag gespeichert'); api.close();
       };
-      $('#b-del', api.el)?.addEventListener('click', () => { mutate('members', state.me, (x) => { const y = { ...x }; delete y.birthday; return y; }); toast('Geburtstag entfernt'); api.close(); });
+      $('#b-del', api.el)?.addEventListener('click', () => { mutate('members', state.me, (x) => { const y = { ...x }; delete y.birthday; delete y.birthYear; return y; }); toast('Geburtstag entfernt'); api.close(); });
     },
   });
 }
@@ -5448,7 +5459,7 @@ function memberSheet(id, { asMe = false } = {}) {
       </div>
       <div class="row" style="gap:8px;margin-bottom:8px"><button type="button" class="btn block primary" id="m-dm">${I.dm}Nachricht</button><button type="button" class="btn block" id="m-task">${I.tasks}Aufgabe</button></div>
       <div class="row" style="gap:8px;margin-bottom:14px"><button type="button" class="btn block poke-wide" id="m-poke">👋 Anstupsen</button><button type="button" class="btn block" id="m-parcel">📦 Paket angenommen</button></div>
-      ${bdayOf(m) || isAway(m, today()) ? `<p class="small muted center" style="margin:-4px 0 14px">${[bdayOf(m) ? `🎂 ${esc(bdayLabel(bdayOf(m)))}` : '', isAway(m, today()) ? `🏝️ Abwesend bis ${esc(fmt(m.away.to, { day: 'numeric', month: 'long' }))}` : ''].filter(Boolean).join(' · ')}</p>` : ''}
+      ${bdayOf(m) || isAway(m, today()) ? `<p class="small muted center" style="margin:-4px 0 14px">${[bdayOf(m) ? `🎂 ${esc(bdayLabel(bdayOf(m)))}${bdayYear(m) ? ` (${ageAtNext(m) - (daysToBday(m) === 0 ? 0 : 1)} Jahre)` : ''}` : '', isAway(m, today()) ? `🏝️ Abwesend bis ${esc(fmt(m.away.to, { day: 'numeric', month: 'long' }))}` : ''].filter(Boolean).join(' · ')}</p>` : ''}
       <div class="field nick-field"><label for="m-nick">🏷️ Dein Spitzname für ${esc(m.name)}</label><input id="m-nick" maxlength="30" placeholder="z. B. Schatz, Flocke …" value="${esc(nickOf(m.id))}">
         <p class="small muted" style="margin:6px 4px 0">Nur du siehst ihn – überall in der App statt „${esc(m.name)}“.</p></div>
       ${hasPin(m.id) && houseAdmin() === state.me ? '<button type="button" class="btn block sm" id="m-pinreset" style="margin-bottom:8px">🔓 PIN zurücksetzen</button>' : ''}

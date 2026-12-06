@@ -70,7 +70,7 @@ Die gleiche Übersicht gibt es auch in der App unter **Haus → Über die App �
 - **🔁 Verleih-Liste** (Startseite und Haus → Gemeinsam): „Ich verleihe“ / „Ich leihe mir“, als zurückgegeben markieren; nach einer Woche erinnert die App automatisch ans Zurückgeben
 
 ### 🎉 Stimmung
-- **🎂 Geburtstage** (Haus → Über mich, ohne Jahr): dauerhaft auf der Startseite mit Countdown, Erinnerung am Vortag und am Tag selbst, Hinweis zum Gratulieren, Konfetti für das Geburtstagskind
+- **🎂 Geburtstage** (Haus → Über mich, Geburtsjahr freiwillig → Alter wird angezeigt, z. B. „wird 30“): dauerhaft auf der Startseite mit Countdown, Erinnerung am Vortag und am Tag selbst, Hinweis zum Gratulieren, Konfetti für das Geburtstagskind
 - **🏆 Wochen-Champion:** 1 Punkt je erledigter Aufgabe und rausgestellter Tonne, Rangliste ab Montag auf der Startseite (inkl. Gewinner der Vorwoche)
 - **📊 Wochenrückblick:** dauerhaft auf der Startseite (diese Woche ab Montag, mit Vergleich zur Vorwoche) und sonntags ab 18 Uhr als Mitteilung mit Aufgaben, Tonnen, Beiträgen und dem Champion der Woche
 - **👋 Anstupsen:** Mitbewohner:innen anstupsen, sie bekommen eine Mitteilung und können direkt antworten
