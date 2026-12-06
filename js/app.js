@@ -2083,7 +2083,7 @@ const VIEWS = {
         : `<div class="card empty"><div class="big">🎉</div>Alles erledigt – gönn dir was!</div>`}
 
       ${shoppingCard()}
-      ${loansHint()}
+      ${loansCard()}
 
       <h2 class="section-title">Wer hat was zu tun?</h2>
       <div class="people">${people.map((p) => {
@@ -2098,6 +2098,8 @@ const VIEWS = {
       </div><div>
 
       ${championCard()}
+
+      ${birthdayList()}
 
       ${polls.length ? `<h2 class="section-title">Deine Stimme fehlt <button class="link" data-act="goto-feed" data-v="poll">Umfragen</button></h2>${polls.map((p) => postCard(p, true)).join('')}` : ''}
 
@@ -2296,14 +2298,14 @@ const VIEWS = {
 
       <h2 class="section-title">Gemeinsam</h2>
       <div class="menu-list">
-        <button data-act="shopping">🛒<span>Einkaufsliste<span class="desc">${shopOpen().length ? `${plural(shopOpen().length, 'Sache', 'Sachen')} zu besorgen` : 'Nichts zu besorgen'}</span></span></button>
-        <button data-act="loans">🔁<span>Verleih-Liste<span class="desc">${loansOpen().length ? `${plural(loansOpen().length, 'Sache', 'Sachen')} verliehen` : 'Nichts verliehen'}</span></span></button>
+        <button data-act="shopping"><span class="mi-emo" aria-hidden="true">🛒</span><span>Einkaufsliste<span class="desc">${shopOpen().length ? `${plural(shopOpen().length, 'Sache', 'Sachen')} zu besorgen` : 'Nichts zu besorgen'}</span></span></button>
+        <button data-act="loans"><span class="mi-emo" aria-hidden="true">🔁</span><span>Verleih-Liste<span class="desc">${loansOpen().length ? `${plural(loansOpen().length, 'Sache', 'Sachen')} verliehen` : 'Nichts verliehen'}</span></span></button>
       </div>
 
       <h2 class="section-title">Über mich</h2>
       <div class="menu-list">
-        <button data-act="bday-set">🎂<span>Mein Geburtstag<span class="desc">${bdayOf(me()) ? esc(bdayLabel(bdayOf(me()))) : 'Nicht eingetragen'}</span></span></button>
-        <button data-act="away-set">🏝️<span>Abwesenheit / Urlaub<span class="desc">${esc(awayDesc())}</span></span></button>
+        <button data-act="bday-set"><span class="mi-emo" aria-hidden="true">🎂</span><span>Mein Geburtstag<span class="desc">${bdayOf(me()) ? esc(bdayLabel(bdayOf(me()))) : 'Nicht eingetragen'}</span></span></button>
+        <button data-act="away-set"><span class="mi-emo" aria-hidden="true">🏝️</span><span>Abwesenheit / Urlaub<span class="desc">${esc(awayDesc())}</span></span></button>
       </div>
 
       <h2 class="section-title">Über die App</h2>
@@ -4550,7 +4552,7 @@ function daysToBday(m) {
 }
 const bdayLabel = (b) => (b ? dtf({ day: 'numeric', month: 'long' }).format(new Date(2000, +b.slice(0, 2) - 1, +b.slice(3))) : '');
 function birthdayCard() {
-  const list = state.members.map((m) => ({ m, n: daysToBday(m) })).filter((x) => x.n != null && x.n <= 7).sort((a, b) => a.n - b.n);
+  const list = state.members.map((m) => ({ m, n: daysToBday(m) })).filter((x) => x.n != null && x.n <= 1).sort((a, b) => a.n - b.n);
   if (!list.length) return '';
   const mine = list.find((x) => x.m.id === state.me && x.n === 0);
   if (mine) setTimeout(() => birthdayConfetti(), 400);
@@ -4562,6 +4564,20 @@ function birthdayCard() {
         ${m.id !== state.me ? `<button class="btn sm ${n === 0 ? 'primary' : ''}" data-act="dm-open" data-id="${m.id}">${n === 0 ? 'Gratulieren' : 'Nachricht'}</button>` : ''}</div>`;
     }).join('')}</div>`;
 }
+/** Dauerhafte Geburtstags-Übersicht mit Countdown (Startseite) */
+function birthdayList() {
+  const list = state.members.map((m) => ({ m, n: daysToBday(m) })).filter((x) => x.n != null).sort((a, b) => a.n - b.n);
+  const cd = (n) => (n === 0 ? '<span class="bday-cd now">🎉 Heute</span>' : n === 1 ? '<span class="bday-cd soon">Morgen</span>'
+    : `<span class="bday-cd ${n <= 7 ? 'soon' : ''}"><b>${n}</b> ${n === 1 ? 'Tag' : 'Tage'}</span>`);
+  const missing = !bdayOf(me());
+  return `<h2 class="section-title">🎂 Geburtstage ${missing ? '<button class="link" data-act="bday-set">Meinen eintragen</button>' : ''}</h2>
+    ${list.length ? `<div class="list card tight bday-list">${showPart('bdays', list, 4).map(({ m, n }) => `
+      <div class="list-item bday-item ${n === 0 ? 'today' : ''}">${avatar(m.id, 34)}
+        <div class="main"><div class="title">${nameHtml(m.id, m.id === state.me ? 'Du' : dn(m.id))}</div><div class="sub">${esc(bdayLabel(bdayOf(m)))}</div></div>
+        ${cd(n)}</div>`).join('')}</div>${moreLess('bdays', list.length, 4)}`
+      : '<button class="card empty bday-empty" data-act="bday-set"><div class="big">🎂</div>Noch keine Geburtstage eingetragen.<br><span class="link" style="color:var(--accent);font-weight:650">Deinen eintragen</span></button>'}`;
+}
+
 /** Konfetti für das Geburtstagskind – einmal pro Tag */
 function birthdayConfetti() {
   if (LS.get('bdayConfetti') === today() || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -4727,6 +4743,13 @@ function loansSheet() {
       };
     },
   });
+}
+/** Dauerhaft auf der Startseite: alles, was gerade verliehen ist */
+function loansCard() {
+  const open = loansOpen();
+  return `<h2 class="section-title">🔁 Verliehen <button class="link" data-act="loans">${open.length ? 'Alle' : 'Eintragen'}</button></h2>
+    ${open.length ? `<div class="list card tight">${showPart('homeloans', open, 3).map(loanRow).join('')}</div>${moreLess('homeloans', open.length, 3)}`
+      : '<button class="card empty shop-empty" data-act="loans"><div class="big">🔁</div>Gerade ist nichts verliehen. <span class="link" style="color:var(--accent);font-weight:650">Etwas eintragen</span></button>'}`;
 }
 function loansHint() {
   const mine = myLoans();

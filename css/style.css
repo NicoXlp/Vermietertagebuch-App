@@ -2227,4 +2227,12 @@ html.xmas .profile-photo .av::before, html.xmas .profile-view .av::before { disp
 /* ─── Abwesend ────────────────────────────────────────────────────────── */
 .presence.away { color: #f59f00; font-weight: 600; }
 .dm-mi .dm-mi-emo { width: 22px; text-align: center; font-size: 18px; flex: none; }
-.menu-list > button > :first-child:not(svg) { width: 22px; text-align: center; font-size: 19px; flex: none; }
+.menu-list > button > .mi-emo { width: 22px; text-align: center; font-size: 19px; line-height: 1; flex: none; }
+
+/* Geburtstage: Übersicht mit Countdown */
+.bday-cd { flex: none; padding: 4px 10px; border-radius: 999px; background: var(--fill); font-size: 13px; font-weight: 600; color: var(--text-2); white-space: nowrap; }
+.bday-cd b { color: var(--text); font-size: 15px; }
+.bday-cd.soon { background: color-mix(in srgb, #ff6b9a 20%, var(--fill)); color: var(--text); }
+.bday-cd.now { background: linear-gradient(135deg, #ff6b9a, #ffb347); color: #fff; }
+.bday-item.today .title { font-weight: 750; }
+.bday-empty { width: 100%; font: inherit; color: inherit; cursor: pointer; }
