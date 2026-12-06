@@ -5,7 +5,7 @@
 // Bitte keine Browser-APIs hier verwenden.
 export const NEWS = [
   {
-    id: '2026-12-06-neu-alltag-2',
+    id: '2026-12-06-neu-alltag-3',
     date: '2026-12-06',
     label: '✨ Neue Funktionen',
     items: [
@@ -14,6 +14,7 @@ export const NEWS = [
       { icon: '🔒', title: 'Private Einkaufslisten', text: 'Ihr möchtet nur zu zweit oder in kleiner Runde einkaufen? Lege unter der Einkaufsliste auf der Startseite eine private Einkaufsliste an oder tippe im Privatchat beim Plus-Knopf auf „Private Einkaufsliste“. Nur ihr seht diese Liste und bekommt Bescheid, wenn etwas dazukommt.', act: 'shop-private-new', btn: 'Private Einkaufsliste anlegen' },
       { icon: '🏝️', title: 'Abwesenheit und Urlaub', text: 'Unter Haus, „Abwesenheit / Urlaub“ trägst du ein, wann du weg bist. In der Zeit überspringen dich die Müll-Reihenfolge und reihum weitergegebene Aufgaben automatisch, du bekommst keine Müll-Erinnerungen, und alle sehen, bis wann du weg bist.' },
       { icon: '📦', title: 'Paket angenommen', text: 'Du hast ein Paket für jemanden angenommen und ins Haus gelegt? Gib mit dem Knopf hier direkt Bescheid oder tippe im Profil der Person oder im Privatchat beim Plus-Knopf auf „Paket angenommen“. Sie bekommt sofort eine Mitteilung, dass ihr Paket angenommen wurde und im Haus liegt.', act: 'parcel', btn: 'Paket angenommen, jetzt Bescheid geben' },
+      { icon: '📦', title: 'Pakete im Haus', text: 'Auf der Startseite siehst du jetzt jederzeit, welche Pakete gerade im Haus liegen und für wen. Liegt eins für dich da, bekommst du dort einen Hinweis. Hast du es geholt, tippe auf „Abgeholt“, dann verschwindet es aus der Liste und die Person, die es angenommen hat, bekommt Bescheid.', act: 'tab', v: 'home', btn: 'Zur Übersicht' },
       { icon: '🔁', title: 'Verleih-Liste', text: 'Unter Haus findest du die neue Verleih-Liste. Trag ein, was du verliehen oder dir geliehen hast, zum Beispiel Bohrmaschine, Leiter oder Raclette. Nach einer Woche erinnert die App automatisch ans Zurückgeben.' },
       { icon: '🎂', title: 'Geburtstage', text: 'Trag unter Haus, „Mein Geburtstag“ deinen Geburtstag ein. Alle werden am Vortag und am Tag selbst erinnert, auf der Startseite siehst du alle Geburtstage mit Countdown, und an deinem Geburtstag regnet es Konfetti, wenn du die App öffnest. 🎉', act: 'bday-set', btn: 'Jetzt Geburtstag eintragen' },
       { icon: '🏆', title: 'Wochen-Champion', text: 'Für jede erledigte Aufgabe und jede rausgestellte Tonne gibt es einen Punkt. Auf der Startseite siehst du, wer diese Woche vorne liegt. Wer holt sich den Pokal?' },
