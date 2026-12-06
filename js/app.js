@@ -486,11 +486,15 @@ function androidInsets() {
   const cs = getComputedStyle(probe), envT = parseFloat(cs.paddingTop) || 0, envB = parseFloat(cs.paddingBottom) || 0;
   probe.remove();
   const portrait = innerHeight >= innerWidth;
-  // randlos: das Fenster ist (fast) so hoch wie der ganze Bildschirm
-  const edge = portrait && screen.height > 0 && innerHeight >= screen.height - 12;
-  root.style.setProperty('--safe-b', edge && envB < 1 ? '48px' : `env(safe-area-inset-bottom, 0px)`);
-  root.style.setProperty('--safe-t', edge && envT < 1 ? '28px' : `env(safe-area-inset-top, 0px)`);
-  root.classList.toggle('android-edge', edge && (envB < 1 || envT < 1));
+  // Wie viel vom Bildschirm fehlt dem Fenster? Normal: Statusleiste (≈ 24–32) + Navigationsleiste (≈ 48)
+  // → deutlich mehr als 36. Fehlt weniger, reicht das Fenster unten hinter die Navigationsleiste
+  // (z. B. Samsung Galaxy S21: nur die Statusleiste fehlt). Fehlt fast nichts, auch oben.
+  const missing = screen.height > 0 ? screen.height - innerHeight : 99;
+  const under = portrait && missing < 36;          // unten hinter der Navigationsleiste
+  const underTop = portrait && missing <= 12;      // auch oben hinter der Statusleiste
+  root.style.setProperty('--safe-b', under && envB < 1 ? '48px' : 'env(safe-area-inset-bottom, 0px)');
+  root.style.setProperty('--safe-t', underTop && envT < 1 ? '28px' : 'env(safe-area-inset-top, 0px)');
+  root.classList.toggle('android-edge', under && envB < 1);
 }
 addEventListener('resize', () => requestAnimationFrame(androidInsets));
 addEventListener('orientationchange', () => setTimeout(androidInsets, 300));
