@@ -2088,6 +2088,7 @@ const VIEWS = {
 
     return `${header(fmtLong(today()), `${greeting()}, ${esc(m?.name || '')} ${esc(m?.emoji || '👋')}`)}
       ${localBanner()}
+      ${pushSetupCard()}
       ${birthdayCard()}
       ${newsCard()}
       <div class="kpis">
@@ -5084,7 +5085,23 @@ function pushStatus() {
   if (Notification.permission === 'denied') return `<div class="banner">🔕 <span>Mitteilungen sind für diese App blockiert. So erlaubst du sie: ${permissionHelp()}</span></div>`;
   if (store?.mode !== 'cloud') return '<div class="banner">☁️ <span>Im lokalen Modus erinnert die App nur, solange sie geöffnet ist. Für echte Push-Mitteilungen bitte die Synchronisierung einrichten.</span></div>';
   if (!vapidKey()) return '<div class="banner">🛠️ <span>Der Push-Versand ist noch nicht eingerichtet (README → „Push“). Bis dahin erinnert die App, solange sie geöffnet ist.</span></div>';
-  return LS.get('pushActive') ? '<div class="banner" style="background:color-mix(in srgb,var(--success) 16%,transparent)">✅ <span>Push ist auf diesem Gerät aktiv – auch wenn die App geschlossen ist.</span></div>' : '';
+  return LS.get('pushActive') ? '<div class="banner" style="background:color-mix(in srgb,var(--success) 16%,transparent)">✅ <span>Push ist auf diesem Gerät aktiv – auch wenn die App geschlossen ist.</span></div>'
+    : `<div class="banner push-off">⚠️ <span><b>Auf diesem Gerät kommen noch keine Mitteilungen an.</b> Tippe auf „Jetzt aktivieren“ und erlaube die Mitteilungen.</span><button type="button" class="btn sm primary" data-act="push-setup">Jetzt aktivieren</button></div>`;
+}
+/** Soll die Startseite daran erinnern, dass auf diesem Gerät Push noch fehlt? */
+function pushMissing() {
+  if (store?.mode !== 'cloud' || !vapidKey() || !hasNotif() || !('PushManager' in window) || !state.me) return false;
+  if (isIOS() && !isStandalone()) return false; // im Safari-Tab gibt es keine Mitteilungen
+  if (!notifyPrefs().enabled || LS.get('pushActive')) return false;
+  return true;
+}
+function pushSetupCard() {
+  if (!pushMissing()) return '';
+  const blocked = Notification.permission === 'denied';
+  return `<button class="card push-setup-card" data-act="${blocked ? 'notify' : 'push-setup'}"><span class="bell">${I.bell}</span>
+    <span class="main"><b>Mitteilungen auf diesem Gerät noch nicht aktiv</b>
+      <span class="small muted">${blocked ? 'Sie sind blockiert. Tippe hier, um zu sehen, wie du sie erlaubst.' : 'Sonst verpasst du Nachrichten, Aufgaben und den Müll. Tippe hier, um sie einzuschalten.'}</span></span>
+    <span class="btn sm primary">${blocked ? 'Anleitung' : 'Jetzt aktivieren'}</span></button>`;
 }
 
 /** Android/Samsung: Energiesparen hält Mitteilungen zurück → Anleitung zum Freigeben */
@@ -5680,6 +5697,13 @@ const ACTIONS = {
   'bin-scope': (d) => { state.binScope = d.v; LS.set('binScope', d.v); renderNow(false); },
   'bin-view': (d) => { state.binView = d.v; LS.set('binView', d.v); renderNow(false); },
   notify: () => notifySheet(),
+  'push-setup': async (d, el) => {
+    if (el) el.disabled = true;
+    const ok = await savePushPrefs({ ...notifyPrefs(), enabled: true });
+    if (el) el.disabled = false;
+    if (ok) { sheets.forEach((x) => x.el.querySelector('.push-off') && x.close()); }
+    render();
+  },
   about: () => aboutSheet(),
   poke: (d) => poke(d.id),
   parcel: (d) => (d.id ? parcel(d.id) : parcelPicker()),
