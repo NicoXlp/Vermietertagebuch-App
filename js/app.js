@@ -2097,6 +2097,8 @@ const VIEWS = {
       }).join('')}</div>
       </div><div>
 
+      ${weekReviewCard()}
+
       ${championCard()}
 
       ${birthdayList()}
@@ -4763,6 +4765,32 @@ function loansHint() {
 function weekRange(offset = 0) {
   const mon = addDays(weekStart(today()), offset * 7);
   return { from: parseISO(mon).getTime(), to: parseISO(addDays(mon, 7)).getTime() };
+}
+/** Wochenrückblick dauerhaft auf der Startseite: diese Woche (ab Montag) und Vergleich zur Vorwoche */
+function weekStats(offset) {
+  const r = weekRange(offset), tasks = tasksRaw || state.tasks;
+  const sum = (o) => Object.values(o).reduce((a, b) => a + b, 0);
+  return {
+    tasks: sum(weekPoints({ tasks, bins: [], ...r })),
+    bins: sum(weekPoints({ tasks: [], bins: state.trash, ...r })),
+    posts: state.feed.filter((p) => (p.createdAt || 0) >= r.from && (p.createdAt || 0) < r.to).length,
+  };
+}
+function weekReviewCard() {
+  const now = weekStats(0), prev = weekStats(-1);
+  const mon = weekStart(today());
+  const trend = (a, b) => (a > b ? `<span class="wr-trend up">▲ ${a - b}</span>` : a < b ? `<span class="wr-trend down">▼ ${b - a}</span>` : '<span class="wr-trend">± 0</span>');
+  const tile = (ico, n, label, p) => `<div class="wr-tile"><div class="wr-ico">${ico}</div><div class="wr-n">${n}</div><div class="wr-l">${label}</div>${trend(n, p)}</div>`;
+  return `<h2 class="section-title">📊 Wochenrückblick</h2>
+    <div class="card wr-card">
+      <div class="small muted wr-head">Diese Woche · seit ${esc(fmt(mon, { weekday: 'long', day: 'numeric', month: 'short' }))}</div>
+      <div class="wr-tiles">
+        ${tile('✅', now.tasks, now.tasks === 1 ? 'Aufgabe' : 'Aufgaben', prev.tasks)}
+        ${tile('🗑️', now.bins, now.bins === 1 ? 'Tonne' : 'Tonnen', prev.bins)}
+        ${tile('📌', now.posts, now.posts === 1 ? 'Beitrag' : 'Beiträge', prev.posts)}
+      </div>
+      <div class="small muted wr-foot">Vorwoche: ${prev.tasks} ${prev.tasks === 1 ? 'Aufgabe' : 'Aufgaben'} · ${prev.bins} ${prev.bins === 1 ? 'Tonne' : 'Tonnen'} · ${prev.posts} ${prev.posts === 1 ? 'Beitrag' : 'Beiträge'}</div>
+    </div>`;
 }
 function championCard() {
   const pts = weekPoints({ tasks: tasksRaw || state.tasks, bins: state.trash, ...weekRange(0) });
