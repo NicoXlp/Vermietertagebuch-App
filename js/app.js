@@ -1332,6 +1332,17 @@ const partsOf = (t) => (Array.isArray(t.parts) ? t.parts : []);
 /** Wer muss noch mitmachen? Alle im Haus – außer wer am Fälligkeitstag abwesend ist */
 const partNeeded = (t) => { const ids = memberIds(); const here = ids.filter((id) => !awayOn(id, t.due || today())); return here.length ? here : ids; };
 const partMissing = (t) => partNeeded(t).filter((id) => !partsOf(t).includes(id));
+/** Übersicht im Aufgabenfenster: Fortschritt + jede Person mit Status */
+function partPanel(t) {
+  const need = partNeeded(t), done = need.filter((x) => partsOf(t).includes(x));
+  const order = [...done, ...need.filter((x) => !done.includes(x))];
+  return `<div class="part-panel">
+    <div class="pp-head"><b>👥 Für alle</b><span class="pp-count">${done.length} von ${need.length} fertig</span></div>
+    <div class="pp-bar"><i style="width:${need.length ? (done.length / need.length) * 100 : 0}%"></i></div>
+    <div class="pp-list">${order.map((id) => { const ok = done.includes(id); return `<div class="pp-person ${ok ? 'ok' : ''}">${avatar(id, 26)}<span class="pp-name">${nameHtml(id, id === state.me ? 'Du' : dn(id))}</span><span class="pp-state">${ok ? '✓ Erledigt' : 'Offen'}</span></div>`; }).join('')}</div>
+    <p class="small muted pp-hint">Die Aufgabe ist erledigt, sobald alle ihren Teil abgehakt haben.</p>
+  </div>`;
+}
 function partInfo(t) {
   if (!isPartTask(t) || t.done) return '';
   const need = partNeeded(t), done = need.filter((id) => partsOf(t).includes(id)).length;
@@ -3830,7 +3841,7 @@ function taskSheet(id, preset = {}) {
   openSheet({
     title: t ? 'Aufgabe bearbeiten' : preset.title || 'Neue Aufgabe',
     html: `<form id="f">
-      ${t && isPartTask(t) && !t.done ? `<div class="banner part-banner">👥 <span><b>Für alle:</b> erledigt, sobald jede:r den eigenen Teil abgehakt hat.<br>✓ ${partNeeded(t).filter((x) => partsOf(t).includes(x)).map((x) => esc(dn(x))).join(', ') || 'noch niemand'}<br>⏳ Noch offen: ${partMissing(t).map((x) => esc(dn(x))).join(', ') || 'niemand'}</span></div>` : ''}
+      ${t && isPartTask(t) && !t.done ? partPanel(t) : ''}
       <div class="field"><label for="t-title">Was ist zu tun?</label><input id="t-title" required maxlength="140" placeholder="z. B. Treppenhaus putzen" value="${esc(v.title)}" autofocus></div>
       <div class="field"><label for="t-notes">Notizen</label><textarea id="t-notes" maxlength="1000" placeholder="Details (optional)">${esc(v.notes)}</textarea></div>
       <div class="grid-2 who-due">
