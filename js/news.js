@@ -5,6 +5,17 @@
 // Bitte keine Browser-APIs hier verwenden.
 export const NEWS = [
   {
+    id: '2026-12-07-neu-termine',
+    date: '2026-12-07',
+    label: '✨ Neue Funktionen',
+    items: [
+      { icon: '📅', title: 'Neuer Reiter: Termine', text: 'In der Navigationsleiste gibt es jetzt den Reiter „Termine“ mit dem Kalender-Symbol. Dort tragt ihr gemeinsame Termine fürs Haus ein, zum Beispiel Hausversammlung, Handwerker oder Ablesung, und du kannst auch deine persönlichen Termine festhalten. Gemeinsame Termine sehen alle und bekommen beim Eintragen eine Mitteilung. Persönliche Termine siehst nur du.', act: 'tab', v: 'termine', btn: 'Zu den Terminen' },
+      { icon: '🗓️', title: 'Monatskalender und Übersicht', text: 'Im Kalender zeigen farbige Punkte, an welchen Tagen etwas ansteht: in der App-Farbe für gemeinsame, lila für persönliche Termine. Tippe auf einen Tag, um seine Termine zu sehen oder direkt einen neuen einzutragen. Darunter siehst du alles sortiert nach Heute, Morgen, Nächste 7 Tage und Später. Oben filterst du nach Alle, Gemeinsam oder Persönlich.' },
+      { icon: '⏰', title: 'Erinnerungen', text: 'Zu jedem Termin kannst du eine Erinnerung wählen: 15 Minuten vorher, 1 Stunde vorher oder am Vortag um 18 Uhr. Bei gemeinsamen Terminen werden alle erinnert, bei persönlichen nur du. Mit „Kalender“ übernimmst du einen Termin außerdem in deinen Handykalender. Die Mitteilungen zu Terminen kannst du unter Mitteilungen einzeln ausschalten.' },
+      { icon: '📌', title: 'Social Hub bleibt, wie er ist', text: 'Ereignisse aus dem Social Hub, wie der Grillabend mit Zu- und Absagen, bleiben weiterhin im Social Hub. Der Reiter „Termine“ ist für alles, was einfach im Kalender stehen soll.' },
+    ],
+  },
+  {
     id: '2026-12-06-neu-alltag-4',
     date: '2026-12-06',
     label: '✨ Neue Funktionen',

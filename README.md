@@ -38,6 +38,14 @@ Die gleiche Übersicht gibt es auch in der App unter **Haus → Über die App �
 - Tonnen als rausgestellt markieren, Reiter **„Erledigt“** mit allen rausgestellten Tonnen (ca. ein Jahr)
 - **Push-Erinnerungen** am Vorabend oder am Abholtag, mit Nachfassen und Knopf „✓ Rausgestellt“ direkt in der Mitteilung
 
+### 📅 Termine (eigener Reiter)
+- Eigener Reiter **„Termine“** in der Navigationsleiste für **gemeinsame** (alle sehen sie) und **persönliche** Termine (nur du)
+- Monatskalender mit farbigen Punkten (App-Farbe gemeinsam, lila persönlich); Tag antippen zeigt die Termine und trägt direkt einen neuen ein
+- Liste nach Heute, Morgen, Nächste 7 Tage, Später und Vergangen, Filter Alle / Gemeinsam / Persönlich
+- Ganztägig oder mit Beginn und Ende, Ort und Notizen; Export in den Handykalender (.ics)
+- Mitteilung an alle bei neuen gemeinsamen Terminen, **Erinnerung** 15 Min. oder 1 Std. vorher oder am Vortag um 18 Uhr
+- Ereignisse aus dem Social Hub bleiben im Social Hub
+
 ### 📌 Social Hub
 - Beiträge mit Text, **Fotos, Videos (bis 1 Minute) und GIFs**
 - **Umfragen** (auch Mehrfachauswahl) und **Ereignisse** mit Zu-/Absage und Kalender-Export
@@ -95,7 +103,7 @@ Die gleiche Übersicht gibt es auch in der App unter **Haus → Über die App �
 - Die zuständige Person setzt den Status (Offen, In Arbeit, Erledigt), die meldende Person bekommt Bescheid
 
 ### 🔔 Mitteilungen
-- Push-Mitteilungen auch bei geschlossener App: Aufgaben, Müll, Beiträge, Kommentare & Reaktionen, Privatnachrichten, Markierungen, Anstupsen, Einkaufslisten, Verleih, Pakete, Geburtstage, Wochenrückblick, Wünsche und „Neues“
+- Push-Mitteilungen auch bei geschlossener App: Aufgaben, Müll, Beiträge, Kommentare & Reaktionen, Privatnachrichten, Markierungen, Anstupsen, Termine, Einkaufslisten, Verleih, Pakete, Geburtstage, Wochenrückblick, Wünsche und „Neues“
 - **Standardmäßig an**; jede Art einzeln abschaltbar. Die Einstellungen werden je Profil gesichert und nach einer Neuinstallation übernommen
 - Ist ein Gerät nicht angemeldet, zeigt die Startseite „Mitteilungen auf diesem Gerät noch nicht aktiv · Jetzt aktivieren“
 - **Android/Samsung:** Anleitung unter Mitteilungen (Benachrichtigungen erlauben, Akku „Nicht eingeschränkt“, nicht in „Apps im Tiefschlaf“); alle Mitteilungen werden mit hoher Dringlichkeit verschickt
@@ -148,11 +156,11 @@ Damit alle dieselben Daten sehen:
 
 Der **Haus-Code** (z. B. `K7QXM-3PZ9A`) ist euer gemeinsamer Schlüssel – nur wer ihn kennt, sieht eure Daten.
 
-Gespeichert wird unter `households/{Haus-Code}/…` in diesen Sammlungen: `members`, `tasks`, `trash`, `feed`, `messages`, `feedback`, `shopping` (Einträge und private Listen), `loans`, `parcels`, `stickers`, `presence`, dazu `chunks`/`audio` (Medien), `subs`/`notifyPrefs` (Push) sowie `events` und `meta` für den Versand.
+Gespeichert wird unter `households/{Haus-Code}/…` in diesen Sammlungen: `members`, `tasks`, `trash`, `feed`, `messages`, `feedback`, `shopping` (Einträge und private Listen), `loans`, `parcels`, `appointments` (Termine), `stickers`, `presence`, dazu `chunks`/`audio` (Medien), `subs`/`notifyPrefs` (Push) sowie `events` und `meta` für den Versand.
 
 ## 4. Push-Mitteilungen (Müll-Erinnerungen, Neuigkeiten, Geburtstage …)
 
-Die Mitteilungen werden **alle 5 Minuten per GitHub Action** verschickt (`.github/workflows/reminders.yml`) – kein eigener Server und keine Kosten. Dieselbe Action räumt Fotos/Videos nach 4 Wochen auf, verschickt Geburtstags- und Verleih-Erinnerungen und sonntags den Wochenrückblick. Im Protokoll steht eine Übersicht der angemeldeten Gerätearten (ohne persönliche Daten).
+Die Mitteilungen werden **alle 5 Minuten per GitHub Action** verschickt (`.github/workflows/reminders.yml`) – kein eigener Server und keine Kosten. Dieselbe Action räumt Fotos/Videos nach 4 Wochen auf, verschickt Termin-, Geburtstags- und Verleih-Erinnerungen und sonntags den Wochenrückblick. Im Protokoll steht eine Übersicht der angemeldeten Gerätearten (ohne persönliche Daten).
 
 1. VAPID-Schlüssel erzeugen:
    ```bash
