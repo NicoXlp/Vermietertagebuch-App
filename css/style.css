@@ -2309,3 +2309,10 @@ button.pick-row { width: 100%; background: none; border: 0; font: inherit; color
 .dev-name { display: flex; align-items: center; gap: 8px; font-weight: 650; flex-wrap: wrap; }
 .dev-none { font-size: 12px; font-weight: 700; color: var(--danger); }
 .dev-row { margin: 4px 0 0 32px; }
+.samsung-card { padding: 14px; margin-bottom: 14px; border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent); }
+.sc-head { display: flex; gap: 12px; align-items: flex-start; }
+.sc-head .main { display: grid; gap: 4px; flex: 1; min-width: 0; }
+.sc-emo { font-size: 26px; line-height: 1; }
+.sc-btns { justify-content: flex-end; gap: 8px; margin-top: 12px; }
+.sc-steps { padding-left: 20px; line-height: 1.5; }
+.sc-steps li { margin-bottom: 6px; }
