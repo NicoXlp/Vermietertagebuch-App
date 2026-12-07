@@ -2321,3 +2321,14 @@ button.pick-row { width: 100%; background: none; border: 0; font: inherit; color
 .check.part { opacity: .75; }
 .list-item.task.my-part .title { color: var(--text-2, var(--text)); }
 .part-banner { margin-bottom: 12px; line-height: 1.5; }
+.part-panel { margin-bottom: 14px; padding: 12px 14px; border-radius: 16px; background: color-mix(in srgb, var(--text) 5%, transparent); }
+.pp-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.pp-count { font-size: 13px; font-weight: 700; color: var(--accent); }
+.pp-bar { height: 6px; border-radius: 3px; margin: 8px 0 6px; background: color-mix(in srgb, var(--text) 10%, transparent); overflow: hidden; }
+.pp-bar i { display: block; height: 100%; border-radius: 3px; background: var(--success); transition: width .4s; }
+.pp-person { display: flex; align-items: center; gap: 10px; padding: 7px 0; }
+.pp-person + .pp-person { border-top: 1px solid color-mix(in srgb, var(--text) 7%, transparent); }
+.pp-name { flex: 1; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pp-state { font-size: 12px; font-weight: 700; padding: 3px 9px; border-radius: 10px; background: color-mix(in srgb, var(--text) 8%, transparent); color: var(--text-3, var(--text)); }
+.pp-person.ok .pp-state { background: color-mix(in srgb, var(--success) 18%, transparent); color: var(--success); }
+.pp-hint { margin: 6px 0 0; }
