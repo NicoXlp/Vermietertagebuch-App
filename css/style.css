@@ -2302,3 +2302,5 @@ button.pick-row { width: 100%; background: none; border: 0; font: inherit; color
 .cal-day[data-act] { cursor: pointer; }
 @media (min-width: 700px) { .appt-cal .cal-day { aspect-ratio: auto; height: 58px; } }
 .cal-day.has:not(.today) { background: color-mix(in srgb, var(--text) 6%, transparent); }
+.diag-out { margin: 10px 4px 0; padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, var(--text) 6%, transparent); line-height: 1.45; }
+.diag-out code { font-size: 11px; word-break: break-all; }

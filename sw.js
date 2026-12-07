@@ -1,5 +1,5 @@
 // Service Worker: Offline-Cache + Push-Mitteilungen für die Müll-Erinnerungen
-const CACHE = 'vermietertagebuch-v215';
+const CACHE = 'vermietertagebuch-v216';
 const ASSETS = [
   './', './index.html', './css/style.css', './js/app.js', './js/store.js', './js/ics.js', './js/config.js', './js/trash-logic.js', './js/media.js', './js/compat.js', './js/news.js',
   './manifest.webmanifest', './icons/favicon-64.png', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png',
@@ -35,15 +35,13 @@ self.addEventListener('push', (e) => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch { d = { title: 'Vermietertagebuch', body: e.data?.text() }; }
   const actions = d.bin ? [{ action: 'done', title: '✓ Rausgestellt' }] : [];
-  e.waitUntil(self.registration.showNotification(d.title || 'Vermietertagebuch', {
-    body: d.body || '',
-    tag: d.tag,
-    renotify: !!d.tag,
-    icon: 'icons/icon-192.png',
-    badge: 'icons/icon-192.png',
-    data: { tab: d.tab || 'trash', bin: d.bin, date: d.date },
-    actions,
-  }));
+  const title = d.title || 'Vermietertagebuch';
+  const data = { tab: d.tab || 'trash', bin: d.bin, date: d.date };
+  const opts = { body: d.body || '', icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', data, actions, ...(d.tag ? { tag: d.tag, renotify: true } : {}) };
+  // Manche Android-/Samsung-Browser lehnen einzelne Optionen ab → dann ganz schlicht anzeigen,
+  // damit die Mitteilung auf keinen Fall verloren geht
+  e.waitUntil(self.registration.showNotification(title, opts)
+    .catch(() => self.registration.showNotification(title, { body: d.body || '', icon: 'icons/icon-192.png', data })));
 });
 
 // Klick auf die Mitteilung oder auf „✓ Rausgestellt“
