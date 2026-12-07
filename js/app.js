@@ -1351,7 +1351,7 @@ const taskAudience = (t) => (t?.private ? [t.createdBy, t.assignee].filter((x) =
 const openTasks = () => state.tasks.filter((t) => !t.done);
 const myOpenTasks = () => openTasks().filter((t) => t.assignee === state.me || (!t.assignee && !(isPartTask(t) && partsOf(t).includes(state.me))));
 /* ─── Aufgaben „für alle“: erst erledigt, wenn jede:r im Haus ihren/seinen Teil abgehakt hat ─── */
-const isPartTask = (t) => !!t && !t.assignee && !t.private && state.members.length > 1;
+const isPartTask = (t) => !!t && !t.assignee && !t.private && t.everyone !== false && state.members.length > 1;
 const partsOf = (t) => (Array.isArray(t.parts) ? t.parts : []);
 /** Wer muss noch mitmachen? Alle im Haus – außer wer am Fälligkeitstag abwesend ist */
 const partNeeded = (t) => { const ids = memberIds(); const here = ids.filter((id) => !awayOn(id, t.due || today())); return here.length ? here : ids; };
@@ -3854,7 +3854,7 @@ function fbListSheet() {
 /* ═══════════════════════════════════════════════════════════════════════════
    Sheets: Aufgaben
    ═══════════════════════════════════════════════════════════════════════════ */
-function memberOptions(selected, allLabel = '👥 Alle (jede:r erledigt den eigenen Teil)') {
+function memberOptions(selected, allLabel = '👥 Alle') {
   return `<option value="">${allLabel}</option>${membersSorted().map((m) => `<option value="${m.id}" ${m.id === selected ? 'selected' : ''}>${esc(m.emoji || '')} ${esc(dn(m.id))}${m.id === state.me ? ' (du)' : ''}</option>`).join('')}`;
 }
 
@@ -3872,6 +3872,9 @@ function taskSheet(id, preset = {}) {
         <div class="field"><label for="t-who">Zuständig</label><select id="t-who">${memberOptions(v.assignee)}</select></div>
         <div class="field"><label for="t-due">Fällig am</label><input id="t-due" type="date" value="${esc(v.due || '')}"></div>
       </div>
+      <div class="field" id="ev-wrap" ${v.assignee ? 'hidden' : ''}><span class="label">Wie wird es erledigt?</span>
+        ${segmented([['parts', '👥 Jede:r ihren/seinen Teil'], ['one', '🙋 Eine:r für alle']], v.everyone === false ? 'one' : 'parts', 'noop')}
+        <p class="small muted ev-hint" style="margin:6px 4px 0">${v.everyone === false ? 'Erledigt, sobald eine Person sie abhakt (wer gerade Zeit hat).' : 'Erledigt erst, wenn alle im Haus ihren Teil abgehakt haben, z. B. Haus wischen.'}</p></div>
       <div class="field"><label for="t-rep">Wiederholen</label><select id="t-rep">${Object.entries(REPEAT).map(([k, l]) => `<option value="${k}" ${v.repeat === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
       <div id="rot-wrap" ${v.repeat === 'none' ? 'hidden' : ''}>${toggle('t-rot', '🔄 Reihum weitergeben (nach jedem Erledigen ist die nächste Person dran)', v.rotate)}</div>
       ${toggle('t-imp', '⭐ Wichtig', v.important)}
@@ -3885,7 +3888,15 @@ function taskSheet(id, preset = {}) {
     </form>`,
     onMount: (api) => {
       const f = $('#f', api.el);
-      $('#t-who', f).addEventListener('change', (e) => { $('#priv-wrap', f).hidden = !e.target.value || e.target.value === state.me; });
+      let everyone = v.everyone !== false;
+      $('#t-who', f).addEventListener('change', (e) => { $('#priv-wrap', f).hidden = !e.target.value || e.target.value === state.me; $('#ev-wrap', f).hidden = !!e.target.value; });
+      $('#ev-wrap', f).addEventListener('click', (e) => {
+        const b = e.target.closest('.seg [data-v]');
+        if (!b) return;
+        e.preventDefault(); // Knopf im Formular – darf es nicht abschicken
+        everyone = b.dataset.v === 'parts';
+        $('.ev-hint', f).textContent = everyone ? 'Erledigt erst, wenn alle im Haus ihren Teil abgehakt haben, z. B. Haus wischen.' : 'Erledigt, sobald eine Person sie abhakt (wer gerade Zeit hat).';
+      });
       $('#t-rep', f).onchange = (e) => { $('#rot-wrap', f).hidden = e.target.value === 'none'; };
       f.onsubmit = (e) => {
         e.preventDefault();
@@ -3898,6 +3909,7 @@ function taskSheet(id, preset = {}) {
           rotate: $('#t-rep', f).value !== 'none' && $('#t-rot', f).checked,
           important: $('#t-imp', f).checked,
           private: !!($('#t-who', f).value && $('#t-who', f).value !== state.me && $('#t-priv', f).checked),
+          everyone: $('#t-who', f).value ? null : everyone,
         };
         if (!data.title) return;
         if (data.repeat !== 'none' && !data.due) data.due = today();
