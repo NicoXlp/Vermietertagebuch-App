@@ -106,6 +106,20 @@ async function dailyJobs(house) {
     ev(`loan-${l.id}`, { pref: 'loan', title: `🔁 Erinnerung: ${l.item}`, body: `Gehört ${name(l.owner)} und ist schon über eine Woche bei dir. Zeit zum Zurückgeben?`, to: [l.borrower], tab: 'house' });
     if (!DRY) await house.collection('loans').doc(l.id).update({ reminded: true });
   }
+  // 📅 Termine: Erinnerung 15 Min./1 Std. vorher oder am Vortag um 18 Uhr (ganztägig: Beginn 9 Uhr)
+  const appts = await load(house, 'appointments');
+  const OFF = { '15m': 15 * 60e3, '1h': 3600e3 };
+  for (const a of appts) {
+    if (!a.remind || a.reminded || !/^\d{4}-\d{2}-\d{2}$/.test(a.date || '')) continue;
+    const [hh, mm] = (/^\d{2}:\d{2}$/.test(a.time || '') ? a.time : '09:00').split(':').map(Number);
+    const start = berlinMs(a.date) + (hh * 60 + mm) * 60e3;
+    const at = a.remind === '1d' ? berlinMs(addDays(a.date, -1)) + 18 * 3600e3 : start - (OFF[a.remind] || 0);
+    if (Date.now() < at || Date.now() > start) continue;
+    const to = a.shared ? null : (Array.isArray(a.members) && a.members.length ? a.members : [a.by]);
+    const when = a.remind === '1d' ? `Morgen${a.time ? ` um ${a.time} Uhr` : ''}` : a.time ? `Heute um ${a.time} Uhr` : 'Heute';
+    ev(`appt-${a.id}-${a.date}-${a.time || ''}-${a.remind}`, { pref: 'appointment', title: `⏰ Erinnerung: ${a.title || 'Termin'}`, body: `${when}${a.location ? ` · ${a.location}` : ''}`, to, tab: 'termine' });
+    if (!DRY) await house.collection('appointments').doc(a.id).update({ reminded: true });
+  }
   // 📊 Wochenrückblick: sonntags ab 18 Uhr an alle
   if (new Date(date + 'T12:00:00Z').getUTCDay() === 0 && hour >= 18) {
     const mon = weekStart(date), from = berlinMs(mon), to = berlinMs(addDays(mon, 7));

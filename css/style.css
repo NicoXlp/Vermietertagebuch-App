@@ -2285,3 +2285,19 @@ button.pick-row { width: 100%; background: none; border: 0; font: inherit; color
 .banner.push-off .btn { margin-left: auto; }
 
 @media (max-width: 480px) { .push-setup-card { flex-wrap: wrap; } .push-setup-card .main { flex: 1 1 calc(100% - 56px); } .push-setup-card .btn { flex: 1 1 100%; justify-content: center; } }
+
+/* ─── Termine ─────────────────────────────────────────────────────────────── */
+.appt-new { margin: 12px 0; }
+.appt-item .appt-date { flex: none; }
+.appt-item .appt-date .m { background: var(--accent-btn, var(--accent)); }
+.appt-item.mine .appt-date .m { background: #b06cff; }
+.appt-tag { display: inline-block; margin-top: 4px; padding: 2px 8px; border-radius: 10px; font-size: 11px; font-weight: 700; }
+.appt-tag.sh { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); }
+.appt-tag.pr { background: color-mix(in srgb, #b06cff 16%, transparent); color: #b06cff; }
+.appt-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; margin-top: 10px; }
+.appt-legend i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--c); margin-right: 4px; vertical-align: 1px; }
+.appt-past { opacity: .75; }
+.appt-view p { margin: 0 0 10px; }
+.cal-day[data-act] { cursor: pointer; }
+@media (min-width: 700px) { .appt-cal .cal-day { aspect-ratio: auto; height: 58px; } }
+.cal-day.has:not(.today) { background: color-mix(in srgb, var(--text) 6%, transparent); }
