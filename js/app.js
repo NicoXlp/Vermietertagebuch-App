@@ -2097,7 +2097,7 @@ const VIEWS = {
 
     return `${header(fmtLong(today()), `${greeting()}, ${esc(m?.name || '')} ${esc(m?.emoji || '👋')}`)}
       ${localBanner()}
-      ${pushSetupCard()}
+      ${samsungChromeCard() || pushSetupCard()}
       ${birthdayCard()}
       ${newsCard()}
       <div class="kpis">
@@ -5283,6 +5283,9 @@ function deviceOverview() {
 
 function pushStatus() {
   const { os, b } = browserInfo();
+  if (isSamsungInternet()) {
+    return `<div class="banner">🌐 <span><b>Tipp für Samsung:</b> In Samsung Internet kommen Mitteilungen oft verspätet oder gar nicht an. Nutze die App am besten in <b>Chrome</b>.</span><button type="button" class="btn sm primary" data-act="samsung-chrome">So geht's</button></div>`;
+  }
   if (os === 'Android' && b === 'Opera') {
     return `<div class="banner">🧭 <span><b>Tipp für Opera:</b> Push-Mitteilungen funktionieren in Opera auf Android oft nicht zuverlässig. Am besten den Einladungslink in <b>Chrome</b> öffnen und die App dort installieren (⋮ → „App installieren“).</span></div>`;
   }
@@ -5310,6 +5313,37 @@ function pushSetupCard() {
     <span class="main"><b>Mitteilungen auf diesem Gerät noch nicht aktiv</b>
       <span class="small muted">${blocked ? 'Sie sind blockiert. Tippe hier, um zu sehen, wie du sie erlaubst.' : 'Sonst verpasst du Nachrichten, Aufgaben und den Müll. Tippe hier, um sie einzuschalten.'}</span></span>
     <span class="btn sm primary">${blocked ? 'Anleitung' : 'Jetzt aktivieren'}</span></button>`;
+}
+
+/* ─── Samsung Internet → Chrome empfehlen (Mitteilungen dort zuverlässiger) ─── */
+const isSamsungInternet = () => /SamsungBrowser/i.test(navigator.userAgent) && /Android/i.test(navigator.userAgent);
+/** Öffnet die App (mit Haus-Code) direkt in Chrome */
+const chromeIntent = () => { const u = new URL(inviteLink()); return `intent://${u.host}${u.pathname}${u.search}#Intent;scheme=https;package=com.android.chrome;end`; };
+function samsungChromeCard() {
+  if (!isSamsungInternet() || Date.now() < (LS.get('samsungHintUntil') || 0)) return '';
+  return `<div class="card samsung-card">
+    <div class="sc-head"><span class="sc-emo" aria-hidden="true">🌐</span><span class="main"><b>Für zuverlässige Mitteilungen bitte Chrome verwenden</b>
+      <span class="small muted">Du nutzt gerade Samsung Internet. Dort kommen Mitteilungen oft verspätet oder gar nicht an. In Chrome klappt es zuverlässig.</span></span></div>
+    <div class="row sc-btns"><button class="btn sm" data-act="samsung-later">Später</button><button class="btn sm primary" data-act="samsung-chrome">So geht's</button></div>
+  </div>`;
+}
+function samsungChromeSheet() {
+  openSheet({
+    title: '🌐 App in Chrome nutzen',
+    html: `<p style="margin-top:0">Auf Samsung-Handys kommen Mitteilungen über <b>Chrome</b> viel zuverlässiger an als über Samsung Internet. So wechselst du, deine Daten bleiben alle erhalten:</p>
+      <ol class="small sc-steps">
+        <li>Tippe unten auf <b>„In Chrome öffnen“</b>. Die App öffnet sich direkt in eurem Haus.</li>
+        <li>Wähle dort dein Profil (falls du eine PIN hast, gib sie ein).</li>
+        <li>In Chrome: <b>⋮ → „App installieren“</b> bzw. „Zum Startbildschirm hinzufügen“.</li>
+        <li>Die neue App vom Startbildschirm öffnen und <b>Mitteilungen erlauben</b>. Unter Haus → Mitteilungen → <b>Test</b> kannst du prüfen, ob alles ankommt.</li>
+        <li>Die alte App aus Samsung Internet vom Startbildschirm <b>entfernen</b>, damit du nicht zwei Versionen hast.</li>
+      </ol>
+      <p class="small muted">Kein Chrome auf dem Handy? Im Galaxy Store oder Play Store „Google Chrome“ installieren. Klappt das Öffnen nicht, kopiere den Link und füge ihn in Chrome ein.</p>
+      <div class="sheet-actions"><button class="btn" id="sc-copy">${I.copy}Link kopieren</button><a class="btn primary" href="${esc(chromeIntent())}">In Chrome öffnen</a></div>`,
+    onMount: (api) => {
+      $('#sc-copy', api.el).onclick = async () => { try { await navigator.clipboard.writeText(inviteLink()); toast('🔗 Link kopiert, jetzt in Chrome einfügen'); } catch { prompt('Link für Chrome:', inviteLink()); } };
+    },
+  });
 }
 
 /** Android/Samsung: Energiesparen hält Mitteilungen zurück → Anleitung zum Freigeben */
@@ -5946,6 +5980,8 @@ const ACTIONS = {
   'bin-scope': (d) => { state.binScope = d.v; LS.set('binScope', d.v); renderNow(false); },
   'bin-view': (d) => { state.binView = d.v; LS.set('binView', d.v); renderNow(false); },
   notify: () => notifySheet(),
+  'samsung-chrome': () => samsungChromeSheet(),
+  'samsung-later': () => { LS.set('samsungHintUntil', Date.now() + 3 * 864e5); renderNow(false); },
   'push-setup': async (d, el) => {
     if (el) el.disabled = true;
     const ok = await savePushPrefs({ ...notifyPrefs(), enabled: true });
