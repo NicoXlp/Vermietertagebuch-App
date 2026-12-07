@@ -2186,8 +2186,6 @@ const VIEWS = {
     const soon = nextDate && daysBetween(today(), nextDate) <= 1;
     const events = upcomingEvents().slice(0, 3);
     const polls = openPollsForMe().slice(0, 2);
-    // Startseite: immer nur der neueste Beitrag (unabhängig vom Anheften)
-    const posts = state.feed.filter((p) => p.type === 'post' || p.type === 'voice').sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)).slice(0, 1);
     const people = membersSorted();
     const maxLoad = Math.max(1, ...people.map((p) => openTasks().filter((t) => t.assignee === p.id).length));
 
@@ -2254,9 +2252,6 @@ const VIEWS = {
       ${birthdayList()}
 
       ${polls.length ? `<h2 class="section-title">Deine Stimme fehlt <button class="link" data-act="goto-feed" data-v="poll">Umfragen</button></h2>${polls.map((p) => postCard(p, true)).join('')}` : ''}
-
-      <h2 class="section-title">Social Hub <button class="link" data-act="tab" data-v="board">Alle</button></h2>
-      ${posts.length ? posts.map((p) => postCard(p)).join('') : `<button class="card compose-prompt" data-act="compose" data-v="post">${avatar(state.me, 36)}<span class="fake-input">Schreib etwas an alle …</span></button>`}
 
       ${fbTile()}
       </div></div>`;
