@@ -16,6 +16,15 @@ export const NEWS = [
     ],
   },
   {
+    id: '2026-12-07-fixes',
+    date: '2026-12-07',
+    label: '🛠️ Bug-Fixes',
+    items: [
+      { icon: '🔍', title: 'Linse in der Navigationsleiste', text: 'Wenn du die Linse in der Navigationsleiste ein Stück gezogen und auf demselben Reiter wieder losgelassen hast, blieb sie manchmal halb zwischen zwei Symbolen stehen. Jetzt rastet sie nach jedem Ziehen wieder sauber auf ihrem Reiter ein.' },
+      { icon: '📅', title: 'Termine auf der Startseite', text: 'Deine nächsten Termine siehst du jetzt immer auf der Startseite direkt unter „Deine Aufgaben“, gemeinsame und persönliche. Mit „Mehr anzeigen“ siehst du weitere, und über „Kalender“ kommst du direkt zum Reiter Termine.', act: 'tab', v: 'home', btn: 'Zur Übersicht' },
+    ],
+  },
+  {
     id: '2026-12-06-neu-alltag-4',
     date: '2026-12-06',
     label: '✨ Neue Funktionen',
