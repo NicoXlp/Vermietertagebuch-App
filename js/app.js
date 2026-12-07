@@ -5257,6 +5257,30 @@ async function pushDiagnose() {
   ].join('');
 }
 
+/** Nur für den Gründer: welche Geräte sind je Person beim Server für Mitteilungen angemeldet? */
+function uaKind(ua = '') {
+  const os = /iPhone|iPad|Macintosh.*Mobile/.test(ua) ? 'iPhone/iPad' : /Android/.test(ua) ? 'Android' : /Windows/.test(ua) ? 'Windows-PC' : /Mac/.test(ua) ? 'Mac' : 'Gerät';
+  const model = (ua.match(/Android [\d.]+; ([^;)]+)/) || [])[1];
+  const b = /SamsungBrowser/.test(ua) ? 'Samsung Internet' : /EdgA?\//.test(ua) ? 'Edge' : /Firefox|FxiOS/.test(ua) ? 'Firefox' : /CriOS|Chrome\//.test(ua) ? 'Chrome' : 'Safari';
+  return `${os}${model && model !== 'K' ? ` (${model.trim()})` : ''} · ${b}`;
+}
+function deviceOverview() {
+  return new Promise((resolve) => {
+    let done = false, un = null;
+    const fin = (html) => { if (done) return; done = true; try { un?.(); } catch { /* egal */ } resolve(html); };
+    setTimeout(() => fin('<p class="small muted">Konnte die Geräte gerade nicht laden.</p>'), 8000);
+    un = store.subscribe('subs', (list, meta) => {
+      if (meta?.fromCache && !list.length) return;
+      const ago = (t) => { const d = Math.floor((Date.now() - (t || 0)) / 864e5); return d <= 0 ? 'heute' : d === 1 ? 'gestern' : `vor ${d} Tagen`; };
+      fin(state.members.map((m) => {
+        const subs = list.filter((x) => x.memberId === m.id);
+        return `<div class="dev-person"><div class="dev-name">${avatar(m.id, 24)} ${nameHtml(m.id, dn(m.id))} ${subs.length ? '' : '<span class="dev-none">kein Gerät angemeldet</span>'}</div>
+          ${subs.map((x) => `<div class="small muted dev-row">${x.prefs?.enabled === false ? '🔕' : '🔔'} ${esc(uaKind(x.device))} · zuletzt ${ago(x.updatedAt)}</div>`).join('')}</div>`;
+      }).join(''));
+    });
+  });
+}
+
 function pushStatus() {
   const { os, b } = browserInfo();
   if (os === 'Android' && b === 'Opera') {
@@ -5339,6 +5363,7 @@ function notifySheet() {
         ${toggle('n-follow', '⏰ Nachfassen, wenn noch niemand „rausgestellt“ bestätigt hat', pr.followUp)}
         <div class="field" id="n-fh-wrap" ${pr.followUp ? '' : 'hidden'}><label for="n-fh">Nachfassen um</label><select id="n-fh">${hours(pr.followHour, 6, 23)}</select></div>
         <details class="diag"><summary>🔧 Technische Details (bei Problemen)</summary><div id="n-diag" class="small"></div></details>
+        ${isFounder(state.me) && store?.mode === 'cloud' ? '<details class="diag" id="n-devs"><summary>📋 Angemeldete Geräte im Haus (nur für dich)</summary><div class="small" id="n-devs-list">⏳ Lade …</div></details>' : ''}
         <p class="small diag-out" id="n-test-out" hidden></p>
         <div class="sheet-actions">
           <button type="button" class="btn" id="n-test">${I.bell}Test</button>
@@ -5360,6 +5385,7 @@ function notifySheet() {
       });
       $('#n-follow', f).onchange = (e) => { $('#n-fh-wrap', f).hidden = !e.target.checked; };
       pushDiagnose().then((h) => { const d = $('#n-diag', f); if (d) d.innerHTML = h; });
+      $('#n-devs', f)?.addEventListener('toggle', (e) => { if (e.target.open) deviceOverview().then((h) => { const d = $('#n-devs-list', f); if (d) d.innerHTML = h; }); });
       $('#n-test', f).onclick = async () => {
         if (!hasNotif()) return toast('Mitteilungen werden hier nicht unterstützt');
         if ((await Notification.requestPermission()) !== 'granted') return toast('🔕 Mitteilungen wurden nicht erlaubt');
