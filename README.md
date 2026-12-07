@@ -28,7 +28,7 @@ Die gleiche Übersicht gibt es auch in der App unter **Haus → Über die App �
 
 ### ✅ Aufgaben
 - Aufgaben eintragen, zuweisen, wiederholen (täglich, wöchentlich, monatlich) und reihum weitergeben
-- **Aufgaben für alle:** beim Anlegen wählbar, ob **„👥 Jede:r ihren/seinen Teil“** (z. B. Haus wischen: erst erledigt, wenn alle ihren Teil abgehakt haben; Fortschritt „👥 2/5“, wer noch fehlt im Aufgabenfenster, Mitteilung an die Fehlenden und an alle, sobald alles erledigt ist; Abwesende zählen nicht mit, Punkte je erledigtem Teil) oder **„🙋 Eine:r für alle“** (erledigt, sobald eine Person abhakt)
+- **Aufgaben für alle:** beim Anlegen wählbar, ob **„👥 Alle ihren Teil“** (z. B. Haus wischen: erst erledigt, wenn alle ihren Teil abgehakt haben; Fortschritt „👥 2/5“, wer noch fehlt im Aufgabenfenster, Mitteilung an die Fehlenden und an alle, sobald alles erledigt ist; Abwesende zählen nicht mit, Punkte je erledigtem Teil) oder **„🙋 Eine:r für alle“** (erledigt, sobald eine Person abhakt)
 - Übersicht pro Person: überfällig, heute, demnächst
 - Private Aufgaben direkt aus dem Privatchat zuteilen
 - Wer im Urlaub ist, wird beim Weitergeben reihum automatisch übersprungen

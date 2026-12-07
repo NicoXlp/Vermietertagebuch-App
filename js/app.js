@@ -1034,6 +1034,16 @@ function settleSegs(root = document) {
   };
   document.addEventListener('pointerup', (e) => end(e, false));
   document.addEventListener('pointercancel', (e) => end(e, true));
+  // Auswahl ohne eigene Aktion (z. B. in Formularen): beim Antippen die Linse zum Knopf bewegen
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('.seg button[data-act="noop"]');
+    if (!b) return;
+    e.preventDefault(); // im Formular nicht abschicken
+    const seg = b.parentElement, btns = $$('button', seg), i = btns.indexOf(b);
+    seg.style.setProperty('--i', i);
+    seg.dataset.i = i;
+    btns.forEach((x) => { x.classList.toggle('on', x === b); x.setAttribute('aria-selected', x === b); });
+  }, true);
 })();
 
 const toggle = (id, label, checked) => `<label class="toggle-row" for="${id}"><span>${label}</span><span class="switch"><input type="checkbox" id="${id}" ${checked ? 'checked' : ''}><span></span></span></label>`;
@@ -3873,7 +3883,7 @@ function taskSheet(id, preset = {}) {
         <div class="field"><label for="t-due">Fällig am</label><input id="t-due" type="date" value="${esc(v.due || '')}"></div>
       </div>
       <div class="field" id="ev-wrap" ${v.assignee ? 'hidden' : ''}><span class="label">Wie wird es erledigt?</span>
-        ${segmented([['parts', '👥 Jede:r ihren/seinen Teil'], ['one', '🙋 Eine:r für alle']], v.everyone === false ? 'one' : 'parts', 'noop')}
+        ${segmented([['parts', '👥 Alle ihren Teil'], ['one', '🙋 Eine:r für alle']], v.everyone === false ? 'one' : 'parts', 'noop')}
         <p class="small muted ev-hint" style="margin:6px 4px 0">${v.everyone === false ? 'Erledigt, sobald eine Person sie abhakt (wer gerade Zeit hat).' : 'Erledigt erst, wenn alle im Haus ihren Teil abgehakt haben, z. B. Haus wischen.'}</p></div>
       <div class="field"><label for="t-rep">Wiederholen</label><select id="t-rep">${Object.entries(REPEAT).map(([k, l]) => `<option value="${k}" ${v.repeat === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
       <div id="rot-wrap" ${v.repeat === 'none' ? 'hidden' : ''}>${toggle('t-rot', '🔄 Reihum weitergeben (nach jedem Erledigen ist die nächste Person dran)', v.rotate)}</div>
