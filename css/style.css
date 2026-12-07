@@ -2334,4 +2334,4 @@ button.pick-row { width: 100%; background: none; border: 0; font: inherit; color
 .pp-person.ok .pp-state { background: color-mix(in srgb, var(--success) 18%, transparent); color: var(--success); }
 .pp-hint { margin: 6px 0 0; }
 #ev-wrap .seg button { padding: 9px 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.home-ev-hint { margin: -6px 4px 10px; line-height: 1.4; }
+.home-ev-hint { margin: -8px 4px 10px; line-height: 1.25; }
