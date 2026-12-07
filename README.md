@@ -23,7 +23,7 @@ Die gleiche Übersicht gibt es auch in der App unter **Haus → Über die App �
 - Begrüßung, Kennzahlen (für dich offen, heute fällig, überfällig) und „Neues“ zur App
 - Hinweise oben, wenn es etwas Besonderes gibt: Geburtstag heute/morgen, Mitteilungen auf diesem Gerät noch nicht aktiv
 - **Nächste Abholung**, **deine Aufgaben**, **📅 nächste Termine**, **🎉 Ereignisse** (Feiern), **📦 Pakete im Haus**, **Einkaufsliste** (plus private Listen), **🔁 Verliehen**, „Wer hat was zu tun?“
-- **📊 Wochenrückblick**, **🏆 Wochen-Champion**, **🎂 Geburtstage mit Countdown**, offene Umfragen, Wünsche & Anregungen (Beiträge aus dem Social Hub stehen nur im Social Hub)
+- **📊 Wochenrückblick**, **🏆 Wochen-Champion**, **🎂 Geburtstage mit Countdown**, Wünsche & Anregungen (Beiträge und Umfragen stehen nur im Social Hub)
 - Auf iPad, Tablet und PC zweispaltig
 
 ### ✅ Aufgaben

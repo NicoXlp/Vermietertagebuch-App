@@ -2185,7 +2185,6 @@ const VIEWS = {
     const nextGroup = nextDate ? next.filter((p) => p.date === nextDate) : [];
     const soon = nextDate && daysBetween(today(), nextDate) <= 1;
     const events = upcomingEvents().slice(0, 3);
-    const polls = openPollsForMe().slice(0, 2);
     const people = membersSorted();
     const maxLoad = Math.max(1, ...people.map((p) => openTasks().filter((t) => t.assignee === p.id).length));
 
@@ -2250,8 +2249,6 @@ const VIEWS = {
       ${championCard()}
 
       ${birthdayList()}
-
-      ${polls.length ? `<h2 class="section-title">Deine Stimme fehlt <button class="link" data-act="goto-feed" data-v="poll">Umfragen</button></h2>${polls.map((p) => postCard(p, true)).join('')}` : ''}
 
       ${fbTile()}
       </div></div>`;
