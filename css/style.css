@@ -1975,20 +1975,21 @@ html.xmas .profile-photo .av::before, html.xmas .profile-view .av::before { disp
   position: absolute; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%); width: 46px; height: 40px; padding: 0; border: 0; background: none;
   cursor: pointer; -webkit-tap-highlight-color: transparent; z-index: 2;
 }
-.xegg .xg-tree { position: absolute; left: 2px; bottom: 0; font-size: 30px; line-height: 1; transform-origin: 50% 100%; filter: drop-shadow(0 2px 3px rgba(0,0,0,.3)); }
+.xegg .xg-tree { position: absolute; left: 2px; bottom: 0; font-size: 30px; line-height: 1; transform-origin: 50% 100%; text-shadow: 0 2px 3px rgba(0,0,0,.25); }
 .xegg .xg-santa {
   position: absolute; right: 0; bottom: 1px; font-size: 17px; line-height: 1; transform-origin: 50% 100%;
   animation: xgPeek 6s ease-in-out infinite; /* lugt ab und zu hinter dem Baum hervor */
+  will-change: transform;
 }
 @keyframes xgPeek { 0%, 70%, 100% { transform: translateX(-6px) rotate(0); } 78%, 90% { transform: translateX(2px) rotate(8deg); } 84% { transform: translateX(2px) rotate(-6deg); } }
-.xegg.play .xg-tree { animation: xgJiggle .5s ease-in-out 2; }
+.xegg.play .xg-tree { animation: xgJiggle .5s ease-in-out 2; will-change: transform; }
 .xegg.play .xg-santa { opacity: 0; animation: none; }
 @keyframes xgJiggle { 25% { transform: rotate(-9deg) scale(1.08); } 75% { transform: rotate(9deg) scale(1.08); } }
 .xegg:active .xg-tree { transform: scale(.9); }
 
-.xg-fx { position: fixed; left: var(--x); top: var(--y); z-index: 300; pointer-events: none; }
+.xg-fx { position: fixed; left: var(--x); top: var(--y); z-index: 300; pointer-events: none; contain: layout style; }
 .xg-fx > * { position: absolute; left: 0; top: 0; }
-.xg-hop { font-size: 34px; transform: translate(-50%, -50%); animation: xgHop 2.6s cubic-bezier(.3, 1.3, .5, 1) forwards; filter: drop-shadow(0 3px 4px rgba(0,0,0,.35)); }
+.xg-hop { font-size: 34px; transform: translate(-50%, -50%); animation: xgHop 2.6s cubic-bezier(.3, 1.3, .5, 1) forwards; will-change: transform, opacity; backface-visibility: hidden; }
 @keyframes xgHop {
   0% { transform: translate(-50%, -40%) scale(.4); opacity: 0; }
   15% { transform: translate(-50%, -190%) scale(1.1); opacity: 1; }
@@ -1998,14 +1999,14 @@ html.xmas .profile-photo .av::before, html.xmas .profile-view .av::before { disp
   80% { transform: translate(-50%, -150%) rotate(0); opacity: 1; }
   100% { transform: translate(-50%, -40%) scale(.4); opacity: 0; }
 }
-.xg-bit { font-size: 18px; opacity: 0; transform: translate(-50%, -50%); animation: xgBit 1.5s var(--d, 0s) cubic-bezier(.15, .8, .3, 1) forwards; }
+.xg-bit { font-size: 18px; opacity: 0; transform: translate(-50%, -50%); animation: xgBit 1.5s var(--d, 0s) cubic-bezier(.15, .8, .3, 1) forwards; will-change: transform, opacity; backface-visibility: hidden; }
 @keyframes xgBit {
   0% { opacity: 0; transform: translate(-50%, -50%) scale(.3); }
   15% { opacity: 1; }
   70% { opacity: 1; }
   100% { opacity: 0; transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy) + 40px)) rotate(var(--rot)) scale(1); }
 }
-.xg-fx.out { transition: opacity .45s ease; opacity: 0; }
+.xg-fx.out { transition: opacity .45s ease; opacity: 0; will-change: opacity; }
 /* „Bewegung reduzieren“: nur kurz der Weihnachtsmann, ohne Herumfliegen */
 .xg-fx.calm .xg-bit { display: none; }
 .xg-fx.calm .xg-hop { animation-duration: 1.4s; }
