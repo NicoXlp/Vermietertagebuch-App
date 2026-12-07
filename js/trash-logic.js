@@ -51,7 +51,7 @@ export function weekPoints({ tasks = [], bins = [], from, to }) {
   const pts = {};
   const add = (id, at) => { if (id && at >= from && at < to) pts[id] = (pts[id] || 0) + 1; };
   for (const t of tasks) {
-    if (t.done) add(t.doneBy, t.doneAt || 0);
+    if (t.done && !t.doneByAll) add(t.doneBy, t.doneAt || 0); // „für alle“: Punkte gibt es je erledigtem Teil (history)
     for (const h of t.history || []) add(h.by, h.at || 0);
   }
   for (const b of bins) for (const date of Object.keys(b.done || {})) { const d = doneInfo(b, date); if (d) add(d.by, d.at || 0); }

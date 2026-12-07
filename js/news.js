@@ -5,6 +5,14 @@
 // Bitte keine Browser-APIs hier verwenden.
 export const NEWS = [
   {
+    id: '2026-12-07-fixes-2',
+    date: '2026-12-07',
+    label: '🛠️ Bug-Fixes',
+    items: [
+      { icon: '👥', title: 'Aufgaben für alle', text: 'Aufgaben, die für alle im Haus gelten, zum Beispiel Haus wischen, sind jetzt erst erledigt, wenn jede:r den eigenen Teil abgehakt hat. Tippe einfach wie gewohnt auf den Haken, dann ist dein Teil erledigt. An der Aufgabe siehst du, wie viele schon fertig sind, zum Beispiel 👥 2/5, und beim Antippen der Aufgabe, wer noch fehlt. Wer noch offen ist, bekommt eine kurze Mitteilung, und wenn alle fertig sind, gibt es eine Mitteilung an alle. Wiederkehrende Aufgaben springen erst dann auf den nächsten Termin. Wer gerade abwesend ist, muss nicht mitmachen, und für jeden erledigten Teil gibt es einen Punkt beim Wochen-Champion. Bereits erledigte Aufgaben bleiben erledigt.', act: 'tab', v: 'tasks', btn: 'Zu den Aufgaben' },
+    ],
+  },
+  {
     id: '2026-12-07-neu-termine',
     date: '2026-12-07',
     label: '✨ Neue Funktionen',

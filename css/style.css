@@ -2316,3 +2316,8 @@ button.pick-row { width: 100%; background: none; border: 0; font: inherit; color
 .sc-btns { justify-content: flex-end; gap: 8px; margin-top: 12px; }
 .sc-steps { padding-left: 20px; line-height: 1.5; }
 .sc-steps li { margin-bottom: 6px; }
+.pill.parts { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); font-weight: 700; }
+.pill.parts.mine { background: color-mix(in srgb, var(--success) 18%, transparent); color: var(--success); }
+.check.part { opacity: .75; }
+.list-item.task.my-part .title { color: var(--text-2, var(--text)); }
+.part-banner { margin-bottom: 12px; line-height: 1.5; }
