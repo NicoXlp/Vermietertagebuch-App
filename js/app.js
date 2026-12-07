@@ -5238,15 +5238,20 @@ function permissionHelp() {
 /** Technische Übersicht – hilft beim Fehlersuchen (z. B. Screenshot schicken) */
 async function pushDiagnose() {
   const { os, b } = browserInfo();
-  let subOk = false;
-  try { subOk = !!(await (await navigator.serviceWorker?.getRegistration())?.pushManager?.getSubscription()); } catch { /* egal */ }
+  let subOk = false, server = null, host = '';
+  try {
+    const sub = await (await navigator.serviceWorker?.getRegistration())?.pushManager?.getSubscription();
+    subOk = !!sub;
+    if (sub) { host = new URL(sub.endpoint).host; if (store?.mode === 'cloud') server = !!(await store.get('subs', await subId(sub.endpoint)).catch(() => null)); }
+  } catch { /* egal */ }
   const row = (k, v, ok) => `<div class="diag-row"><span>${k}</span><b class="${ok === true ? 'ok' : ok === false ? 'bad' : ''}">${v}</b></div>`;
   const perm = typeof Notification === 'undefined' ? 'nicht vorhanden' : { granted: 'erlaubt', denied: 'blockiert', default: 'noch nicht gefragt' }[Notification.permission];
   return [
     row('Gerät / Browser', `${os} · ${b}${isStandalone() ? ' · als App' : ''}`),
     row('Mitteilungen', perm, typeof Notification !== 'undefined' ? Notification.permission === 'granted' : false),
     row('Push-Technik', 'PushManager' in window && 'serviceWorker' in navigator ? 'vorhanden' : 'fehlt', 'PushManager' in window),
-    row('Push-Abo dieses Geräts', subOk ? 'aktiv' : 'keins', subOk),
+    row('Push-Abo dieses Geräts', subOk ? `aktiv · ${esc(host)}` : 'keins', subOk),
+    server == null ? '' : row('Beim Server angemeldet', server ? 'ja' : 'nein', server),
     row('Zustellung', PUSH_WORKER_URL ? 'sofort' : 'alle 5 Minuten'),
     LS.get('pushError') ? row('Letzter Fehler', esc(LS.get('pushError')), false) : '',
   ].join('');
@@ -5304,8 +5309,11 @@ function androidPushHint() {
     <ol class="small">
       <li><b>Einstellungen → Apps → Vermietertagebuch</b> (falls nicht vorhanden: <b>${app}</b>) → <b>Benachrichtigungen</b> → einschalten, auch alle Kategorien darunter.</li>
       <li>Dort weiter zu <b>Akku</b> → <b>„Nicht eingeschränkt“</b> wählen.</li>
+      <li>Das Gleiche auch für <b>${app}</b> selbst: <b>Einstellungen → Apps → ${app} → Benachrichtigungen</b> einschalten. Viele Handys zeigen die Mitteilungen der App über ${app} an.</li>
+      <li>In <b>${app}</b>: ${app === 'Chrome' ? '<b>⋮ → Einstellungen → Benachrichtigungen</b>' : '<b>☰ → Einstellungen → Websites und Downloads → Benachrichtigungen</b>'} → <b>nicoxlp.github.io</b> muss <b>erlaubt</b> sein.</li>
+      <li>„Nicht stören“ und der <b>Energiesparmodus</b> können Mitteilungen ebenfalls zurückhalten.</li>
       ${samsung ? `<li><b>Einstellungen → Akku → Hintergrundnutzungslimits</b>: Vermietertagebuch und ${app} aus <b>„Inaktive Apps“</b> und <b>„Apps im Tiefschlaf“</b> entfernen und unter <b>„Nie inaktive Apps“</b> hinzufügen.</li>` : ''}
-      <li>Danach hier unten auf <b>Speichern</b> tippen.</li>
+      <li>Danach hier unten auf <b>Test</b> tippen: Die App meldet das Gerät neu an und schickt eine echte Test-Mitteilung über den Server.</li>
     </ol>
   </details>`;
 }
@@ -5331,6 +5339,7 @@ function notifySheet() {
         ${toggle('n-follow', '⏰ Nachfassen, wenn noch niemand „rausgestellt“ bestätigt hat', pr.followUp)}
         <div class="field" id="n-fh-wrap" ${pr.followUp ? '' : 'hidden'}><label for="n-fh">Nachfassen um</label><select id="n-fh">${hours(pr.followHour, 6, 23)}</select></div>
         <details class="diag"><summary>🔧 Technische Details (bei Problemen)</summary><div id="n-diag" class="small"></div></details>
+        <p class="small diag-out" id="n-test-out" hidden></p>
         <div class="sheet-actions">
           <button type="button" class="btn" id="n-test">${I.bell}Test</button>
           <button class="btn primary" type="submit">Speichern</button>
@@ -5355,7 +5364,32 @@ function notifySheet() {
         if (!hasNotif()) return toast('Mitteilungen werden hier nicht unterstützt');
         if ((await Notification.requestPermission()) !== 'granted') return toast('🔕 Mitteilungen wurden nicht erlaubt');
         const reg = await navigator.serviceWorker.ready;
-        reg.showNotification('🗑️ Gelber Sack rausstellen', { body: 'Morgen ist Abholung. Du bist dran! 💪 (Test)', icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', tag: 'test' });
+        const out = $('#n-test-out', f);
+        if (store?.mode !== 'cloud' || !PUSH_WORKER_URL || !store.idToken) {
+          reg.showNotification('🗑️ Gelber Sack rausstellen', { body: 'Morgen ist Abholung. Du bist dran! 💪 (Test)', icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', tag: 'test' });
+          return;
+        }
+        out.hidden = false; out.innerHTML = '⏳ Melde dieses Gerät beim Server an und schicke eine Test-Mitteilung …';
+        let step = 'Anmelden';
+        try {
+          await syncPushSub(true);
+          LS.del('pushError');
+          step = 'Senden';
+          const res = await fetch(`${PUSH_WORKER_URL.replace(/\/$/, '')}/notify`, {
+            method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${await store.idToken()}` },
+            body: JSON.stringify({ hid: state.hid, event: { pref: 'test', actor: 'push-test', to: [state.me], title: '🔔 Test-Mitteilung', body: 'Wenn du das liest, kommen Mitteilungen auf diesem Gerät an. 🎉', tab: 'home', tag: `test-${Date.now()}` } }),
+          });
+          const r = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(`Server antwortet ${res.status}${r.error ? ` (${r.error})` : ''}`);
+          out.innerHTML = r.sent
+            ? `✅ Der Server hat die Test-Mitteilung an <b>${plural(r.sent, 'Gerät', 'Geräte')}</b> von dir geschickt${r.failed ? `, ${r.failed} fehlgeschlagen` : ''}.<br>Kommt sie in den nächsten Sekunden <b>hier nicht</b> an, blockiert das Handy sie. Dann bitte die Schritte unter „Mitteilungen kommen nicht an?“ durchgehen, besonders die Benachrichtigungen für <b>Chrome</b> bzw. <b>Samsung Internet</b> selbst.`
+            : `⚠️ Der Server hat kein angemeldetes Gerät von dir gefunden${r.failed ? ` (${r.failed} fehlgeschlagen)` : ''}${r.removed ? `, ${r.removed} abgelaufene Anmeldung entfernt` : ''}. Bitte die App einmal ganz schließen, neu öffnen und den Test wiederholen.`;
+          pushDiagnose().then((h) => { const d = $('#n-diag', f); if (d) d.innerHTML = h; });
+        } catch (err) {
+          const msg = `${err?.name || 'Fehler'}: ${err?.message || err}`.slice(0, 160);
+          LS.set('pushError', msg);
+          out.innerHTML = `❌ ${step} hat nicht geklappt: <code>${esc(msg)}</code>${/push service|AbortError|registration/i.test(msg) ? '<br>Das Handy lässt keine Push-Anmeldung zu. Meist hilft: Chrome bzw. Samsung Internet aktualisieren, Google Play-Dienste aktualisieren, „Daten sparen“/Energiesparmodus aus, dann erneut versuchen.' : ''}`;
+        }
       };
       f.onsubmit = async (e) => {
         e.preventDefault();
