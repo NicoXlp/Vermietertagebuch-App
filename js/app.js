@@ -4949,7 +4949,8 @@ function championCard() {
   const medal = ['🥇', '🥈', '🥉'];
   return `<h2 class="section-title">🏆 Wochen-Champion</h2>
     <div class="card champ-card">
-      ${rank.length ? rank.slice(0, 3).map(([id, n], i) => `<div class="champ-row ${i === 0 ? 'top' : ''}"><span class="champ-medal">${medal[i]}</span>${avatar(id, i === 0 ? 38 : 30)}<span class="main">${nameHtml(id, id === state.me ? 'Du' : dn(id))}</span><b>${plural(n, 'Punkt', 'Punkte')}</b></div>`).join('')
+      ${rank.length ? rank.slice(0, 3).map(([id, n]) => { const place = rank.findIndex((r) => r[1] === n); /* Gleichstand → gleiche Medaille */
+          return `<div class="champ-row"><span class="champ-medal">${medal[place] || ''}</span><span class="champ-av">${avatar(id, 34)}</span><span class="main">${nameHtml(id, id === state.me ? 'Du' : dn(id))}</span><b>${plural(n, 'Punkt', 'Punkte')}</b></div>`; }).join('')
         : '<div class="small muted center" style="padding:6px 0">Diese Woche ist noch alles offen. Wer erledigt die erste Aufgabe? 💪</div>'}
       <div class="small muted champ-foot">1 Punkt je erledigter Aufgabe und rausgestellter Tonne · zählt ab Montag${last ? ` · Letzte Woche: 🏆 ${esc(last[0] === state.me ? 'Du' : nameOf(last[0]))} (${last[1]})` : ''}</div>
     </div>`;

@@ -2217,13 +2217,14 @@ html.xmas .profile-photo .av::before, html.xmas .profile-view .av::before { disp
 .loan-hint .main { flex: 1; min-width: 0; display: grid; gap: 2px; }
 .loan-hint .chev svg { width: 18px; height: 18px; opacity: .5; }
 /* ─── Wochen-Champion ─────────────────────────────────────────────────── */
-.champ-card { padding: 12px 14px; display: grid; gap: 8px; }
-.champ-row { display: flex; align-items: center; gap: 10px; }
-.champ-row .main { flex: 1; min-width: 0; font-weight: 650; }
-.champ-row.top { padding-bottom: 6px; border-bottom: 1px solid color-mix(in srgb, var(--text) 8%, transparent); }
-.champ-row.top .main { font-size: 16px; }
-.champ-medal { font-size: 22px; width: 26px; text-align: center; }
-.champ-foot { margin-top: 2px; }
+.champ-card { padding: 4px 14px 12px; display: grid; }
+.champ-row { display: grid; grid-template-columns: 26px 34px 1fr auto; align-items: center; column-gap: 12px; min-height: 56px; }
+.champ-row + .champ-row { border-top: 1px solid color-mix(in srgb, var(--text) 8%, transparent); }
+.champ-row .main { min-width: 0; font-size: 16px; font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.champ-row b { font-size: 16px; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
+.champ-av { width: 34px; height: 34px; display: grid; place-items: center; }
+.champ-medal { font-size: 22px; line-height: 1; text-align: center; }
+.champ-foot { margin-top: 8px; }
 /* ─── Abwesend ────────────────────────────────────────────────────────── */
 .presence.away { color: #f59f00; font-weight: 600; }
 .dm-mi .dm-mi-emo { width: 22px; text-align: center; font-size: 18px; flex: none; }
