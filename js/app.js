@@ -1121,10 +1121,13 @@ function buildTabbar() {
     const x = pendingX != null ? pendingX : lensX;
     const idx = cancel ? activeIdx() : dragging ? idxAt(start(r) + x + w / 2) : down.idx;
     cancelAnimationFrame(raf); raf = 0; pendingX = null;
-    if (dragging) setX(x);
+    const dragged = dragging;
+    if (dragged) setX(x);
     down = null; dragging = false;
     setHover(-1);
     bar.classList.remove('dragging', 'pressed');
+    // Nach dem Ziehen immer sauber auf den Ziel-Reiter einrasten – auch wenn es derselbe Reiter bleibt
+    if (dragged) { lensKey = ''; requestAnimationFrame(() => placeLens(idx, true)); }
     switchTab(TABS[idx].id);
   };
   bar.addEventListener('pointerup', (e) => finish(e, false));
@@ -2118,6 +2121,8 @@ const VIEWS = {
       <h2 class="section-title">Deine Aufgaben <button class="link" data-act="goto-tasks" data-v="mine">Alle</button></h2>
       ${mine.length ? `<div class="list card tight">${mine.slice(0, 5).map((t) => taskRow(t, { home: true })).join('')}</div>`
         : `<div class="card empty"><div class="big">🎉</div>Alles erledigt – gönn dir was!</div>`}
+
+      ${apptHomeCard()}
 
       ${parcelsCard()}
 
@@ -4972,6 +4977,13 @@ function apptRow(x) {
     <div class="date-block appt-date"><div class="m">${esc(fmt(x.date, { month: 'short' }).replace('.', ''))}</div><div class="d">${d.getDate()}</div></div>
     <div class="main"><div class="title">${esc(x.title)}</div><div class="sub">${esc(fmt(x.date, { weekday: 'short' }))} · ${esc(apptWhen(x))}</div>${apptTag(x)}</div>
     <span class="chev">${I.chev}</span></button>`;
+}
+/** Startseite: nächste Termine (gemeinsame + eigene), immer sichtbar */
+function apptHomeCard() {
+  const all = upcomingAll(99);
+  return `<h2 class="section-title">Termine <button class="link" data-act="tab" data-v="termine">Kalender</button></h2>
+    ${all.length ? `<div class="list card tight">${showPart('home-appts', all, 3).map(apptRow).join('')}</div>${moreLess('home-appts', all.length, 3)}`
+      : `<div class="card empty"><div class="big">📅</div>Keine anstehenden Termine.<br><button class="btn sm primary" style="margin-top:12px" data-act="appt-new">Termin eintragen</button></div>`}`;
 }
 /** Nächste Termine (für die Startseite) */
 const upcomingAll = (n = 3) => { const f = state.apptFilter; state.apptFilter = 'all'; const l = calItems().filter((x) => x.date >= today()); state.apptFilter = f; return l.slice(0, n); };
