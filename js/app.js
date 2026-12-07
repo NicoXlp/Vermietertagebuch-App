@@ -1203,7 +1203,7 @@ function onFab() {
       <button data-new="photo">${I.photo}<span>Foto / Video<span class="desc">Bilder und Clips mit allen teilen</span></span></button>
       <button data-new="voice">${I.mic}<span>Sprachnachricht<span class="desc">Einfach draufsprechen</span></span></button>
       <button data-new="poll">${I.chart}<span>Umfrage<span class="desc">Alle abstimmen lassen</span></span></button>
-      <button data-new="event">${I.cal}<span>Ereignis<span class="desc">Grillabend, Handwerker, Geburtstag …</span></span></button>
+      <button data-new="event">${I.cal}<span>Ereignis<span class="desc">Feiern wie Geburtstags- oder Weihnachtsfeier</span></span></button>
     </div>`,
     onMount: (api) => api.body.addEventListener('click', (e) => {
       const b = e.target.closest('[data-new]');
@@ -2220,6 +2220,16 @@ const VIEWS = {
 
       ${apptHomeCard()}
 
+      <h2 class="section-title">🎉 Ereignisse <button class="link" data-act="goto-feed" data-v="event">Alle</button></h2>
+      <p class="small muted home-ev-hint">Für Feiern im Haus wie Geburtstagsfeier oder Weihnachtsfeier, mit Zu- und Absagen. Normale Termine gehören zu „Termine“.</p>
+      ${events.length ? `<div class="list card tight">${events.map((p) => `
+        <button class="list-item" data-act="goto-feed" data-v="event">
+          <div class="date-block" style="width:46px"><div class="m">${fmt(p.event.date, { month: 'short' }).replace('.', '')}</div><div class="d" style="font-size:19px;padding-bottom:4px">${parseISO(p.event.date).getDate()}</div></div>
+          <div class="main"><div class="title">${esc(p.event.title)}</div><div class="sub">${esc(fmtDay(p.event.date))}${p.event.time ? `, ${esc(p.event.time)} Uhr` : ''}${p.event.location ? ` · ${esc(p.event.location)}` : ''}</div></div>
+          <span class="av-stack">${Object.keys(p.event.rsvp || {}).filter((k) => p.event.rsvp[k] === 'yes').slice(0, 3).map((id) => avatar(id, 22)).join('')}</span>
+        </button>`).join('')}</div>`
+        : `<div class="card empty"><div class="big">🎉</div>Keine Feier geplant. <button class="link" style="color:var(--accent);font-weight:650" data-act="compose" data-v="event">Ereignis erstellen</button></div>`}
+
       ${parcelsCard()}
 
       ${shoppingCard()}
@@ -2247,15 +2257,6 @@ const VIEWS = {
 
       <h2 class="section-title">Social Hub <button class="link" data-act="tab" data-v="board">Alle</button></h2>
       ${posts.length ? posts.map((p) => postCard(p)).join('') : `<button class="card compose-prompt" data-act="compose" data-v="post">${avatar(state.me, 36)}<span class="fake-input">Schreib etwas an alle …</span></button>`}
-
-      <h2 class="section-title">Demnächst <button class="link" data-act="goto-feed" data-v="event">Ereignisse</button></h2>
-      ${events.length ? `<div class="list card tight">${events.map((p) => `
-        <button class="list-item" data-act="goto-feed" data-v="event">
-          <div class="date-block" style="width:46px"><div class="m">${fmt(p.event.date, { month: 'short' }).replace('.', '')}</div><div class="d" style="font-size:19px;padding-bottom:4px">${parseISO(p.event.date).getDate()}</div></div>
-          <div class="main"><div class="title">${esc(p.event.title)}</div><div class="sub">${esc(fmtDay(p.event.date))}${p.event.time ? `, ${esc(p.event.time)} Uhr` : ''}${p.event.location ? ` · ${esc(p.event.location)}` : ''}</div></div>
-          <span class="av-stack">${Object.keys(p.event.rsvp || {}).filter((k) => p.event.rsvp[k] === 'yes').slice(0, 3).map((id) => avatar(id, 22)).join('')}</span>
-        </button>`).join('')}</div>`
-        : `<div class="card empty"><div class="big">📅</div>Nichts geplant. <button class="link" style="color:var(--accent);font-weight:650" data-act="compose" data-v="event">Ereignis erstellen</button></div>`}
 
       ${fbTile()}
       </div></div>`;
