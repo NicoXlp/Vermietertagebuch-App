@@ -2330,34 +2330,38 @@ const VIEWS = {
       <h2 class="section-title">Privatsphäre</h2>
       ${toggle('pres-on', '🟢 Online-Status anzeigen', !presenceHidden())}
       <p class="small muted" style="margin:-4px 6px 0">Wenn aus, sehen die anderen nicht, ob du gerade online bist oder wann du zuletzt da warst. Gilt für alle deine Geräte.</p>
+      <p class="small muted" style="margin:8px 6px 0">🔒 Dein Profil kannst du unter „Profil wechseln & PIN“ mit einer PIN schützen. 🗂️ Fotos und Videos werden nach 4 Wochen automatisch gelöscht.</p>
 
       <h2 class="section-title">Gemeinsam</h2>
       <div class="menu-list">
-        <button data-act="shopping"><span class="mi-emo" aria-hidden="true">🛒</span><span>Einkaufsliste<span class="desc">${shopOpen().length ? `${plural(shopOpen().length, 'Sache', 'Sachen')} zu besorgen` : 'Nichts zu besorgen'}</span></span></button>
-        <button data-act="loans"><span class="mi-emo" aria-hidden="true">🔁</span><span>Verleih-Liste<span class="desc">${loansOpen().length ? `${plural(loansOpen().length, 'Sache', 'Sachen')} verliehen` : 'Nichts verliehen'}</span></span></button>
+        <button data-act="shopping"><span class="mi-emo" aria-hidden="true">🛒</span><span>Einkaufsliste fürs Haus<span class="desc">${shopOpen().length ? `${plural(shopOpen().length, 'Sache', 'Sachen')} zu besorgen` : 'Nichts zu besorgen'}${privLists().length ? ` · ${plural(privLists().length, 'private Liste', 'private Listen')}` : ''}</span></span></button>
+        <button data-act="shop-private-new"><span class="mi-emo" aria-hidden="true">🔒</span><span>Private Einkaufsliste anlegen<span class="desc">Nur für dich oder mit ausgewählten Personen</span></span></button>
+        <button data-act="parcel"><span class="mi-emo" aria-hidden="true">📦</span><span>Paket angenommen<span class="desc">${parcelsOpen().length ? `${plural(parcelsOpen().length, 'Paket liegt', 'Pakete liegen')} gerade im Haus` : 'Jemandem Bescheid geben, dass ein Paket im Haus liegt'}</span></span></button>
+        <button data-act="loans"><span class="mi-emo" aria-hidden="true">🔁</span><span>Verleih-Liste<span class="desc">${loansOpen().length ? `${plural(loansOpen().length, 'Sache', 'Sachen')} verliehen` : 'Nichts verliehen'} · Erinnerung nach einer Woche</span></span></button>
       </div>
 
       <h2 class="section-title">Über mich</h2>
       <div class="menu-list">
-        <button data-act="bday-set"><span class="mi-emo" aria-hidden="true">🎂</span><span>Mein Geburtstag<span class="desc">${bdayOf(me()) ? `${esc(bdayLabel(bdayOf(me())))}${bdayYear(me()) ? ` ${bdayYear(me())}` : ''}` : 'Nicht eingetragen'}</span></span></button>
+        <button data-act="bday-set"><span class="mi-emo" aria-hidden="true">🎂</span><span>Mein Geburtstag<span class="desc">${bdayOf(me()) ? `${esc(bdayLabel(bdayOf(me())))}${bdayYear(me()) ? ` ${bdayYear(me())}` : ''} · noch ${daysToBday(me()) === 0 ? 'heute 🎉' : plural(daysToBday(me()), 'Tag', 'Tage')}` : 'Nicht eingetragen · alle werden erinnert, Jahr freiwillig'}</span></span></button>
         <button data-act="away-set"><span class="mi-emo" aria-hidden="true">🏝️</span><span>Abwesenheit / Urlaub<span class="desc">${esc(awayDesc())}</span></span></button>
       </div>
 
       <h2 class="section-title">Über die App</h2>
       <div class="menu-list">
         <button data-act="about">${I.sparkle}<span>Wofür ist die App hilfreich?<span class="desc">Alle Funktionen und Vorteile im Überblick</span></span></button>
+        <button data-act="tab" data-v="home"><span class="mi-emo" aria-hidden="true">📰</span><span>Neues in der App<span class="desc">${NEWS.length} Updates · auf der Startseite ganz oben</span></span></button>
       </div>
 
-      <h2 class="section-title">Daten</h2>
+      <h2 class="section-title">Konto & Daten</h2>
       <div class="menu-list">
-        <button data-act="notify">${I.bell}<span>Mitteilungen<span class="desc">${notifyPrefs().enabled ? 'An – Aufgaben, Social Hub, Müll' : 'Aus'}</span></span></button>
+        <button data-act="notify">${I.bell}<span>Mitteilungen<span class="desc">${esc(notifyDesc())}</span></span></button>
+        <button data-act="switch-user">${I.user}<span>Profil wechseln & PIN<span class="desc">Angemeldet als ${esc(me()?.name || '–')} · ${hasPin(state.me) ? '🔒 PIN aktiv' : 'ohne PIN'}</span></span></button>
         <button data-act="cloud">${I.cloud}<span>Synchronisierung<span class="desc">${esc(mode)}</span></span></button>
-        <button data-act="house-rename">${I.pen}<span>Haus umbenennen</span></button>
-        <button data-act="export">${I.download}<span>Backup herunterladen<span class="desc">Alle Daten als JSON-Datei</span></span></button>
+        <button data-act="house-rename">${I.pen}<span>Haus umbenennen<span class="desc">Aktuell: ${esc(state.house?.name || 'Unser Haus')}</span></span></button>
+        <button data-act="export">${I.download}<span>Backup herunterladen<span class="desc">Aufgaben, Beiträge, Müllplan, Listen & mehr als Datei (ohne Fotos/Videos)</span></span></button>
         ${houseAdmin() === state.me ? `<button data-act="vpdiag">${I.cal}<span>Anzeige-Diagnose<span class="desc">${LS.get('vpdiag', false) ? 'An – Messwerte oben links' : 'Aus – nur zur Fehlersuche'}</span></span></button>` : ''}
-        <button data-act="import">${I.upload}<span>Backup wiederherstellen</span></button>
-        <button data-act="switch-user">${I.user}<span>Profil wechseln<span class="desc">Angemeldet als ${esc(me()?.name || '–')}</span></span></button>
-        <button class="danger" data-act="leave">${I.door}<span>Haus auf diesem Gerät verlassen</span></button>
+        <button data-act="import">${I.upload}<span>Backup wiederherstellen<span class="desc">Aus einer zuvor heruntergeladenen Datei</span></span></button>
+        <button class="danger" data-act="leave">${I.door}<span>Haus auf diesem Gerät verlassen<span class="desc">Die Daten bleiben für alle anderen erhalten</span></span></button>
       </div>
       <p class="center small muted" style="margin-top:22px">Vermietertagebuch · mit 💜 für eure Hausgemeinschaft</p>`;
   },
@@ -4688,7 +4692,7 @@ function awaySheet() {
     },
   });
 }
-const awayDesc = () => { const a = me()?.away; return a && a.to >= today() ? `${fmt(a.from, { day: 'numeric', month: 'short' })} bis ${fmt(a.to, { day: 'numeric', month: 'short' })}` : 'Nicht eingetragen'; };
+const awayDesc = () => { const a = me()?.away; return a && a.to >= today() ? `${fmt(a.from, { day: 'numeric', month: 'short' })} bis ${fmt(a.to, { day: 'numeric', month: 'short' })} · Müll & reihum-Aufgaben überspringen dich` : 'Nicht eingetragen · Müll & reihum-Aufgaben überspringen dich dann'; };
 
 /* ─── Paket-Hinweis ───────────────────────────────────────────────────────── */
 async function parcel(id) {
@@ -4948,12 +4952,14 @@ function aboutSheet() {
     html: `<div class="about">
       <p class="about-lead">Das Vermietertagebuch ist das gemeinsame digitale Zuhause eurer Hausgemeinschaft. Statt Zettel im Treppenhaus, verstreuter Chats und vergessener Absprachen habt ihr alles an einem Ort, für alle sichtbar und immer aktuell.</p>
       ${sec('🤝', 'Gemeinsam statt nebeneinander', 'Alle wissen, was ansteht und wer sich kümmert. Das verhindert Missverständnisse und sorgt für ein faires Miteinander.')}
-      ${sec('✅', 'Aufgaben fair verteilen', 'Aufgaben anlegen, jemandem zuteilen, wiederholen lassen und abhaken. So bleibt nichts liegen und niemand macht alles allein.', ['Wiederkehrende Aufgaben (täglich, wöchentlich, monatlich)', 'Fälligkeiten und Erinnerungen', 'Private Aufgaben direkt aus dem Chat'])}
-      ${sec('🗑️', 'Nie wieder die Mülltonne vergessen', 'Die App weiß, wann welche Tonne abgeholt wird und wer dran ist, und erinnert rechtzeitig per Mitteilung.', ['Abholtermine und Reihenfolge', 'Erinnerung am Vorabend oder am Abholtag', 'Reiter „Erledigt“ mit allen rausgestellten Tonnen'])}
+      ${sec('✅', 'Aufgaben fair verteilen', 'Aufgaben anlegen, jemandem zuteilen, wiederholen lassen und abhaken. So bleibt nichts liegen und niemand macht alles allein.', ['Wiederkehrende Aufgaben, auch reihum', 'Fälligkeiten und Erinnerungen', 'Private Aufgaben direkt aus dem Chat'])}
+      ${sec('🗑️', 'Nie wieder die Mülltonne vergessen', 'Die App weiß, wann welche Tonne abgeholt wird und wer dran ist, und erinnert rechtzeitig per Mitteilung.', ['Abholtermine, Reihenfolge und Abfallkalender der Stadt', 'Erinnerung am Vorabend oder am Abholtag', 'Reiter „Erledigt“ mit allen rausgestellten Tonnen'])}
+      ${sec('🛒', 'Alltag leichter machen', 'Die kleinen Dinge im Haus einfach regeln.', ['Gemeinsame Einkaufsliste fürs Haus und private Einkaufslisten', '📦 Pakete im Haus: wer ein Paket angenommen hat und für wen', '🔁 Verleih-Liste mit Erinnerung ans Zurückgeben', '🏝️ Abwesenheit: im Urlaub übernehmen automatisch die anderen'])}
       ${sec('💬', 'Social Hub für alle', 'Neuigkeiten teilen, Fotos, Videos und GIFs posten, Umfragen starten und Ereignisse planen, vom Grillabend bis zur Hausversammlung.', ['Kommentare mit Antworten, Likes, Reaktionen, Stickern und GIFs', 'Umfragen und Ereignisse mit Kalender-Export', 'Mit @Name oder @everyone jemanden markieren'])}
-      ${sec('🔒', 'Private Chats', 'Mit einzelnen Mitbewohner:innen direkt schreiben, Sprachnachrichten, Fotos, Videos, eigene Sticker und GIFs senden.')}
-      ${sec('🔔', 'Immer informiert', 'Push-Mitteilungen zu Aufgaben, Müll, Beiträgen und Nachrichten, auch wenn die App geschlossen ist. Jede:r stellt selbst ein, was ankommen soll.')}
-      ${sec('💡', 'Mitgestalten', 'Unter „Wünsche & Anregungen“ meldet ihr Bugs und Ideen. So wird die App Schritt für Schritt genau so, wie ihr sie braucht.')}
+      ${sec('🔒', 'Private Chats', 'Mit einzelnen Mitbewohner:innen direkt schreiben, Sprachnachrichten, Fotos, Videos, eigene Sticker und GIFs senden. Über den Plus-Knopf auch Aufgaben, private Einkaufslisten und Paket-Hinweise.')}
+      ${sec('🎉', 'Gute Stimmung', 'Kleine Extras, die das Miteinander schöner machen.', ['🎂 Geburtstage mit Countdown, Erinnerung und Konfetti', '🏆 Wochen-Champion und 📊 Wochenrückblick', '👋 Anstupsen'])}
+      ${sec('🔔', 'Immer informiert', 'Push-Mitteilungen zu allem, was im Haus passiert, auch wenn die App geschlossen ist. Jede:r stellt selbst ein, was ankommen soll.')}
+      ${sec('💡', 'Mitgestalten', 'Unter „Wünsche & Anregungen“ meldet ihr Bugs und Ideen. So wird die App Schritt für Schritt genau so, wie ihr sie braucht. Was neu ist, steht unter „Neues“.')}
       ${sec('🛡️', 'Privatsphäre und Ordnung', 'Profile lassen sich mit einer PIN schützen, der Online-Status kann ausgeblendet werden und Fotos und Videos werden nach 4 Wochen automatisch gelöscht, damit nichts unnötig gespeichert bleibt.')}
       <p class="small muted center" style="margin:14px 0 4px">Kurz gesagt: weniger Chaos, mehr Miteinander. 💜</p>
     </div>`,
@@ -5105,6 +5111,16 @@ function pushSetupCard() {
 }
 
 /** Android/Samsung: Energiesparen hält Mitteilungen zurück → Anleitung zum Freigeben */
+/** Kurzbeschreibung der Mitteilungs-Einstellungen (Bereich Haus) */
+function notifyDesc() {
+  const pr = notifyPrefs();
+  if (!pr.enabled) return 'Aus';
+  if (store?.mode === 'cloud' && hasNotif() && !LS.get('pushActive')) return '⚠️ Auf diesem Gerät noch nicht aktiv – antippen';
+  const off = EVENT_TYPES.filter(([k]) => pr.events?.[k] === false).length;
+  const bin = pr.trash === false ? 'Müll aus' : `Müll ${pr.dayBefore ? 'am Vorabend' : 'am Abholtag'} um ${pr.hour} Uhr`;
+  return `An · ${off ? `${EVENT_TYPES.length - off} von ${EVENT_TYPES.length} Arten` : 'alle Arten'} · ${bin}`;
+}
+
 function androidPushHint() {
   if (!/Android/i.test(navigator.userAgent)) return '';
   const samsung = /SamsungBrowser|SM-|Samsung/i.test(navigator.userAgent) || /samsung/i.test(navigator.userAgentData?.platform || '');
