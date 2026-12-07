@@ -1325,7 +1325,18 @@ function refilterTasks(force = false) {
 /** Empfänger:innen einer Mitteilung zu einer Aufgabe: bei privaten nur die andere beteiligte Person */
 const taskAudience = (t) => (t?.private ? [t.createdBy, t.assignee].filter((x) => x && x !== state.me) : null);
 const openTasks = () => state.tasks.filter((t) => !t.done);
-const myOpenTasks = () => openTasks().filter((t) => t.assignee === state.me || !t.assignee);
+const myOpenTasks = () => openTasks().filter((t) => t.assignee === state.me || (!t.assignee && !(isPartTask(t) && partsOf(t).includes(state.me))));
+/* ─── Aufgaben „für alle“: erst erledigt, wenn jede:r im Haus ihren/seinen Teil abgehakt hat ─── */
+const isPartTask = (t) => !!t && !t.assignee && !t.private && state.members.length > 1;
+const partsOf = (t) => (Array.isArray(t.parts) ? t.parts : []);
+/** Wer muss noch mitmachen? Alle im Haus – außer wer am Fälligkeitstag abwesend ist */
+const partNeeded = (t) => { const ids = memberIds(); const here = ids.filter((id) => !awayOn(id, t.due || today())); return here.length ? here : ids; };
+const partMissing = (t) => partNeeded(t).filter((id) => !partsOf(t).includes(id));
+function partInfo(t) {
+  if (!isPartTask(t) || t.done) return '';
+  const need = partNeeded(t), done = need.filter((id) => partsOf(t).includes(id)).length;
+  return `<span class="pill parts ${partsOf(t).includes(state.me) ? 'mine' : ''}" title="Jede:r hakt den eigenen Teil ab">👥 ${done}/${need.length}${partsOf(t).includes(state.me) ? ' · dein Teil ✓' : ''}</span>`;
+}
 const sortTasks = (a, b) => (a.due || '9999') .localeCompare(b.due || '9999') || (b.important ? 1 : 0) - (a.important ? 1 : 0) || (a.createdAt || 0) - (b.createdAt || 0);
 function nextDue(due, rep, monthDay) {
   const d = parseISO(due || today());
@@ -1346,6 +1357,7 @@ function toggleTask(id) {
   const t = state.tasks.find((x) => x.id === id);
   if (!t) return;
   haptic(12);
+  if (isPartTask(t)) return togglePart(t);
   if (!t.done && t.repeat && t.repeat !== 'none') {
     const ids = membersSorted().map((m) => m.id);
     const md = t.repeat === 'monthly' ? (t.monthDay || parseISO(t.due || today()).getDate()) : undefined;
@@ -1376,6 +1388,44 @@ function toggleTask(id) {
   }
 }
 
+/** Eigenen Teil einer Aufgabe „für alle“ abhaken bzw. zurücknehmen */
+function togglePart(t) {
+  const mineDone = partsOf(t).includes(state.me);
+  // Bereits ganz erledigt (einmalige Aufgabe) → wieder öffnen, mein Teil wird zurückgenommen
+  if (t.done || mineDone) {
+    mutate('tasks', t.id, (cur) => {
+      const i = (cur.history || []).findIndex((h) => h.part && h.by === state.me);
+      return { ...cur, done: false, doneBy: null, doneAt: null, doneByAll: false, parts: partsOf(cur).filter((x) => x !== state.me), history: (cur.history || []).filter((_, k) => k !== i) };
+    });
+    return toast('↩️ Dein Teil ist wieder offen');
+  }
+  const willFinish = partMissing(t).filter((x) => x !== state.me).length === 0;
+  const isRepeat = t.repeat && t.repeat !== 'none';
+  let nd = null;
+  mutate('tasks', t.id, (cur) => {
+    const history = [{ by: state.me, at: Date.now(), part: true }, ...(cur.history || [])].slice(0, 60);
+    const parts = [...new Set([...partsOf(cur), state.me])];
+    if (!partNeeded(cur).every((x) => parts.includes(x))) return { ...cur, parts, history };
+    // Alle fertig → Aufgabe erledigt (wiederkehrend: nächster Termin, Teile zurücksetzen)
+    if (cur.repeat && cur.repeat !== 'none') {
+      const cmd = cur.repeat === 'monthly' ? (cur.monthDay || parseISO(cur.due || today()).getDate()) : undefined;
+      let due = nextDue(cur.due, cur.repeat, cmd);
+      while (due <= today()) due = nextDue(due, cur.repeat, cmd);
+      nd = due;
+      return { ...cur, due, parts: [], history, lastDoneBy: state.me, lastDoneAt: Date.now(), ...(cmd ? { monthDay: cmd } : {}) };
+    }
+    return { ...cur, parts, history, done: true, doneBy: state.me, doneAt: Date.now(), doneByAll: true };
+  });
+  if (willFinish) {
+    toast(isRepeat && nd ? `🎉 Alle haben ihren Teil erledigt – nächstes Mal ${fmtDay(nd)}` : '🎉 Alle haben ihren Teil erledigt – Aufgabe erledigt!');
+    emit('task_done', { title: `🎉 Alle haben „${t.title}“ erledigt`, body: `${myName()} hat als Letzte:r den eigenen Teil abgehakt`, tab: 'tasks' });
+  } else {
+    const left = partMissing(t).filter((x) => x !== state.me);
+    toast(`✓ Dein Teil ist erledigt – noch offen: ${left.map((x) => dn(x)).join(', ')}`, 3500);
+    emit('task_done', { title: `✅ ${myName()} hat den eigenen Teil erledigt`, body: `${t.title} · noch offen: ${left.length}`, tab: 'tasks', to: left });
+  }
+}
+
 function dueInfo(t) {
   if (!t.due) return '';
   const n = daysBetween(today(), t.due);
@@ -1386,13 +1436,14 @@ function dueInfo(t) {
 
 /** Aufgabenzeile. home: auf der Startseite ohne Abhak-Knopf (wurde zu oft aus Versehen getroffen) */
 function taskRow(t, { home = false } = {}) {
-  return `<div class="list-item task ${t.done ? 'done' : ''} ${home ? 'home-task' : ''}">
-    ${home ? `<span class="task-dot ${t.important ? 'imp' : ''}" aria-hidden="true"></span>` : `<button class="check ${t.done ? 'on' : ''}" data-act="task-toggle" data-id="${t.id}" aria-label="${t.done ? 'Wieder öffnen' : 'Erledigen'}">${I.check}</button>`}
+  const part = isPartTask(t) && !t.done, myPart = part && partsOf(t).includes(state.me);
+  return `<div class="list-item task ${t.done ? 'done' : ''} ${home ? 'home-task' : ''} ${myPart ? 'my-part' : ''}">
+    ${home ? `<span class="task-dot ${t.important ? 'imp' : ''}" aria-hidden="true"></span>` : `<button class="check ${t.done || myPart ? 'on' : ''} ${myPart ? 'part' : ''}" data-act="task-toggle" data-id="${t.id}" aria-label="${t.done ? 'Wieder öffnen' : myPart ? 'Meinen Teil wieder öffnen' : part ? 'Meinen Teil erledigen' : 'Erledigen'}">${I.check}</button>`}
     <button class="main" data-act="task-edit" data-id="${t.id}" style="text-align:left">
       <div class="title">${t.important ? `<span class="star">★</span> ` : ''}${esc(t.title)}${t.private ? ' <span class="pill priv" title="Nur ihr beide seht diese Aufgabe">🔒 Privat</span>' : ''}</div>
       <div class="sub">${t.done
-        ? `<span>✓ ${esc(nameOf(t.doneBy))} · ${relTime(t.doneAt || Date.now())}</span>`
-        : `${dueInfo(t)}${t.repeat && t.repeat !== 'none' ? `<span class="pill">${I.repeat}${REPEAT[t.repeat]}${t.rotate ? ' · reihum' : ''}</span>` : ''}${t.notes ? `<span>${esc(t.notes.slice(0, 60))}${t.notes.length > 60 ? '…' : ''}</span>` : ''}`}
+        ? `<span>✓ ${t.doneByAll ? 'Alle' : esc(nameOf(t.doneBy))} · ${relTime(t.doneAt || Date.now())}</span>`
+        : `${partInfo(t)}${dueInfo(t)}${t.repeat && t.repeat !== 'none' ? `<span class="pill">${I.repeat}${REPEAT[t.repeat]}${t.rotate ? ' · reihum' : ''}</span>` : ''}${t.notes ? `<span>${esc(t.notes.slice(0, 60))}${t.notes.length > 60 ? '…' : ''}</span>` : ''}`}
       </div>
     </button>
     ${avatar(t.assignee || 'all', 30)}
@@ -2451,9 +2502,9 @@ function sendDm(to, data, { push = true, pushBody = null } = {}) {
 function dmTaskCard(m) {
   const t = state.tasks.find((x) => x.id === m.taskId);
   if (!t) return '<div class="small muted">📋 Aufgabe wurde gelöscht</div>';
-  const status = t.done ? `✓ erledigt von ${esc(nameOf(t.doneBy))}` : `${t.assignee ? `Für ${t.assignee === state.me ? 'dich' : esc(nameOf(t.assignee))}` : 'Für alle'}${t.due ? ` · fällig ${esc(fmtDay(t.due))}` : ''}`;
+  const status = t.done ? `✓ erledigt von ${t.doneByAll ? 'allen' : esc(nameOf(t.doneBy))}` : `${t.assignee ? `Für ${t.assignee === state.me ? 'dich' : esc(nameOf(t.assignee))}` : isPartTask(t) ? `Für alle · ${partNeeded(t).length - partMissing(t).length}/${partNeeded(t).length} fertig` : 'Für alle'}${t.due ? ` · fällig ${esc(fmtDay(t.due))}` : ''}`;
   return `<div class="dm-task ${t.done ? 'done' : ''}">
-    <button class="check ${t.done ? 'on' : ''}" data-act="task-toggle" data-id="${t.id}" aria-label="${t.done ? 'Wieder öffnen' : 'Erledigen'}">${I.check}</button>
+    <button class="check ${t.done || (isPartTask(t) && partsOf(t).includes(state.me)) ? 'on' : ''}" data-act="task-toggle" data-id="${t.id}" aria-label="${t.done ? 'Wieder öffnen' : 'Erledigen'}">${I.check}</button>
     <button class="main" data-act="task-edit" data-id="${t.id}"><div class="eyebrow-s">📋 Aufgabe</div><div class="title">${esc(t.title)}</div><div class="sub">${status}</div></button>
   </div>`;
 }
@@ -3768,7 +3819,7 @@ function fbListSheet() {
 /* ═══════════════════════════════════════════════════════════════════════════
    Sheets: Aufgaben
    ═══════════════════════════════════════════════════════════════════════════ */
-function memberOptions(selected, allLabel = '👥 Alle / wer Zeit hat') {
+function memberOptions(selected, allLabel = '👥 Alle (jede:r erledigt den eigenen Teil)') {
   return `<option value="">${allLabel}</option>${membersSorted().map((m) => `<option value="${m.id}" ${m.id === selected ? 'selected' : ''}>${esc(m.emoji || '')} ${esc(dn(m.id))}${m.id === state.me ? ' (du)' : ''}</option>`).join('')}`;
 }
 
@@ -3779,6 +3830,7 @@ function taskSheet(id, preset = {}) {
   openSheet({
     title: t ? 'Aufgabe bearbeiten' : preset.title || 'Neue Aufgabe',
     html: `<form id="f">
+      ${t && isPartTask(t) && !t.done ? `<div class="banner part-banner">👥 <span><b>Für alle:</b> erledigt, sobald jede:r den eigenen Teil abgehakt hat.<br>✓ ${partNeeded(t).filter((x) => partsOf(t).includes(x)).map((x) => esc(dn(x))).join(', ') || 'noch niemand'}<br>⏳ Noch offen: ${partMissing(t).map((x) => esc(dn(x))).join(', ') || 'niemand'}</span></div>` : ''}
       <div class="field"><label for="t-title">Was ist zu tun?</label><input id="t-title" required maxlength="140" placeholder="z. B. Treppenhaus putzen" value="${esc(v.title)}" autofocus></div>
       <div class="field"><label for="t-notes">Notizen</label><textarea id="t-notes" maxlength="1000" placeholder="Details (optional)">${esc(v.notes)}</textarea></div>
       <div class="grid-2 who-due">
