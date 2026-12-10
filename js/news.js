@@ -5,6 +5,15 @@
 // Bitte keine Browser-APIs hier verwenden.
 export const NEWS = [
   {
+    id: '2026-12-10-fixes-2',
+    date: '2026-12-10',
+    label: '🛠️ Bug-Fixes',
+    items: [
+      { icon: '🎤', title: 'Sprachnachrichten zuverlässiger', text: 'Der Mikrofon-Knopf bleibt nicht mehr hängen, und es entstehen keine leeren Aufnahmen mehr, etwa nach einem Anruf. Wechselst du während der Aufnahme die App, wird sie sauber abgebrochen.' },
+      { icon: '💬', title: 'Chat flüssiger', text: 'Bei neuen Nachrichten oder Reaktionen laden Bilder, Videos und Sticker nicht mehr neu und flackern nicht.' },
+    ],
+  },
+  {
     id: '2026-12-10-fixes',
     date: '2026-12-10',
     label: '🛠️ Bug-Fixes',
