@@ -2004,11 +2004,21 @@ const blobToDataURL = (blob) => new Promise((res, rej) => { const r = new FileRe
 const MIC = { stream: null, ctx: null, src: null, an: null, idle: 0, pending: null };
 // „live“ reicht nicht: Nach einem Anruf, Siri oder dem Wechsel in eine andere App liefert iOS die Spur
 // manchmal nur noch stumm (muted) → dann käme eine leere Aufnahme heraus. Lieber neu anfordern.
-const micLive = () => !!MIC.stream && MIC.stream.getAudioTracks().some((t) => t.readyState === 'live' && !t.muted) && !MIC.bad;
+const micLive = () => !!MIC.stream && !MIC.bad && MIC.stream.getAudioTracks().some((t) => t.readyState === 'live');
 async function getMic() {
-  clearTimeout(MIC.idle);
+  clearTimeout(MIC.idle); clearTimeout(MIC.off);
   if (MIC.stream && !micLive()) releaseMic();
-  if (micLive()) { MIC.stream.getAudioTracks().forEach((t) => { t.enabled = true; }); MIC.ctx?.resume?.().catch(() => {}); return MIC.stream; }
+  if (micLive()) {
+    const ts = MIC.stream.getAudioTracks();
+    ts.forEach((t) => { t.enabled = true; });
+    MIC.ctx?.resume?.().catch(() => {});
+    if (!ts.every((t) => t.muted)) return MIC.stream;
+    // iOS schaltet ein pausiertes Mikrofon stumm. Nach dem Einschalten kurz warten, bis es wieder Ton liefert,
+    // statt es (langsam, evtl. mit erneuter Nachfrage) komplett neu anzufordern.
+    await new Promise((res) => { const tm = setTimeout(res, 700); ts[0].addEventListener('unmute', () => { clearTimeout(tm); res(); }, { once: true }); });
+    if (!ts.every((t) => t.muted)) return MIC.stream;
+    releaseMic();
+  }
   if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) throw Object.assign(new Error('Dein Browser unterstützt leider keine Sprachaufnahmen'), { code: 'unsupported' });
   // gleichzeitige Anfragen bündeln (z. B. Vorwärmen beim Antippen + eigentliche Aufnahme)
   MIC.pending ||= navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } })
@@ -2031,12 +2041,13 @@ async function getMic() {
 }
 /** Nach einer Aufnahme: stummschalten statt freigeben (sonst fragt iOS beim nächsten Mal wieder) */
 function pauseMic() {
-  MIC.stream?.getAudioTracks().forEach((t) => { t.enabled = false; });
-  clearTimeout(MIC.idle);
+  // Noch 30 Sekunden bereit lassen → die nächste Aufnahme startet sofort; danach stummschalten
+  clearTimeout(MIC.idle); clearTimeout(MIC.off);
+  MIC.off = setTimeout(() => MIC.stream?.getAudioTracks().forEach((t) => { t.enabled = false; }), 30000);
   MIC.idle = setTimeout(releaseMic, 10 * 60 * 1000);
 }
 function releaseMic() {
-  clearTimeout(MIC.idle);
+  clearTimeout(MIC.idle); clearTimeout(MIC.off);
   MIC.stream?.getTracks().forEach((t) => t.stop());
   MIC.src?.disconnect();
   MIC.stream = null; MIC.src = null; MIC.an = null; MIC.bad = false;
@@ -2051,7 +2062,7 @@ function setupRecorder(root) {
   const MAX_BYTES = 650_000, MAX_SEC = 180;
   const mime = ['audio/mp4;codecs=mp4a.40.2', 'audio/mp4', 'audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus']
     .find((m) => window.MediaRecorder?.isTypeSupported?.(m)) || '';
-  let mr = null, stream = null, ctx = null, raf = 0, t0 = 0, levels = [], chunks = [], size = 0, result = null, preview = null;
+  let mr = null, stream = null, ctx = null, raf = 0, t0 = 0, levels = [], chunks = [], size = 0, result = null, preview = null, starting = false, stopT = 0, failed = false;
 
   const draw = (arr) => {
     const last = arr.slice(-bars.length);
@@ -2061,21 +2072,33 @@ function setupRecorder(root) {
   const setPreviewIcon = (playing) => { playBtn.innerHTML = playing ? I.pause : I.play; };
 
   async function start() {
-    try { stream = await getMic(); } catch (e) { return toast(e.message, 4500); }
+    if (starting) return;
+    starting = true; failed = false;
+    hint.textContent = 'Mikro startet …';
+    root.classList.add('mic-wait');
+    try { stream = await getMic(); } catch (e) { starting = false; root.classList.remove('mic-wait'); hint.textContent = 'Tippe auf den Knopf, um aufzunehmen'; return toast(e.message, 4500); }
+    starting = false; root.classList.remove('mic-wait');
+    if (!root.isConnected) { pauseMic(); return; }
     preview?.pause();
     chunks = []; size = 0; levels = []; result = null;
     root.classList.remove('has');
     playBtn.hidden = discard.hidden = true;
     const opts = { audioBitsPerSecond: 32000 };
     if (mime) opts.mimeType = mime;
-    mr = new MediaRecorder(stream, opts);
+    try { mr = new MediaRecorder(stream, opts); } catch {
+      try { mr = new MediaRecorder(stream); } catch (e) { console.error(e); releaseMic(); hint.textContent = 'Tippe auf den Knopf, um aufzunehmen'; return toast('⚠️ Aufnahme konnte nicht starten, bitte nochmal versuchen'); }
+    }
     mr.ondataavailable = (e) => {
-      if (!e.data.size) return;
+      if (!e.data?.size) return;
       chunks.push(e.data); size += e.data.size;
       if (size > MAX_BYTES && mr.state === 'recording') { stop(); toast('Maximale Länge erreicht'); }
     };
-    mr.onstop = finish;
-    mr.start(400);
+    mr.onerror = (e) => { console.error('MediaRecorder', e.error || e); failed = true; MIC.bad = true; stop(); };
+    let fired = false;
+    const once = () => { if (fired) return; fired = true; clearTimeout(stopT); finish(); };
+    mr.onstop = once;
+    mr._once = once;
+    try { mr.start(400); } catch (e) { console.error(e); releaseMic(); hint.textContent = 'Tippe auf den Knopf, um aufzunehmen'; return toast('⚠️ Aufnahme konnte nicht starten, bitte nochmal versuchen'); }
     try {
       const an = MIC.an;
       if (!an) throw new Error('kein Analyser');
@@ -2100,7 +2123,12 @@ function setupRecorder(root) {
     haptic(15);
   }
   function stop() {
-    if (mr && mr.state !== 'inactive') mr.stop();
+    if (mr && mr.state !== 'inactive') {
+      try { mr.requestData?.(); } catch { /* egal */ }
+      try { mr.stop(); } catch { /* egal */ }
+      // Meldet das Gerät das Ende nie, trotzdem abschließen (sonst hängt das Fenster)
+      const m0 = mr; clearTimeout(stopT); stopT = setTimeout(() => m0._once?.(), 2500);
+    }
     cancelAnimationFrame(raf);
     pauseMic();
     ctx = null; stream = null;
@@ -2110,7 +2138,9 @@ function setupRecorder(root) {
   }
   function finish() {
     const duration = (performance.now() - t0) / 1000;
+    if (failed || (duration >= 0.8 && !chunks.length)) { MIC.bad = true; hint.textContent = 'Das hat nicht geklappt, bitte nochmal aufnehmen'; time.textContent = '0:00'; draw([]); return; }
     if (duration < 0.8 || !chunks.length) { hint.textContent = 'Zu kurz – halte die Aufnahme etwas länger 🙂'; time.textContent = '0:00'; draw([]); return; }
+    if (MIC.an && MIC.ctx?.state === 'running' && levels.length > 8 && Math.max(...levels) < 0.002) MIC.bad = true; // nur Stille → Mikro beim nächsten Mal frisch holen
     const blob = new Blob(chunks, { type: mr.mimeType || mime || 'audio/webm' });
     const n = 40, peaks = [];
     for (let i = 0; i < n; i++) {
@@ -2145,8 +2175,11 @@ function setupRecorder(root) {
   };
   // Neue Aufnahme → alte Vorschau verwerfen
   const origStart = start;
-  btn.onclick = () => { if (mr?.state === 'recording') stop(); else { preview?.pause(); preview = null; origStart(); } };
-  return { get: () => result, cleanup: () => { stop(); preview?.pause(); } };
+  btn.onclick = () => { if (mr?.state === 'recording') stop(); else if (!starting) { preview?.pause(); preview = null; origStart(); } };
+  // App in den Hintergrund (Anruf, App-Wechsel) → Aufnahme beenden, das bisher Aufgenommene bleibt erhalten
+  const onHide = () => { if (document.hidden && mr?.state === 'recording') stop(); };
+  document.addEventListener('visibilitychange', onHide);
+  return { get: () => result, cleanup: () => { document.removeEventListener('visibilitychange', onHide); stop(); preview?.pause(); } };
 }
 
 function pollBody(p) {
@@ -3909,17 +3942,19 @@ function attachHoldToRecord({ form, mic, to, onTap, getExtra, onSent }) {
   lock.innerHTML = '<span class="lk-ico">🔒</span><span class="lk-arrow">⌃</span>';
   form.append(bar, lock);
   const timeEl = $('.dmr-time', bar), hintEl = $('.dmr-hint', bar), delBtn = $('.dmr-del', bar);
-  let st = 'idle', rec = null, holdTimer = 0, sx = 0, sy = 0, pid = null, busy = false, lockUpAt = 0, moveRaf = 0;
+  let st = 'idle', rec = null, holdTimer = 0, sx = 0, sy = 0, lx = 0, pid = null, busy = false, lockUpAt = 0, moveRaf = 0;
   const micIcon = mic.innerHTML;
   const ui = (on) => {
     bar.hidden = !on; lock.hidden = !on || st === 'locked';
     form.classList.toggle('recording', on);
     form.classList.toggle('rec-locked', on && st === 'locked');
     delBtn.hidden = st !== 'locked';
-    hintEl.textContent = st === 'locked' ? 'Freihändig' : '‹ Abbrechen';
+    hintEl.textContent = st === 'locked' ? 'Freihändig' : st === 'starting' ? 'Mikro startet …' : '‹ Abbrechen';
+    form.classList.toggle('mic-wait', on && st === 'starting');
     mic.innerHTML = on && st === 'locked' ? I.send : micIcon;
     mic.setAttribute('aria-label', on && st === 'locked' ? 'Sprachnachricht senden' : 'Sprachnachricht aufnehmen');
-    if (!on) { mic.style.removeProperty('--rx'); lock.style.removeProperty('--ly'); timeEl.textContent = '0:00'; }
+    // Wichtig: ausstehende Zieh-Animation verwerfen, sonst steht der Knopf bei der nächsten Aufnahme noch verschoben da
+    if (!on) { cancelAnimationFrame(moveRaf); moveRaf = 0; mic.style.removeProperty('--rx'); lock.style.removeProperty('--ly'); bar.style.removeProperty('--cp'); timeEl.textContent = '0:00'; }
   };
   const reset = () => { clearTimeout(holdTimer); st = 'idle'; rec = null; pid = null; ui(false); };
   const cancel = (msg) => { rec?.cancel(); reset(); haptic(10); if (msg) toast(msg); };
@@ -3947,7 +3982,7 @@ function attachHoldToRecord({ form, mic, to, onTap, getExtra, onSent }) {
     const ok = await r0.start();
     if (rec !== r0) { if (ok) r0.cancel(); return; } // inzwischen abgebrochen
     if (!ok) { reset(); return; }
-    if (st === 'starting') st = 'hold';
+    if (st === 'starting') { st = 'hold'; ui(true); haptic(12); }
     else if (st === 'released') { // schon losgelassen, bevor das Mikrofon bereit war (z. B. Erlaubnis-Abfrage)
       rec.cancel(); reset(); toast('Halte den Mikrofon-Knopf gedrückt, solange du sprichst 🎤', 3500);
     }
@@ -3957,7 +3992,8 @@ function attachHoldToRecord({ form, mic, to, onTap, getExtra, onSent }) {
     if (busy || (e.pointerType === 'mouse' && e.button !== 0)) return;
     if (st === 'locked') return; // eingerastet: Klick sendet (siehe click)
     e.preventDefault();
-    sx = e.clientX; sy = e.clientY; pid = e.pointerId;
+    sx = lx = e.clientX; sy = e.clientY; pid = e.pointerId;
+    cancelAnimationFrame(moveRaf); moveRaf = 0; mic.style.removeProperty('--rx'); lock.style.removeProperty('--ly'); bar.style.removeProperty('--cp');
     try { mic.setPointerCapture(e.pointerId); } catch { /* egal */ }
     clearTimeout(holdTimer);
     st = 'arming';
@@ -3966,9 +4002,17 @@ function attachHoldToRecord({ form, mic, to, onTap, getExtra, onSent }) {
   });
   mic.addEventListener('pointermove', (e) => {
     if (e.pointerId !== pid || !['hold', 'starting'].includes(st)) return;
-    const dx = e.clientX - sx, dy = e.clientY - sy;
-    const rx = Math.max(-140, Math.min(0, dx)), ly = Math.max(-60, Math.min(0, dy));
-    if (!moveRaf) moveRaf = requestAnimationFrame(() => { moveRaf = 0; mic.style.setProperty('--rx', `${rx}px`); lock.style.setProperty('--ly', `${ly}px`); });
+    // Ausreißer (Sprung um viele Pixel in einem Schritt) ignorieren – kommt auf Handys gelegentlich vor
+    if (Math.abs(e.clientX - lx) > 120) return;
+    lx = e.clientX;
+    const dy = e.clientY - sy, raw = e.clientX - sx;
+    const dx = raw > -10 ? 0 : raw + 10; // kleines Wackeln des Daumens verschiebt nichts
+    const rx = Math.max(-110, Math.min(0, dx)), ly = Math.max(-60, Math.min(0, dy));
+    if (!moveRaf) moveRaf = requestAnimationFrame(() => {
+      moveRaf = 0;
+      if (!['hold', 'starting'].includes(st)) return;
+      mic.style.setProperty('--rx', `${rx}px`); lock.style.setProperty('--ly', `${ly}px`); bar.style.setProperty('--cp', (-rx / 110).toFixed(2));
+    });
     if (dy < -70 && st === 'hold') { st = 'locked'; haptic(20); ui(true); return; }
     if (dx < -110) cancel('Aufnahme verworfen');
   });
