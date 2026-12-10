@@ -6594,8 +6594,8 @@ const PALETTES = {
   xmas: { name: 'Weihnachten', until: '2026-12-27', badge: 'bis 26.12.', accent: ['#c8202f', '#ff5a64'], accent2: ['#1d7f45', '#3fcf7c'],
     light: ['#ffb0b5', '#b7e4c4', '#ffe2a0', '#f6cfd4'], dark: ['#8c1b28', '#1b5a37', '#7f6116', '#5e1a28'], badgeBg: 'linear-gradient(90deg, #e23b45, #2fa35f)' },
   // Sonder-Farbschema Silvester – vom 27.12.2026 bis einschließlich 1.1.2027
-  silvester: { name: 'Silvester', from: '2026-12-27', until: '2027-01-02', badge: 'bis 1.1.', accent: ['#a4700f', '#f5c451'], accent2: ['#6d28d9', '#a78bfa'],
-    light: ['#fde68a', '#ddd6fe', '#fbcfe8', '#bfdbfe'], dark: ['#1e1b4b', '#5b21b6', '#7c5a10', '#0f2a5c'], badgeBg: 'linear-gradient(90deg, #d4a017, #8b5cf6)' },
+  silvester: { name: 'Silvester', from: '2026-12-27', until: '2027-01-02', badge: 'bis 1.1.', accent: ['#a4700f', '#f5c451'], accent2: ['#db2777', '#f472b6'],
+    light: ['#f9a8d4', '#67e8f9', '#fcd34d', '#c4b5fd'], dark: ['#9d174d', '#0e7490', '#a16207', '#6d28d9'], badgeBg: 'linear-gradient(90deg, #ff4d8d, #ffd23f, #3ee0c9, #7c5cff)' },
 };
 /** Ist ein Farbschema heute verfügbar? (zeitlich begrenzte verschwinden ab ihrem Enddatum) */
 const paletteAvailable = (p) => !!p && (!p.from || today() >= p.from) && (!p.until || today() < p.until);
@@ -6644,6 +6644,7 @@ function applyPalette() {
     ? [custom, `color-mix(in srgb, ${custom} 55%, ${d ? '#000' : '#fff'})`, `color-mix(in srgb, ${custom} 60%, #ff7ab6)`, `color-mix(in srgb, ${custom} 50%, #ffd27a)`]
     : p[d ? 'dark' : 'light'];
   blobs.forEach((c, i) => st.setProperty(`--blob-${i + 1}`, c));
+  document.documentElement.classList.toggle('pal-silvester', key === 'silvester'); // Konfetti im Hintergrund
   // Für die Startanimation merken (wird beim nächsten Start sofort im HTML genutzt)
   LS.set('splash', { accent: btn.bg, fg: btn.fg, blobs: blobs.slice(0, 3), until: p.until || null }); // Sonderfarben: Startbildschirm ignoriert sie nach Ablauf
 }
