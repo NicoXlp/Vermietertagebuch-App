@@ -3039,8 +3039,8 @@ function chatSheet(id) {
             <label class="dm-mi" id="dm-photo" role="menuitem">${I.photo}<span>Foto oder Video</span><input type="file" id="dm-file" accept="image/*,video/*" multiple hidden></label>
             <button type="button" class="dm-mi" id="dm-gif" role="menuitem">${GIF_LABEL}<span>GIF</span></button>
             <button type="button" class="dm-mi" id="dm-stk" role="menuitem">${I.sticker}<span>Sticker</span></button>
-            <button type="button" class="dm-mi" data-act="game-new" data-id="${id}" role="menuitem"><span class="dm-mi-emo">🎮</span><span>Minispiel</span></button>
             <button type="button" class="dm-mi" id="dm-task" role="menuitem">${I.tasks}<span>Aufgabe zuteilen</span></button>
+            <button type="button" class="dm-mi" data-act="game-new" data-id="${id}" role="menuitem"><span class="dm-mi-emo">🎮</span><span>Minispiel</span></button>
             <button type="button" class="dm-mi" data-act="shop-private" data-id="${id}" role="menuitem"><span class="dm-mi-emo">🛒</span><span>Private Einkaufsliste</span></button>
             <button type="button" class="dm-mi" data-act="parcel" data-id="${id}" role="menuitem"><span class="dm-mi-emo">📦</span><span>Paket angenommen</span></button>
           </div>
