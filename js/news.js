@@ -12,6 +12,7 @@ export const NEWS = [
       { icon: '🎮', title: 'Minispiele immer aktuell', text: 'Es wird jetzt zuverlässig angezeigt, wenn du dran bist, ohne die App neu zu starten.' },
       { icon: '🎤', title: 'Sprachnachrichten', text: 'Das Mikro startet ohne Verzögerung, der Knopf bleibt nicht mehr hängen oder verschoben, und leere Aufnahmen gibt es nicht mehr. Gilt im Chat und im Social Hub.' },
       { icon: '💬', title: 'Chat flüssiger', text: 'Nachrichten kommen nach dem Zurückkehren in die App sofort an, und Bilder, Videos und Sticker flackern nicht mehr.' },
+      { icon: '✊', title: 'Duell-Einsätze', text: 'Die Einsatz-Vorschläge lassen sich jetzt antippen, der gewählte Einsatz wird markiert.' },
     ],
   },
   {
