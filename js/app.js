@@ -2,6 +2,10 @@ import './compat.js';
 import { createStore, newId, COLLECTIONS, readLocal } from './store.js';
 import { parseICS, buildICS } from './ics.js';
 import { NEWS } from './news.js';
+import {
+  GAMES, tttNew, tttMove, farbenNew, farbenPlay, farbenDraw, farbenPass, canPlay, colorOf, valueOf, topCard, activeColor, COLORS,
+  RPS, rpsNew, rpsPick, emojiNew, emojiGuess, emojiPattern, EMOJI_TRIES, waitingFor,
+} from './games.js';
 import * as CONFIG from './config.js';
 // Als Namensraum importiert: fehlt ein Eintrag (z. B. ältere config.js im Zwischenspeicher), gilt er als „nicht gesetzt“
 const FIREBASE_CONFIG = CONFIG.FIREBASE_CONFIG ?? null;
@@ -2524,6 +2528,7 @@ function dmPreview(m) {
   if (m.voice) return `${who}🎤 Sprachnachricht (${fmtDur(m.voice.duration)})`;
   if (m.media?.length && m.media.every((x) => x.kind === 'gif' || x.gif)) return `${who}🎞️ GIF${m.text ? ` · ${snippet(m.text, 40)}` : ''}`;
   if (m.media?.length) return `${who}${m.media.every((x) => x.kind === 'video') ? '🎬 Video' : '📷 Foto'}${m.media.length > 1 ? ` (${m.media.length})` : ''}${m.text ? ` · ${snippet(m.text, 40)}` : ''}`;
+  if (m.game) return `${who}🎮 ${GAMES[m.game.kind]?.name || 'Minispiel'}`;
   if (m.taskId) return `${who}📋 ${state.tasks.find((t) => t.id === m.taskId)?.title || 'Aufgabe'}`;
   if (m.feedbackId) { const f = state.feedback.find((x) => x.id === m.feedbackId); return `${who}${f?.kind === 'bug' ? '🐞 Bug' : '💡 Wunsch'}: ${f?.title || 'gelöscht'}`; }
   return who + snippet(m.text, 60);
@@ -2559,6 +2564,293 @@ function dmFeedbackCard(m) {
   </button>`;
 }
 
+/* ═══════════════════════════════════════════════════════════════════════════
+   Minispiele im Privatchat (Spiellogik in games.js)
+   Ein Spiel ist eine Privatnachricht mit dem Feld `game`. Jeder Zug ändert diese Nachricht,
+   die andere Person bekommt eine Mitteilung, wenn sie dran ist.
+   ═══════════════════════════════════════════════════════════════════════════ */
+const gameMsg = (mid) => state.messages.find((m) => m.id === mid && m.game);
+const gName = (g) => GAMES[g.kind]?.name || 'Spiel';
+const gIcon = (g) => GAMES[g.kind]?.icon || '🎮';
+const oppOf = (g) => g.players.find((p) => p !== state.me) || g.players[0];
+/** Kurzer Status aus meiner Sicht: { text, cls } */
+function gameStatus(g) {
+  const opp = oppOf(g), on = dn(opp);
+  if (g.winner === 'draw') return { text: '🤝 Unentschieden', cls: 'draw' };
+  if (g.winner) {
+    if (g.kind === 'emoji') {
+      if (g.solved) return g.winner === state.me ? { text: '🎉 Du hast es erraten!', cls: 'won' } : { text: `🎉 ${on} hat es erraten`, cls: 'lost' };
+      return g.author === state.me ? { text: `😎 ${on} kam nicht drauf`, cls: 'won' } : { text: '😅 Nicht erraten', cls: 'lost' };
+    }
+    return g.winner === state.me ? { text: '🏆 Du hast gewonnen!', cls: 'won' } : { text: `🏆 ${on} hat gewonnen`, cls: 'lost' };
+  }
+  const wait = waitingFor(g);
+  if (wait.includes(state.me)) return { text: g.kind === 'emoji' ? '🤔 Du rätst!' : '👉 Du bist dran!', cls: 'turn' };
+  return { text: `⏳ ${on} ist dran`, cls: '' };
+}
+function dmGameCard(m) {
+  const g = m.game, st = gameStatus(g);
+  let mini = '';
+  if (g.kind === 'ttt') mini = `<div class="ttt-mini">${g.board.map((c, i) => `<i class="${c ? c.toLowerCase() : ''} ${g.line?.includes(i) ? 'win' : ''}">${c === 'X' ? '✕' : c === 'O' ? '◯' : ''}</i>`).join('')}</div>`;
+  else if (g.kind === 'emoji') mini = `<div class="emo-mini">${esc(g.emojis)}</div>`;
+  else if (g.kind === 'rps') mini = `<div class="rps-mini">Du <b>${g.score[state.me] || 0} : ${g.score[oppOf(g)] || 0}</b> ${esc(dn(oppOf(g)))}${g.stake ? `<small>🎯 ${esc(g.stake)}</small>` : ''}</div>`;
+  else if (g.kind === 'farben') mini = `<div class="fb-mini">${farbenCard(topCard(g), { small: true, wish: g.wish })}<span>Du: ${plural(g.hands[state.me]?.length || 0, 'Karte', 'Karten')} · ${esc(dn(oppOf(g)))}: ${g.hands[oppOf(g)]?.length || 0}</span></div>`;
+  return `<button class="dm-game ${st.cls}" data-act="game-open" data-id="${m.id}">
+    <div class="eyebrow-s">🎮 Minispiel · ${gIcon(g)} ${esc(gName(g))}</div>
+    ${mini}
+    <div class="dm-game-st">${esc(st.text)}</div>
+    <span class="dm-game-go">${g.winner ? 'Ansehen' : waitingFor(g).includes(state.me) ? 'Spielen' : 'Öffnen'} ›</span>
+  </button>`;
+}
+
+/** Auswahl im „+“-Menü des Privatchats */
+function gamePicker(to) {
+  openSheet({
+    title: '🎮 Minispiel starten',
+    html: `<p class="small muted" style="margin:0 0 12px">Gegen ${nameHtml(to, dn(to))}. Ihr spielt abwechselnd, wer dran ist, bekommt eine Mitteilung.</p>
+      <div class="menu-list game-pick">${Object.entries(GAMES).map(([k, x]) => `<button data-g="${k}"><span class="mi-emo" aria-hidden="true">${x.icon}</span><span>${x.name}<span class="desc">${x.desc}</span></span></button>`).join('')}</div>`,
+    onMount: (api) => api.body.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-g]');
+      if (!b) return;
+      api.close();
+      const k = b.dataset.g;
+      if (k === 'emoji') setTimeout(() => emojiCreateSheet(to), 150);
+      else if (k === 'rps') setTimeout(() => rpsCreateSheet(to), 150);
+      else startGame(to, k === 'ttt' ? tttNew(state.me, to) : farbenNew(state.me, to));
+    }),
+  });
+}
+function startGame(to, game) {
+  const g = { ...game, by: state.me, startedAt: Date.now() };
+  const mid = newId();
+  addDoc('messages', { id: mid, members: [state.me, to].sort(), author: state.me, to, createdAt: Date.now(), read: false, text: '', game: g });
+  haptic(10);
+  emit('game', { title: `🎮 ${myName()} fordert dich heraus`, body: `${gIcon(g)} ${gName(g)}${g.kind === 'rps' && g.stake ? ` · Einsatz: ${g.stake}` : ''}${g.kind === 'emoji' ? ' · Errätst du es?' : ''}`, to: [to], tab: `dm:${state.me}`, tag: `game-${mid}` });
+  setTimeout(() => gameSheet(mid), 200);
+}
+function emojiCreateSheet(to) {
+  openSheet({
+    title: '🧩 Emoji-Rätsel',
+    html: `<form id="emf">
+      <p class="small muted" style="margin:0 0 12px">Denk dir einen Begriff aus und beschreibe ihn nur mit Emojis. ${esc(dn(to))} hat ${EMOJI_TRIES} Versuche und bekommt nach jedem Fehlversuch einen Buchstaben verraten.</p>
+      <div class="field"><label for="em-a">Begriff (bleibt geheim)</label><input id="em-a" maxlength="40" required placeholder="z. B. Weihnachtsmarkt" autocomplete="off"></div>
+      <div class="field"><label for="em-e">Emojis</label><input id="em-e" maxlength="60" required placeholder="z. B. 🎄🍷🎪" autocomplete="off" inputmode="text"></div>
+      <div class="field"><label for="em-h">Kategorie (optional)</label><input id="em-h" maxlength="60" placeholder="z. B. Film, Essen, Ort, jemand aus dem Haus"></div>
+      <div class="sheet-actions"><button class="btn primary" type="submit">Rätsel senden</button></div>
+    </form>`,
+    onMount: (api) => {
+      const f = $('#emf', api.el);
+      f.onsubmit = (e) => {
+        e.preventDefault();
+        const a = $('#em-a', f).value.trim(), em = $('#em-e', f).value.trim();
+        if (!a || !em) return toast('Bitte Begriff und Emojis eintragen');
+        if (/[a-zA-ZäöüÄÖÜß]{3,}/.test(em)) return toast('Bei den Emojis bitte keine Wörter verraten 😉');
+        api.close();
+        startGame(to, emojiNew(state.me, to, a, em, $('#em-h', f).value));
+      };
+    },
+  });
+}
+const RPS_STAKES = ['Verlierer bringt den Müll raus', 'Verlierer spült ab', 'Verlierer gibt einen aus', 'Nur zum Spaß'];
+function rpsCreateSheet(to, stake = '') {
+  openSheet({
+    title: '✊ Schnick-Schnack-Duell',
+    html: `<form id="rpf">
+      <p class="small muted" style="margin:0 0 12px">Schere, Stein, Papier: Ihr wählt gleichzeitig und geheim. Wer zuerst 2 Runden gewinnt, hat das Duell gewonnen.</p>
+      <div class="field"><label for="rp-s">Einsatz (optional)</label><input id="rp-s" maxlength="80" placeholder="Worum spielt ihr?" value="${esc(stake)}"></div>
+      <div class="chips rps-stakes">${RPS_STAKES.map((x) => `<button type="button" class="chip" data-stake="${esc(x)}">${esc(x)}</button>`).join('')}</div>
+      <div class="sheet-actions"><button class="btn primary" type="submit">Duell starten</button></div>
+    </form>`,
+    onMount: (api) => {
+      const f = $('#rpf', api.el);
+      f.addEventListener('click', (e) => { const c = e.target.closest('[data-stake]'); if (c) { e.preventDefault(); $('#rp-s', f).value = c.dataset.stake === 'Nur zum Spaß' ? '' : c.dataset.stake; } });
+      f.onsubmit = (e) => { e.preventDefault(); api.close(); startGame(to, rpsNew(state.me, to, $('#rp-s', f).value.trim())); };
+    },
+  });
+}
+
+/** Zug ausführen (sicher gegen gleichzeitige Züge) und die andere Person benachrichtigen */
+function gameMove(mid, fn) {
+  const m0 = gameMsg(mid);
+  if (!m0) return false;
+  const before = m0.game;
+  const test = fn(structuredClone(before));
+  if (!test) { haptic([10, 40, 10]); return false; }
+  mutate('messages', mid, (cur) => {
+    if (!cur.game) return cur;
+    const n = fn(cur.game);
+    return n ? { ...cur, game: { ...n, by: state.me, at: Date.now() } } : cur;
+  });
+  haptic(8);
+  const g = gameMsg(mid)?.game;
+  if (!g) return true;
+  const opp = oppOf(g);
+  const msg = { to: [opp], tab: `dm:${state.me}`, tag: `game-${mid}` };
+  if (g.winner && !before.winner) {
+    const lostMe = g.winner !== state.me && g.winner !== 'draw';
+    if (g.winner === state.me) gameConfetti();
+    const title = g.winner === 'draw' ? `🤝 ${gName(g)}: Unentschieden`
+      : g.kind === 'emoji' ? (g.solved ? `🎉 ${myName()} hat dein Emoji-Rätsel erraten` : `😅 ${myName()} kam nicht auf „${g.answer}“`)
+        : lostMe ? `🏆 Du hast ${gName(g)} gewonnen!` : `😅 ${myName()} hat ${gName(g)} gewonnen`;
+    emit('game', { ...msg, title, body: g.kind === 'rps' && g.stake ? `Einsatz: ${g.stake}` : 'Revanche? 😉' });
+  } else if (waitingFor(g).includes(opp) && (g.kind === 'rps' || !waitingFor(before).includes(opp))) {
+    emit('game', { ...msg, title: g.kind === 'rps' ? `✊ ${myName()} hat gewählt, du bist dran` : `🎮 Du bist dran: ${gName(g)}`, body: `${gIcon(g)} ${gName(g)} gegen ${myName()}` });
+  }
+  return true;
+}
+function gameConfetti() {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const box = document.createElement('div');
+  box.className = 'confetti';
+  const colors = ['#ff8a3d', '#1fb5b0', '#8b5cf6', '#ec4899', '#ffd43b', '#4dabf7'];
+  box.innerHTML = Array.from({ length: 60 }, () => `<i style="left:${Math.random() * 100}%;background:${colors[Math.floor(Math.random() * colors.length)]};animation-duration:${2 + Math.random() * 1.5}s;animation-delay:${Math.random() * 0.5}s;--r:${Math.random() * 720 - 360}deg"></i>`).join('');
+  document.body.appendChild(box);
+  setTimeout(() => box.remove(), 4200);
+}
+function rematch(mid) {
+  const g = gameMsg(mid)?.game;
+  if (!g) return;
+  const to = oppOf(g);
+  if (g.kind === 'emoji') return emojiCreateSheet(to);
+  if (g.kind === 'rps') return startGame(to, rpsNew(state.me, to, g.stake));
+  startGame(to, g.kind === 'ttt' ? tttNew(state.me, to) : farbenNew(state.me, to));
+}
+
+/** Spielfenster – aktualisiert sich live, wenn die andere Person zieht */
+const gameUi = {}, gameCheered = new Set();
+function gameSheet(mid) {
+  if (!gameMsg(mid)) return toast('Dieses Spiel gibt es nicht mehr');
+  const ui = (gameUi[mid] = { pick: null, gift: false });
+  let lastKey = '';
+  const paint = (api) => {
+    const m = gameMsg(mid);
+    if (!m) { api.close(); return; }
+    const key = JSON.stringify(m.game) + JSON.stringify(ui);
+    if (key === lastKey) return;
+    lastKey = key;
+    $('#gm', api.el).innerHTML = gameBody(m);
+    if (m.game.winner === state.me && !gameCheered.has(mid)) { gameCheered.add(mid); if (m.game.by !== state.me) gameConfetti(); }
+  };
+  openSheet({
+    title: `${gIcon(gameMsg(mid).game)} ${gName(gameMsg(mid).game)}`,
+    html: '<div id="gm" class="game-wrap"></div>',
+    refresh: paint,
+    onMount: (api) => {
+      paint(api);
+      api.body.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const inp = $('#eg-in', api.el);
+        if (inp?.value.trim()) gameMove(mid, (g) => emojiGuess(g, state.me, inp.value));
+      });
+      api.body.addEventListener('click', (e) => {
+        const t = (s) => e.target.closest(s);
+        let b;
+        if ((b = t('[data-ttt]'))) gameMove(mid, (g) => tttMove(g, state.me, +b.dataset.ttt));
+        else if ((b = t('[data-rps]'))) gameMove(mid, (g) => rpsPick(g, state.me, b.dataset.rps));
+        else if ((b = t('[data-card]'))) farbenTap(mid, b.dataset.card, api);
+        else if ((b = t('[data-color]'))) { const c = ui.pick; ui.pick = null; gameMove(mid, (g) => farbenPlay(g, state.me, c, { color: b.dataset.color })); paint(api); }
+        else if (t('[data-fb-cancel]')) { ui.pick = null; ui.gift = false; paint(api); }
+        else if (t('[data-fb-draw]')) gameMove(mid, (g) => farbenDraw(g, state.me));
+        else if (t('[data-fb-pass]')) gameMove(mid, (g) => farbenPass(g, state.me));
+        else if (t('[data-rematch]')) { api.close(); setTimeout(() => rematch(mid), 150); }
+        else if (t('[data-rules]')) { const r = $('.fb-rules', api.el); if (r) r.hidden = !r.hidden; }
+      });
+    },
+    onClose: () => { delete gameUi[mid]; },
+  });
+}
+function farbenTap(mid, card, api) {
+  const ui = gameUi[mid], g = gameMsg(mid)?.game;
+  if (!g || g.winner) return;
+  if (ui.gift) { // Geschenk: zweite Karte auswählen
+    const gc = ui.pick; ui.pick = null; ui.gift = false;
+    if (card !== gc) gameMove(mid, (x) => farbenPlay(x, state.me, gc, { gift: card }));
+    api.refresh?.(api);
+    return;
+  }
+  if (g.turn !== state.me) return toast(`${dn(oppOf(g))} ist gerade dran`);
+  if (!canPlay(g, card)) { haptic([10, 40, 10]); return toast(g.draw2 ? `Leg eine +2 oder zieh ${g.draw2} Karten` : 'Die Karte passt gerade nicht'); }
+  const v = valueOf(card);
+  if (v === 'wahl') { ui.pick = card; api.refresh?.(api); return; }
+  if (v === 'geschenk' && g.hands[state.me].length > 2) { ui.pick = card; ui.gift = true; api.refresh?.(api); return; }
+  gameMove(mid, (x) => farbenPlay(x, state.me, card, {}));
+}
+
+function gameBody(m) {
+  const g = m.game, st = gameStatus(g), opp = oppOf(g);
+  const head = `<div class="gm-vs">${avatar(state.me, 30)}<b>Du</b><span class="muted">gegen</span><b>${nameHtml(opp, dn(opp))}</b>${avatar(opp, 30)}</div>
+    <div class="gm-status ${st.cls}">${esc(st.text)}</div>`;
+  const end = g.winner ? `<div class="sheet-actions"><button class="btn primary block" data-rematch>🔁 Revanche</button></div>` : '';
+  if (g.kind === 'ttt') {
+    const myMark = g.x === state.me ? 'X' : 'O';
+    return `${head}<div class="ttt">${g.board.map((c, i) => `<button class="ttt-c ${c ? c.toLowerCase() : ''} ${g.line?.includes(i) ? 'win' : ''}" data-ttt="${i}" ${c || g.winner || g.turn !== state.me ? 'disabled' : ''} aria-label="Feld ${i + 1}">${c === 'X' ? '✕' : c === 'O' ? '◯' : ''}</button>`).join('')}</div>
+      <p class="small muted center">Du spielst ${myMark === 'X' ? '✕' : '◯'} · drei in einer Reihe gewinnt</p>${end}`;
+  }
+  if (g.kind === 'rps') {
+    const cur = g.rounds[g.rounds.length - 1] || {};
+    const done = g.rounds.filter((r) => r.w);
+    const nm = (id) => (id === state.me ? 'Du' : esc(dn(id)));
+    return `${head}${g.stake ? `<div class="rps-stake">🎯 Einsatz: <b>${esc(g.stake)}</b></div>` : ''}
+      <div class="rps-score"><div><b>${g.score[state.me] || 0}</b><span>Du</span></div><i>:</i><div><b>${g.score[opp] || 0}</b><span>${esc(dn(opp))}</span></div></div>
+      ${g.winner ? '' : cur[state.me] ? `<p class="center rps-wait">Du hast ${RPS[cur[state.me]][0]} gewählt. Warte auf ${esc(dn(opp))} …</p>`
+        : `<p class="center small muted">Runde ${g.rounds.length} · wähle geheim:</p><div class="rps-pick">${Object.entries(RPS).map(([k, [e, l]]) => `<button data-rps="${k}"><span>${e}</span>${l}</button>`).join('')}</div>`}
+      ${done.length ? `<div class="list card tight rps-hist">${done.map((r, i) => `<div class="list-item"><span class="muted small">Runde ${i + 1}</span><span class="rps-h">${RPS[r[state.me]][0]} <span class="muted">vs</span> ${RPS[r[opp]][0]}</span><b class="small">${r.w === 'draw' ? '🤝 Gleich' : `${nm(r.w)} ✓`}</b></div>`).join('')}</div>` : ''}${end}`;
+  }
+  if (g.kind === 'emoji') {
+    const mineQ = g.author === state.me;
+    const left = EMOJI_TRIES - g.guesses.length;
+    return `${head}<div class="emo-big">${esc(g.emojis)}</div>
+      ${g.hint ? `<p class="center small muted">Kategorie: <b>${esc(g.hint)}</b></p>` : ''}
+      <div class="emo-pattern" aria-label="Hinweis">${esc(mineQ || g.winner ? g.answer.toUpperCase() : emojiPattern(g))}</div>
+      ${g.guesses.length ? `<div class="emo-guesses">${g.guesses.map((x, i) => `<span class="${g.solved && i === g.guesses.length - 1 ? 'ok' : 'no'}">${g.solved && i === g.guesses.length - 1 ? '✅' : '❌'} ${esc(x)}</span>`).join('')}</div>` : ''}
+      ${!g.winner && !mineQ ? `<form class="emo-form" id="eg-f"><input id="eg-in" maxlength="40" placeholder="Deine Lösung …" autocomplete="off" required><button class="btn primary" type="submit">Raten</button></form><p class="small muted center">Noch ${plural(left, 'Versuch', 'Versuche')}</p>` : ''}
+      ${!g.winner && mineQ ? `<p class="small muted center">${esc(dn(opp))} rät gerade · noch ${plural(left, 'Versuch', 'Versuche')}</p>` : ''}
+      ${g.winner ? `<p class="center">Lösung: <b>${esc(g.answer)}</b></p>` : ''}${end}`;
+  }
+  // 4 Farben
+  const ui = gameUi[m.id] || {};
+  const hand = [...(g.hands[state.me] || [])].sort((a, b) => (colorOf(a) + valueOf(a).padStart(2, '0')).localeCompare(colorOf(b) + valueOf(b).padStart(2, '0')));
+  const myTurn = g.turn === state.me && !g.winner;
+  const by = g.by === state.me ? 'Du' : esc(dn(g.by || opp));
+  const info = g.winner ? '' : {
+    plus2: g.draw2 ? (myTurn ? `⚠️ Du musst ${g.draw2} Karten ziehen, außer du legst selbst eine +2` : `${esc(dn(opp))} muss ${g.draw2} Karten ziehen (oder kontert mit +2)`) : '',
+    pause: g.by === state.me ? '⏸ Pause gelegt: du bist gleich nochmal dran' : `⏸ ${by} hat Pause gelegt: du setzt aus`,
+    wahl: `🎨 ${by} wünscht sich ${COLORS[g.wish]?.[0] || ''}`,
+    geschenk: g.by === state.me ? `🎁 Du hast ${esc(dn(opp))} eine Karte geschenkt` : `🎁 ${by} hat dir eine Karte geschenkt`,
+    took2: `${by} ${g.by === state.me ? 'hast' : 'hat'} Strafkarten gezogen`,
+    drew: myTurn && g.drew ? 'Du hast gezogen: leg eine passende Karte oder tippe auf „Weiter“' : '',
+  }[g.last] || '';
+  const picker = ui.pick && !ui.gift ? `<div class="fb-choose"><p>Welche Farbe wünschst du dir?</p><div class="fb-colors">${Object.entries(COLORS).map(([k, [n, c]]) => `<button data-color="${k}" style="--c:${c}">${n}</button>`).join('')}</div><button class="link" data-fb-cancel>Abbrechen</button></div>`
+    : ui.gift ? '<div class="fb-choose"><p>🎁 Welche Karte schenkst du her? Tippe sie unten an.</p><button class="link" data-fb-cancel>Abbrechen</button></div>' : '';
+  return `${head}
+    <div class="fb-opp">${avatar(opp, 26)}<span>${esc(dn(opp))}</span><span class="fb-backs">${Array.from({ length: Math.min(g.hands[opp]?.length || 0, 12) }, () => '<i></i>').join('')}</span><b>${g.hands[opp]?.length || 0}</b>${g.last1 === opp && !g.winner ? '<span class="fb-last">Letzte Karte!</span>' : ''}</div>
+    <div class="fb-table">
+      <button class="fb-deck" data-fb-draw ${myTurn && !g.drew ? '' : 'disabled'} aria-label="Karte ziehen"><span>${g.draw2 && myTurn ? `+${g.draw2}` : '＋'}</span><small>${g.draw2 && myTurn ? 'ziehen' : `Ziehen · ${g.deck.length}`}</small></button>
+      ${farbenCard(topCard(g), { wish: g.wish })}
+      <div class="fb-now"><span class="fb-dot" style="--c:${COLORS[activeColor(g)]?.[1] || '#888'}"></span><small>${esc(COLORS[activeColor(g)]?.[0] || '')}</small></div>
+    </div>
+    ${info ? `<p class="fb-info">${info}</p>` : ''}
+    ${picker}
+    <div class="fb-hand ${myTurn ? 'turn' : ''}">${hand.map((c) => farbenCard(c, { play: myTurn && !ui.pick && canPlay(g, c), sel: ui.pick === c, giftable: ui.gift && c !== ui.pick })).join('')}</div>
+    ${myTurn && g.drew ? '<div class="sheet-actions"><button class="btn block" data-fb-pass>Weiter</button></div>' : ''}
+    ${g.last1 === state.me && !g.winner ? '<p class="center fb-lastme">🔔 Letzte Karte!</p>' : ''}
+    <button class="link fb-rules-btn" data-rules>Spielregeln</button>
+    <div class="fb-rules small muted" hidden>Leg eine Karte mit <b>gleicher Farbe</b> oder <b>gleichem Wert</b>. Passt nichts, ziehst du eine Karte.<br>
+      <b>+2</b>: Der andere zieht 2 Karten, außer er kontert mit +2 (dann werden es mehr).<br><b>⏸ Pause</b>: Der andere setzt aus, du bist nochmal dran.<br>
+      <b>🎁 Geschenk</b>: Du schenkst dem anderen eine deiner Karten.<br><b>🎨 Farbwahl</b>: Passt immer, du bestimmst die nächste Farbe.<br>Wer zuerst keine Karten mehr hat, gewinnt.</div>
+    ${end}`;
+}
+const FB_LABEL = { '+2': '+2', pause: '⏸', geschenk: '🎁', wahl: '🎨' };
+function farbenCard(c, { small = false, play = false, sel = false, giftable = false, wish = null } = {}) {
+  if (!c) return '';
+  const col = colorOf(c), v = valueOf(c);
+  const color = col === 'w' ? (wish ? COLORS[wish][1] : null) : COLORS[col][1];
+  const label = FB_LABEL[v] || v;
+  const tag = small ? 'span' : 'button';
+  return `<${tag} class="fcard ${col === 'w' ? 'wild' : ''} ${small ? 'sm' : ''} ${play ? 'play' : ''} ${sel ? 'sel' : ''} ${giftable ? 'gift' : ''}" ${small ? '' : `data-card="${esc(c)}"`} style="${color ? `--c:${color}` : ''}" aria-label="${col === 'w' ? 'Farbwahl' : `${COLORS[col][0]} ${label}`}">
+    <span class="fc-tl">${label}</span><span class="fc-mid">${label}</span><span class="fc-br">${label}</span></${tag}>`;
+}
+
 function dmMessagesHtml(id, ui = {}) {
   const all = dmWith(id);
   // Lange Chats: nur die letzten Nachrichten zeichnen (schneller), ältere auf Wunsch nachladen
@@ -2576,11 +2868,12 @@ function dmMessagesHtml(id, ui = {}) {
     const d = iso(new Date(m.createdAt));
     const sep = d !== day ? `<div class="dm-day">${esc(fmtDay(d))}</div>` : '';
     day = d;
-    const kind = m.sticker ? 'bare sticker' : m.voice ? 'bare' : m.taskId || m.feedbackId ? 'rich' : m.media?.length ? 'media' : '';
+    const kind = m.sticker ? 'bare sticker' : m.voice ? 'bare' : m.taskId || m.feedbackId || m.game ? 'rich' : m.media?.length ? 'media' : '';
     const cap = m.text ? longText(`m-${m.id}`, m.text, 'txt', 600) : '';
     const body = m.sticker ? `<img class="dm-sticker" alt="Sticker" src="${esc(m.sticker.data)}" style="${stickerBox(m.sticker, 150)}">`
       : m.voice ? voiceBody(m)
       : m.feedbackId ? dmFeedbackCard(m)
+      : m.game ? dmGameCard(m)
       : m.taskId ? dmTaskCard(m) + cap
         : m.media?.length || m.mediaExpired ? mediaGrid({ ...m, text: '' }) + cap
           : longText(`m-${m.id}`, m.text, 'txt dm-plain', 600, true);
@@ -2663,6 +2956,7 @@ function chatSheet(id) {
             <label class="dm-mi" id="dm-photo" role="menuitem">${I.photo}<span>Foto oder Video</span><input type="file" id="dm-file" accept="image/*,video/*" multiple hidden></label>
             <button type="button" class="dm-mi" id="dm-gif" role="menuitem">${GIF_LABEL}<span>GIF</span></button>
             <button type="button" class="dm-mi" id="dm-stk" role="menuitem">${I.sticker}<span>Sticker</span></button>
+            <button type="button" class="dm-mi" data-act="game-new" data-id="${id}" role="menuitem"><span class="dm-mi-emo">🎮</span><span>Minispiel</span></button>
             <button type="button" class="dm-mi" id="dm-task" role="menuitem">${I.tasks}<span>Aufgabe zuteilen</span></button>
             <button type="button" class="dm-mi" data-act="shop-private" data-id="${id}" role="menuitem"><span class="dm-mi-emo">🛒</span><span>Private Einkaufsliste</span></button>
             <button type="button" class="dm-mi" data-act="parcel" data-id="${id}" role="menuitem"><span class="dm-mi-emo">📦</span><span>Paket angenommen</span></button>
@@ -6083,6 +6377,8 @@ const ACTIONS = {
   'bin-view': (d) => { state.binView = d.v; LS.set('binView', d.v); renderNow(false); },
   notify: () => notifySheet(),
   'samsung-chrome': () => samsungChromeSheet(),
+  'game-new': (d) => gamePicker(d.id),
+  'game-open': (d) => gameSheet(d.id),
   'samsung-later': () => { LS.set('samsungHintUntil', Date.now() + 3 * 864e5); renderNow(false); },
   'push-setup': async (d, el) => {
     if (el) el.disabled = true;

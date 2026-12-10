@@ -98,6 +98,7 @@ export const EVENT_TYPES = [
   ['parcel', '📦 Pakete (abgeholt)'],
   ['loan', '🔁 Verleih-Liste (Verliehen, Erinnerungen)'],
   ['appointment', '📅 Termine (neu & Erinnerungen)'],
+  ['game', '🎮 Minispiele (du bist dran)'],
   ['birthday', '🎂 Geburtstage'],
   ['weekly', '📊 Wochenrückblick am Sonntag'],
   ['feedback', '💡 Neue Wünsche & Bug-Meldungen'],
