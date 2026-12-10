@@ -1769,6 +1769,24 @@ const mediaObserver = 'IntersectionObserver' in window
     if (e.isIntersecting) { mediaObserver.unobserve(e.target); hydrateOne(e.target); }
   }), { rootMargin: '400px' })
   : null;
+/** Liste aktualisieren, ohne alles neu aufzubauen: unveränderte Einträge (gleicher Schlüssel,
+    gleiches HTML) bleiben stehen. So laden Bilder, Videos & Sticker nicht neu und nichts flackert. */
+function patchChildren(el, html) {
+  const tpl = document.createElement('template');
+  tpl.innerHTML = html;
+  const keyOf = (n) => (n.dataset.mid ? 'm:' + n.dataset.mid : n.className + ':' + n.textContent);
+  const old = new Map();
+  for (const n of el.children) { const k = keyOf(n); if (!old.has(k)) old.set(k, n); }
+  const next = [...tpl.content.children].map((n) => {
+    const h = n.outerHTML, o = old.get(keyOf(n));
+    if (o && o._h === h) { old.delete(keyOf(n)); return o; }
+    n._h = h;
+    return n;
+  });
+  [...el.childNodes].forEach((n) => { if (n.nodeType !== 1) n.remove(); });
+  next.forEach((n, i) => { if (el.children[i] !== n) el.insertBefore(n, el.children[i] || null); });
+  while (el.children.length > next.length) el.lastElementChild.remove();
+}
 function hydrateMedia() {
   $$('img[data-media].blur').forEach((img) => (mediaObserver ? mediaObserver.observe(img) : hydrateOne(img)));
 }
@@ -1984,9 +2002,12 @@ const blobToDataURL = (blob) => new Promise((res, rej) => { const r = new FileRe
    Mikrofon nur einmal angefordert und danach wiederverwendet; zwischen Aufnahmen ist es stummgeschaltet.
    Nach 10 Minuten ohne Aufnahme (oder beim Verlassen der Seite) wird es ganz freigegeben. */
 const MIC = { stream: null, ctx: null, src: null, an: null, idle: 0, pending: null };
-const micLive = () => !!MIC.stream && MIC.stream.getAudioTracks().some((t) => t.readyState === 'live');
+// „live“ reicht nicht: Nach einem Anruf, Siri oder dem Wechsel in eine andere App liefert iOS die Spur
+// manchmal nur noch stumm (muted) → dann käme eine leere Aufnahme heraus. Lieber neu anfordern.
+const micLive = () => !!MIC.stream && MIC.stream.getAudioTracks().some((t) => t.readyState === 'live' && !t.muted) && !MIC.bad;
 async function getMic() {
   clearTimeout(MIC.idle);
+  if (MIC.stream && !micLive()) releaseMic();
   if (micLive()) { MIC.stream.getAudioTracks().forEach((t) => { t.enabled = true; }); MIC.ctx?.resume?.().catch(() => {}); return MIC.stream; }
   if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) throw Object.assign(new Error('Dein Browser unterstützt leider keine Sprachaufnahmen'), { code: 'unsupported' });
   // gleichzeitige Anfragen bündeln (z. B. Vorwärmen beim Antippen + eigentliche Aufnahme)
@@ -1995,7 +2016,8 @@ async function getMic() {
   let stream;
   try { stream = await MIC.pending; } catch (e) { throw Object.assign(new Error('🎤 Kein Mikrofon-Zugriff – bitte in den Einstellungen erlauben'), { code: 'denied', cause: e }); }
   if (MIC.stream !== stream) {
-    MIC.stream = stream;
+    MIC.stream = stream; MIC.bad = false;
+    stream.getAudioTracks().forEach((t) => t.addEventListener('ended', () => { if (MIC.stream === stream) MIC.bad = true; }));
     try {
       MIC.ctx ||= new (window.AudioContext || window.webkitAudioContext)();
       MIC.src?.disconnect();
@@ -2017,8 +2039,10 @@ function releaseMic() {
   clearTimeout(MIC.idle);
   MIC.stream?.getTracks().forEach((t) => t.stop());
   MIC.src?.disconnect();
-  MIC.stream = null; MIC.src = null; MIC.an = null;
+  MIC.stream = null; MIC.src = null; MIC.an = null; MIC.bad = false;
 }
+/** Nach dem Aufwachen läuft der Audio-Kontext (für die Pegelanzeige) oft nicht mehr */
+document.addEventListener('visibilitychange', () => { if (!document.hidden && MIC.ctx?.state === 'suspended' && micLive()) MIC.ctx.resume().catch(() => {}); });
 addEventListener('pagehide', releaseMic);
 
 function setupRecorder(root) {
@@ -3241,7 +3265,7 @@ function chatSheet(id) {
     if (html === lastHtml) return;
     const atBottom = !lastHtml || stick || l.scrollHeight - l.scrollTop - l.clientHeight < 60;
     lastHtml = html;
-    l.innerHTML = html;
+    patchChildren(l, html);
     updateVoiceUI();
     hydrateMedia();
     if (atBottom && !ui.sel) l.scrollTop = l.scrollHeight;
@@ -3789,9 +3813,9 @@ function createVoiceRecorder({ onTick, onAutoStop } = {}) {
   const MAX_BYTES = 650_000, MAX_SEC = 180;
   const mime = ['audio/mp4;codecs=mp4a.40.2', 'audio/mp4', 'audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus']
     .find((m) => window.MediaRecorder?.isTypeSupported?.(m)) || '';
-  let mr = null, stream = null, raf = 0, t0 = 0, levels = [], chunks = [], size = 0, done = null, cancelled = false;
+  let mr = null, stream = null, raf = 0, t0 = 0, levels = [], chunks = [], size = 0, done = null, cancelled = false, failed = false, tickT = 0;
   const cleanup = () => {
-    cancelAnimationFrame(raf);
+    cancelAnimationFrame(raf); clearTimeout(tickT);
     if (stream) pauseMic();
     stream = null;
   };
@@ -3802,14 +3826,19 @@ function createVoiceRecorder({ onTick, onAutoStop } = {}) {
       chunks = []; size = 0; levels = [];
       const opts = { audioBitsPerSecond: 32000 };
       if (mime) opts.mimeType = mime;
-      mr = new MediaRecorder(stream, opts);
+      try {
+        mr = new MediaRecorder(stream, opts);
+      } catch {
+        try { mr = new MediaRecorder(stream); } catch (e) { console.error(e); releaseMic(); cleanup(); toast('⚠️ Aufnahme konnte nicht starten, bitte nochmal versuchen'); return false; }
+      }
       done = new Promise((res) => { mr.onstop = () => res(); });
+      mr.onerror = (e) => { console.error('MediaRecorder', e.error || e); failed = true; MIC.bad = true; onAutoStop?.(); };
       mr.ondataavailable = (e) => {
-        if (!e.data.size) return;
+        if (!e.data?.size) return;
         chunks.push(e.data); size += e.data.size;
         if (size > MAX_BYTES && mr.state === 'recording') { toast('Maximale Länge erreicht'); onAutoStop?.(); }
       };
-      mr.start(400);
+      try { mr.start(400); } catch (e) { console.error(e); releaseMic(); cleanup(); toast('⚠️ Aufnahme konnte nicht starten, bitte nochmal versuchen'); return false; }
       t0 = performance.now();
       try {
         const an = MIC.an;
@@ -3828,7 +3857,7 @@ function createVoiceRecorder({ onTick, onAutoStop } = {}) {
         raf = requestAnimationFrame(loop);
       } catch (e) {
         console.error(e);
-        const tick = () => { if (!stream) return; const sec = (performance.now() - t0) / 1000; onTick?.(sec, 0); if (sec >= MAX_SEC) { onAutoStop?.(); return; } setTimeout(tick, 200); };
+        const tick = () => { if (!stream) return; const sec = (performance.now() - t0) / 1000; onTick?.(sec, 0); if (sec >= MAX_SEC) { onAutoStop?.(); return; } tickT = setTimeout(tick, 200); };
         tick();
       }
       return true;
@@ -3836,9 +3865,12 @@ function createVoiceRecorder({ onTick, onAutoStop } = {}) {
     /** Beenden und Ergebnis liefern (null = zu kurz / nichts aufgenommen) */
     async stop() {
       const duration = (performance.now() - t0) / 1000;
-      if (mr && mr.state !== 'inactive') { mr.stop(); await done; }
+      // Manche Geräte melden das Ende der Aufnahme nie → nicht ewig warten (sonst ist der Knopf bis zum Neustart tot)
+      if (mr && mr.state !== 'inactive') { try { mr.requestData?.(); } catch { /* egal */ } try { mr.stop(); } catch { /* egal */ } await Promise.race([done, new Promise((r) => setTimeout(r, 2500))]); }
       cleanup();
-      if (!mr || duration < 0.8 || !chunks.length) return null;
+      if (!mr || duration < 0.8 || !chunks.length) { if (mr && duration >= 0.8) { MIC.bad = true; throw new Error('Die Aufnahme war leer, bitte nochmal versuchen'); } return null; }
+      // Nur Stille aufgenommen? Dann hängt das Mikrofon → beim nächsten Mal frisch anfordern
+      if (failed || (MIC.an && MIC.ctx?.state === 'running' && levels.length > 8 && Math.max(...levels) < 0.002)) { MIC.bad = true; if (failed) throw new Error('Die Aufnahme ist fehlgeschlagen, bitte nochmal versuchen'); }
       const blob = new Blob(chunks, { type: mr.mimeType || mime || 'audio/webm' });
       const n = 40, peaks = [];
       for (let i = 0; i < n; i++) {
@@ -3848,7 +3880,7 @@ function createVoiceRecorder({ onTick, onAutoStop } = {}) {
       const mx = Math.max(0.05, ...peaks);
       return { blob, duration: Math.round(duration * 10) / 10, peaks: peaks.map((v) => +(v / mx).toFixed(2)), mime: blob.type };
     },
-    cancel() { cancelled = true; if (mr && mr.state !== 'inactive') mr.stop(); cleanup(); },
+    cancel() { cancelled = true; try { if (mr && mr.state !== 'inactive') mr.stop(); } catch { /* egal */ } cleanup(); },
   };
 }
 
@@ -3889,7 +3921,7 @@ function attachHoldToRecord({ form, mic, to, onTap, getExtra, onSent }) {
     mic.setAttribute('aria-label', on && st === 'locked' ? 'Sprachnachricht senden' : 'Sprachnachricht aufnehmen');
     if (!on) { mic.style.removeProperty('--rx'); lock.style.removeProperty('--ly'); timeEl.textContent = '0:00'; }
   };
-  const reset = () => { st = 'idle'; rec = null; pid = null; ui(false); };
+  const reset = () => { clearTimeout(holdTimer); st = 'idle'; rec = null; pid = null; ui(false); };
   const cancel = (msg) => { rec?.cancel(); reset(); haptic(10); if (msg) toast(msg); };
   const finish = async () => {
     if (!rec || busy) return;
@@ -3911,7 +3943,9 @@ function attachHoldToRecord({ form, mic, to, onTap, getExtra, onSent }) {
     });
     ui(true);
     haptic(15);
-    const ok = await rec.start();
+    const r0 = rec;
+    const ok = await r0.start();
+    if (rec !== r0) { if (ok) r0.cancel(); return; } // inzwischen abgebrochen
     if (!ok) { reset(); return; }
     if (st === 'starting') st = 'hold';
     else if (st === 'released') { // schon losgelassen, bevor das Mikrofon bereit war (z. B. Erlaubnis-Abfrage)
@@ -3942,12 +3976,28 @@ function attachHoldToRecord({ form, mic, to, onTap, getExtra, onSent }) {
     if (e.pointerId !== pid) return;
     clearTimeout(holdTimer);
     if (st === 'arming') { st = 'idle'; pid = null; onTap(); return; }
-    if (st === 'starting') { st = 'released'; return; }
+    if (st === 'starting') { st = 'released'; pid = null; return; }
     if (st === 'hold') finish();
     else if (st === 'locked') lockUpAt = Date.now(); // Loslassen nach dem Einrasten ist kein „Senden“
     pid = null;
   };
   mic.addEventListener('pointerup', up);
+  // Berührung „verloren“ (iOS/Android brechen das manchmal ohne pointerup ab) → wie Loslassen behandeln,
+  // sonst läuft die Aufnahme endlos weiter und der Knopf reagiert nicht mehr
+  mic.addEventListener('lostpointercapture', (e) => { if (e.pointerId === pid && ['arming', 'hold', 'starting'].includes(st)) up(e); });
+  // App in den Hintergrund (Anruf, App-Wechsel) → Aufnahme sauber beenden statt hängen zu lassen
+  const onHide = () => {
+    if (!document.hidden || st === 'idle' || st === 'sending') return;
+    clearTimeout(holdTimer);
+    if (st === 'arming') { st = 'idle'; pid = null; return; }
+    cancel('Aufnahme unterbrochen');
+  };
+  document.addEventListener('visibilitychange', onHide);
+  // Notbremse: steckt die Steuerung in einem Zwischenzustand fest, wieder freigeben
+  const guard = setInterval(() => {
+    if (!form.isConnected) { clearInterval(guard); document.removeEventListener('visibilitychange', onHide); if (st !== 'idle') rec?.cancel(); return; }
+    if ((st === 'released' || st === 'arming') && pid == null) reset();
+  }, 3000);
   mic.addEventListener('pointercancel', (e) => { if (e.pointerId !== pid) return; clearTimeout(holdTimer); if (st === 'arming') { st = 'idle'; return; } if (st === 'hold' || st === 'starting') cancel(); });
   mic.addEventListener('click', (e) => {
     e.preventDefault();
