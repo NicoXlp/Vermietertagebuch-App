@@ -5,20 +5,13 @@
 // Bitte keine Browser-APIs hier verwenden.
 export const NEWS = [
   {
-    id: '2026-12-10-fixes-2',
+    id: '2026-12-10-fixes-3',
     date: '2026-12-10',
     label: '🛠️ Bug-Fixes',
     items: [
-      { icon: '🎤', title: 'Sprachnachrichten zuverlässiger', text: 'Der Mikrofon-Knopf bleibt nicht mehr hängen, und es entstehen keine leeren Aufnahmen mehr, etwa nach einem Anruf. Wechselst du während der Aufnahme die App, wird sie sauber abgebrochen.' },
-      { icon: '💬', title: 'Chat flüssiger', text: 'Bei neuen Nachrichten oder Reaktionen laden Bilder, Videos und Sticker nicht mehr neu und flackern nicht.' },
-    ],
-  },
-  {
-    id: '2026-12-10-fixes',
-    date: '2026-12-10',
-    label: '🛠️ Bug-Fixes',
-    items: [
-      { icon: '🎮', title: 'Minispiele aktualisieren sich zuverlässig', text: 'Manchmal wurde nicht angezeigt, dass du dran bist, bis die App neu gestartet wurde. Jetzt verbindet sich die App nach dem Zurückkehren neu, und offene Spiele holen regelmäßig den aktuellen Stand. Das hilft auch bei Chatnachrichten.' },
+      { icon: '🎮', title: 'Minispiele immer aktuell', text: 'Es wird jetzt zuverlässig angezeigt, wenn du dran bist, ohne die App neu zu starten.' },
+      { icon: '🎤', title: 'Sprachnachrichten', text: 'Das Mikro startet ohne Verzögerung, der Knopf bleibt nicht mehr hängen oder verschoben, und leere Aufnahmen gibt es nicht mehr. Gilt im Chat und im Social Hub.' },
+      { icon: '💬', title: 'Chat flüssiger', text: 'Nachrichten kommen nach dem Zurückkehren in die App sofort an, und Bilder, Videos und Sticker flackern nicht mehr.' },
     ],
   },
   {

@@ -64,9 +64,6 @@ Die gleiche Übersicht gibt es auch in der App unter **Haus → Über die App �
 - Auf Nachrichten antworten, Aufgaben zuteilen
 - Alle Extras (Foto/Video, GIF, Sticker, Minispiel, Aufgabe, private Einkaufsliste, Paket) gesammelt hinter einem **+-Knopf**
 - Lange Chats laden die letzten 80 Nachrichten, ältere auf Wunsch („Ältere Nachrichten anzeigen“)
-- **Stabile Sprachaufnahme**: stummes oder hängendes Mikrofon (z. B. nach einem Anruf) wird erkannt und neu angefordert, App-Wechsel oder verlorene Berührung beenden die Aufnahme sauber, der Mikrofon-Knopf kann nicht mehr hängen bleiben
-- **Flüssiger Chat**: Bei neuen Nachrichten oder Reaktionen werden nur die geänderten Nachrichten neu gezeichnet, Bilder, Videos und Sticker laden nicht neu
-- **Immer aktuell**: Nach dem Zurückkehren in die App oder wenn das Internet wieder da ist, baut sich die Live-Verbindung neu auf
 
 ### 🎮 Minispiele im Privatchat
 Im Privatchat über **＋ → 🎮 Minispiel** starten. Ihr spielt abwechselnd gegeneinander, das Spiel liegt als Nachricht im Chat, und wer dran ist, bekommt eine Mitteilung.
@@ -75,7 +72,6 @@ Im Privatchat über **＋ → 🎮 Minispiel** starten. Ihr spielt abwechselnd g
 - **🧩 Emoji-Rätsel**: Begriff mit Emojis beschreiben, die andere Person hat 3 Versuche (mit Buchstaben-Tipps)
 - **✊ Schnick-Schnack-Duell**: Schere, Stein, Papier, wer zuerst 2 Runden gewinnt. Auf Wunsch mit Einsatz (z. B. „Verlierer bringt den Müll raus“)
 - Nach dem Spiel direkt eine **Revanche** starten
-- Der Spielstand aktualisiert sich zuverlässig: Offene Spiele holen regelmäßig den aktuellen Stand, und nach jedem Zug wird beim Server nachgeprüft
 
 ### 🎞️ GIFs
 - **Überall möglich:** in Privatchats, in Beiträgen im Social Hub und in Kommentaren
