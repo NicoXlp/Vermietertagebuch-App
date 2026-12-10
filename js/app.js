@@ -2729,12 +2729,21 @@ function rpsCreateSheet(to, stake = '') {
     html: `<form id="rpf">
       <p class="small muted" style="margin:0 0 12px">Schere, Stein, Papier: Ihr wählt gleichzeitig und geheim. Wer zuerst 2 Runden gewinnt, hat das Duell gewonnen.</p>
       <div class="field"><label for="rp-s">Einsatz (optional)</label><input id="rp-s" maxlength="80" placeholder="Worum spielt ihr?" value="${esc(stake)}"></div>
-      <div class="chips rps-stakes">${RPS_STAKES.map((x) => `<button type="button" class="chip" data-stake="${esc(x)}">${esc(x)}</button>`).join('')}</div>
+      <div class="rps-stakes" role="group" aria-label="Einsatz-Vorschläge">${RPS_STAKES.map((x) => { const on = x === 'Nur zum Spaß' ? !stake : stake === x; return `<button type="button" class="chip chip-glass no-av ${on ? 'on' : ''}" data-stake="${esc(x)}" aria-pressed="${on}">${esc(x)}</button>`; }).join('')}</div>
       <div class="sheet-actions"><button class="btn primary" type="submit">Duell starten</button></div>
     </form>`,
     onMount: (api) => {
       const f = $('#rpf', api.el);
-      f.addEventListener('click', (e) => { const c = e.target.closest('[data-stake]'); if (c) { e.preventDefault(); $('#rp-s', f).value = c.dataset.stake === 'Nur zum Spaß' ? '' : c.dataset.stake; } });
+      const inp = $('#rp-s', f);
+      const mark = () => f.querySelectorAll('[data-stake]').forEach((b) => { const on = b.dataset.stake === 'Nur zum Spaß' ? !inp.value.trim() : inp.value.trim() === b.dataset.stake; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+      f.addEventListener('click', (e) => {
+        const c = e.target.closest('[data-stake]');
+        if (!c) return;
+        e.preventDefault(); e.stopPropagation();
+        inp.value = c.dataset.stake === 'Nur zum Spaß' ? '' : c.dataset.stake;
+        mark(); haptic(8);
+      });
+      inp.addEventListener('input', mark);
       f.onsubmit = (e) => { e.preventDefault(); api.close(); startGame(to, rpsNew(state.me, to, $('#rp-s', f).value.trim())); };
     },
   });
