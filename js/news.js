@@ -5,6 +5,14 @@
 // Bitte keine Browser-APIs hier verwenden.
 export const NEWS = [
   {
+    id: '2026-12-10-fixes',
+    date: '2026-12-10',
+    label: '🛠️ Bug-Fixes',
+    items: [
+      { icon: '🎮', title: 'Minispiele aktualisieren sich zuverlässig', text: 'Manchmal wurde nicht angezeigt, dass du dran bist, bis die App neu gestartet wurde. Jetzt verbindet sich die App nach dem Zurückkehren neu, und offene Spiele holen regelmäßig den aktuellen Stand. Das hilft auch bei Chatnachrichten.' },
+    ],
+  },
+  {
     id: '2026-12-10-neu-spiele',
     date: '2026-12-10',
     label: '✨ Neue Funktionen',
