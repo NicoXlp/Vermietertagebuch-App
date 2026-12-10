@@ -62,8 +62,16 @@ Die gleiche Übersicht gibt es auch in der App unter **Haus → Über die App �
 - **Eigene Sticker** aus Fotos erstellen: frei ausschneiden (mit Lupe), automatisch ausschneiden per KI direkt auf dem Gerät oder das ganze Bild verwenden
 - Sticker und GIFs aus der Handy-Tastatur
 - Auf Nachrichten antworten, Aufgaben zuteilen
-- Alle Extras (Foto/Video, GIF, Sticker, Aufgabe, private Einkaufsliste, Paket) gesammelt hinter einem **+-Knopf**
+- Alle Extras (Foto/Video, GIF, Sticker, Minispiel, Aufgabe, private Einkaufsliste, Paket) gesammelt hinter einem **+-Knopf**
 - Lange Chats laden die letzten 80 Nachrichten, ältere auf Wunsch („Ältere Nachrichten anzeigen“)
+
+### 🎮 Minispiele im Privatchat
+Im Privatchat über **＋ → 🎮 Minispiel** starten. Ihr spielt abwechselnd gegeneinander, das Spiel liegt als Nachricht im Chat, und wer dran ist, bekommt eine Mitteilung.
+- **❌⭕ Tic-Tac-Toe**: drei in eine Reihe
+- **🎨 4 Farben**: eigenes Kartenspiel. Farbe oder Zahl bedienen, mit +2, Pause, Geschenk (Karte verschenken) und Farbwahl. Wer zuerst keine Karten mehr hat, gewinnt
+- **🧩 Emoji-Rätsel**: Begriff mit Emojis beschreiben, die andere Person hat 3 Versuche (mit Buchstaben-Tipps)
+- **✊ Schnick-Schnack-Duell**: Schere, Stein, Papier, wer zuerst 2 Runden gewinnt. Auf Wunsch mit Einsatz (z. B. „Verlierer bringt den Müll raus“)
+- Nach dem Spiel direkt eine **Revanche** starten
 
 ### 🎞️ GIFs
 - **Überall möglich:** in Privatchats, in Beiträgen im Social Hub und in Kommentaren
@@ -221,6 +229,7 @@ Der Schlüssel liegt damit nur beim Cloudflare Worker (Endpunkt `GET /gifs?q=…
 | `js/news.js` | Meldungen für „Neues“ (neue Meldung = Push an alle) |
 | `js/store.js` | Datenschicht: lokal (localStorage) oder Firebase Firestore |
 | `js/trash-logic.js` | Abholtermine, Rotation (mit Abwesenheit), Erinnerungslogik, Wochenpunkte (App **und** Server) |
+| `js/games.js` | Spiellogik der Minispiele (Tic-Tac-Toe, 4 Farben, Emoji-Rätsel, Duell) |
 | `js/ics.js` | iCalendar Import/Export |
 | `js/media.js` | Fotos verkleinern, Videos verkleinern/kürzen, GIFs, stückweise speichern & laden |
 | `scripts/send-reminders.mjs` | Push-Versand alle 5 Min., Müll-Erinnerungen, Geburtstage, Verleih-Erinnerungen, Wochenrückblick, Aufräumen alter Fotos/Videos (GitHub Action) |

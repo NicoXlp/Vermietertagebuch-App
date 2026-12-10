@@ -5,6 +5,18 @@
 // Bitte keine Browser-APIs hier verwenden.
 export const NEWS = [
   {
+    id: '2026-12-10-neu-spiele',
+    date: '2026-12-10',
+    label: '✨ Neue Funktionen',
+    items: [
+      { icon: '🎮', title: 'Minispiele im Privatchat', text: 'Im Privatchat über ＋ → 🎮 Minispiel spielst du gegen deine Mitbewohner:innen. Wer dran ist, bekommt eine Mitteilung.' },
+      { icon: '❌', title: 'Tic-Tac-Toe', text: 'Der Klassiker: drei in eine Reihe.' },
+      { icon: '🎨', title: '4 Farben', text: 'Unser eigenes Kartenspiel: Farbe oder Zahl bedienen, mit +2, Pause, Geschenk und Farbwahl. Wer zuerst alle Karten los ist, gewinnt.' },
+      { icon: '🧩', title: 'Emoji-Rätsel', text: 'Beschreibe einen Begriff nur mit Emojis. Die andere Person hat 3 Versuche.' },
+      { icon: '✊', title: 'Schnick-Schnack-Duell', text: 'Schere, Stein, Papier bis 2 Siege, auf Wunsch mit Einsatz wie „Verlierer bringt den Müll raus“.' },
+    ],
+  },
+  {
     id: '2026-12-07-fixes-2',
     date: '2026-12-07',
     label: '🛠️ Bug-Fixes',
