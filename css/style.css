@@ -2427,3 +2427,8 @@ button.pick-row { width: 100%; background: none; border: 0; font: inherit; color
 .fb-colors button { padding: 12px 4px; border-radius: 12px; background: var(--c); color: #fff; font-weight: 750; font-size: 13px; }
 .fb-rules-btn { justify-self: center; font-size: 13px; }
 .fb-rules { line-height: 1.45; }
+
+/* Mikro startet noch: Punkt grau statt rot, Hinweis „Mikro startet …“ */
+.dm-bar.mic-wait .dm-rec .dmr-dot, .recorder.mic-wait .rec-btn { animation: none; }
+.dm-bar.mic-wait .dm-rec .dmr-dot { background: var(--text-3, #8e8e93); }
+.dm-rec .dmr-hint { opacity: calc(1 - var(--cp, 0) * .85); }
