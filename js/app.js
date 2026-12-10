@@ -6669,10 +6669,11 @@ function makeFireworks(host, opts = {}) {
   const cv = document.createElement('canvas');
   host.appendChild(cv);
   const ctx = cv.getContext('2d');
-  const COLORS = ['#ffd166', '#ff6b9a', '#7cc4ff', '#b794ff', '#5eead4', '#ffffff', '#ff9f43'];
+  const COLORS = ['#ffd166', '#ff6b9a', '#7cc4ff', '#c4a1ff', '#5eead4', '#fff3c4', '#ff9f43', '#ff5e5e'];
   const pick = () => COLORS[(Math.random() * COLORS.length) | 0];
-  let W = 0, H = 0, dpr = 1, parts = [], rockets = [], raf = 0, timer = 0, on = false, party = 0;
-  const maxA = opts.alpha ?? 0.6;
+  let W = 0, H = 0, dpr = 1, parts = [], rockets = [], flashes = [], raf = 0, timer = 0, on = false, party = 0;
+  const alpha = () => (typeof opts.alpha === 'function' ? opts.alpha() : opts.alpha ?? 0.72);
+  const light = () => (typeof opts.light === 'function' ? opts.light() : false); // heller Modus: kein additives Leuchten
   const paused = () => document.hidden || (opts.paused?.() ?? false);
   function size() {
     dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -6681,46 +6682,67 @@ function makeFireworks(host, opts = {}) {
     cv.style.width = W + 'px'; cv.style.height = H + 'px';
   }
   function burst(x, y, big) {
-    const n = big ? 64 : 30 + ((Math.random() * 16) | 0);
-    const c1 = pick(), c2 = Math.random() < 0.45 ? pick() : c1;
-    const sp = (big ? 3 : 2) * Math.min(1.25, Math.max(0.8, W / 420));
+    const n = big ? 80 : 44 + ((Math.random() * 20) | 0);
+    const c1 = pick(), c2 = Math.random() < 0.5 ? pick() : c1;
+    const sp = (big ? 3.3 : 2.4) * Math.min(1.25, Math.max(0.8, W / 420));
+    const ring = Math.random() < 0.3; // manchmal ein gleichmäßiger Ring
     for (let i = 0; i < n; i++) {
-      const a = (i / n) * Math.PI * 2 + Math.random() * 0.2, v = sp * (0.6 + Math.random() * 0.4);
-      parts.push({ x, y, px: x, py: y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 1, decay: 0.012 + Math.random() * 0.01, c: i % 2 ? c2 : c1 });
+      const a = (i / n) * Math.PI * 2 + Math.random() * 0.2, v = sp * (ring ? 0.95 + Math.random() * 0.08 : 0.55 + Math.random() * 0.45);
+      parts.push({ x, y, px: x, py: y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 1, decay: 0.010 + Math.random() * 0.008, c: i % 2 ? c2 : c1, tw: Math.random() < 0.35 });
     }
+    flashes.push({ x, y, r: big ? 70 : 48, life: 1, c: c1 });
   }
   function launch(big = false) {
     if (!W || !H) size();
-    const x = W * (0.12 + Math.random() * 0.76);
-    const ty = H * (0.07 + Math.random() * (big ? 0.38 : 0.3));
-    rockets.push({ x, y: ty + Math.min(170, H * 0.25), ty, big, c: pick() });
+    const x = W * (0.08 + Math.random() * 0.84);
+    const ty = H * (0.06 + Math.random() * (big ? 0.42 : 0.32));
+    rockets.push({ x, y: ty + Math.min(190, H * 0.28), ty, big, c: pick() });
     loop();
   }
   function frame() {
     raf = 0;
+    const A = alpha(), glow = !light();
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.globalCompositeOperation = 'source-over';
     ctx.clearRect(0, 0, W, H);
+    ctx.globalCompositeOperation = glow ? 'lighter' : 'source-over'; // Farben addieren sich → echtes Leuchten
     ctx.lineCap = 'round';
+    // Aufblitzen an der Explosionsstelle
+    for (let i = flashes.length - 1; i >= 0; i--) {
+      const f = flashes[i];
+      const g = ctx.createRadialGradient(f.x, f.y, 0, f.x, f.y, f.r);
+      g.addColorStop(0, f.c); g.addColorStop(1, 'transparent');
+      ctx.globalAlpha = f.life * A * (glow ? 0.3 : 0.18); ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, 6.2832); ctx.fill();
+      f.life -= 0.06; f.r *= 1.03;
+      if (f.life <= 0) flashes.splice(i, 1);
+    }
     for (let i = rockets.length - 1; i >= 0; i--) {
       const r = rockets[i];
       const ny = r.y - Math.max(3, (r.y - r.ty) * 0.12);
-      ctx.globalAlpha = maxA * 0.6; ctx.strokeStyle = r.c; ctx.lineWidth = 1.6;
-      ctx.beginPath(); ctx.moveTo(r.x, r.y + 10); ctx.lineTo(r.x, ny); ctx.stroke();
+      ctx.strokeStyle = r.c;
+      ctx.globalAlpha = A * 0.25; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(r.x, r.y + 14); ctx.lineTo(r.x, ny); ctx.stroke();
+      ctx.globalAlpha = A * 0.9; ctx.lineWidth = 1.8; ctx.beginPath(); ctx.moveTo(r.x, r.y + 14); ctx.lineTo(r.x, ny); ctx.stroke();
       r.y = ny;
       if (r.y - r.ty < 4) { rockets.splice(i, 1); burst(r.x, r.ty, r.big); }
     }
     for (let i = parts.length - 1; i >= 0; i--) {
       const p = parts[i];
       p.px = p.x; p.py = p.y;
-      p.vx *= 0.975; p.vy = p.vy * 0.975 + 0.03;
+      p.vx *= 0.976; p.vy = p.vy * 0.976 + 0.028;
       p.x += p.vx; p.y += p.vy; p.life -= p.decay;
       if (p.life <= 0) { parts.splice(i, 1); continue; }
-      ctx.globalAlpha = Math.min(1, p.life * 1.3) * maxA;
-      ctx.strokeStyle = p.c; ctx.lineWidth = 1.8;
-      ctx.beginPath(); ctx.moveTo(p.px, p.py); ctx.lineTo(p.x, p.y); ctx.stroke();
+      let a = Math.min(1, p.life * 1.4) * A;
+      if (p.tw && p.life < 0.5) a *= Math.random() < 0.5 ? 0.25 : 1; // glitzern zum Schluss
+      ctx.strokeStyle = p.c;
+      // weicher Lichtschein + heller Kern
+      ctx.globalAlpha = a * 0.2; ctx.lineWidth = 5;
+      ctx.beginPath(); ctx.moveTo(p.px - p.vx * 2, p.py - p.vy * 2); ctx.lineTo(p.x, p.y); ctx.stroke();
+      ctx.globalAlpha = a; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(p.px - p.vx, p.py - p.vy); ctx.lineTo(p.x, p.y); ctx.stroke();
     }
-    ctx.globalAlpha = 1;
-    if (parts.length || rockets.length) loop();
+    ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+    if (parts.length || rockets.length || flashes.length) loop();
   }
   function loop() { if (!raf) raf = requestAnimationFrame(frame); }
   function schedule() {
@@ -6728,14 +6750,18 @@ function makeFireworks(host, opts = {}) {
     if (!on) return;
     const fast = Date.now() < party;
     timer = setTimeout(() => {
-      if (on && !paused()) { launch(fast); if (fast || Math.random() < 0.25) setTimeout(() => on && launch(fast), 250 + Math.random() * 450); }
+      if (on && !paused()) {
+        launch(fast);
+        const extra = fast ? 2 : Math.random() < 0.3 ? 1 : 0; // manchmal zwei Raketen kurz nacheinander
+        for (let k = 1; k <= extra; k++) setTimeout(() => on && !paused() && launch(fast), k * (200 + Math.random() * 350));
+      }
       schedule();
-    }, fast ? 280 + Math.random() * 320 : 2400 + Math.random() * 2600);
+    }, fast ? 220 + Math.random() * 260 : 1300 + Math.random() * 1200);
   }
   const onResize = () => size();
   return {
-    start() { if (on) return; on = true; size(); addEventListener('resize', onResize); setTimeout(() => on && !paused() && launch(), 600); schedule(); },
-    stop() { on = false; clearTimeout(timer); removeEventListener('resize', onResize); parts = []; rockets = []; cancelAnimationFrame(raf); raf = 0; ctx.clearRect(0, 0, cv.width, cv.height); },
+    start() { if (on) return; on = true; size(); addEventListener('resize', onResize); setTimeout(() => on && !paused() && launch(), 400); schedule(); },
+    stop() { on = false; clearTimeout(timer); removeEventListener('resize', onResize); parts = []; rockets = []; flashes = []; cancelAnimationFrame(raf); raf = 0; ctx.clearRect(0, 0, cv.width, cv.height); },
     /** Großes Feuerwerk (z. B. um Mitternacht) für `ms` Millisekunden */
     celebrate(ms = 12000) { party = Date.now() + ms; if (!on) { on = true; size(); } schedule(); launch(true); },
     get running() { return on; },
@@ -6752,7 +6778,7 @@ function syncFireworks() {
   let el = document.getElementById('fw');
   if (!el) { el = document.createElement('div'); el.id = 'fw'; el.setAttribute('aria-hidden', 'true'); document.body.appendChild(el); }
   el.hidden = false;
-  fireworks ||= makeFireworks(el, { paused: () => document.documentElement.classList.contains('sheet-open') });
+  fireworks ||= makeFireworks(el, { paused: () => document.documentElement.classList.contains('sheet-open'), light: () => !isDark() });
   if (!fireworks.running) fireworks.start();
 }
 /** Countdown-Kachel auf der Startseite (27.–31.12.), am 1.1. ein Neujahrsgruß */
