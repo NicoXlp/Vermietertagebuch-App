@@ -372,10 +372,24 @@ function emitMentions(text, { exclude = [], what = 'einem Beitrag' } = {}) {
 const snippet = (t, n = 80) => { const s = String(t || '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1) + '…' : s; };
 
 /* Optimistische Änderung: sofort lokal anzeigen, dann speichern */
-function mutate(col, id, fn) {
+function mutate(col, id, fn, { verify = false } = {}) {
   const i = state[col].findIndex((x) => x.id === id);
   if (i >= 0) { state[col][i] = { ...fn(structuredClone(state[col][i])), id }; render(); }
-  store.update(col, id, fn).catch((e) => { console.error(e); toast('⚠️ Konnte nicht speichern'); });
+  const p = store.update(col, id, fn).catch((e) => { console.error(e); toast('⚠️ Konnte nicht speichern'); });
+  // Nach dem Speichern den echten Stand vom Server holen, damit die Anzeige nie auf einem
+  // lokalen Zwischenstand hängen bleibt (z. B. wenn der Zug auf dem Server nicht mehr passte)
+  if (verify) p.then(() => resyncDoc(col, id));
+}
+/** Ein Dokument frisch vom Server holen und den lokalen Stand ersetzen, falls er abweicht.
+    Antwortet der Server nicht, wird die Live-Verbindung neu aufgebaut. */
+async function resyncDoc(col, id) {
+  try {
+    const d = await store.fresh(col, id);
+    const i = state[col].findIndex((x) => x.id === id);
+    if (!d) { if (i >= 0) { state[col].splice(i, 1); render(); } return; }
+    const [s] = sanitize(col, [d]);
+    if (s && i >= 0 && JSON.stringify(s) !== JSON.stringify(state[col][i])) { state[col][i] = s; render(); }
+  } catch { if (navigator.onLine) store.reconnect?.(); }
 }
 function addDoc(col, obj) {
   const doc = { ...obj, id: obj.id || newId() };
@@ -2680,7 +2694,7 @@ function gameMove(mid, fn) {
     if (!cur.game) return cur;
     const n = fn(cur.game);
     return n ? { ...cur, game: { ...n, by: state.me, at: Date.now() } } : cur;
-  });
+  }, { verify: true });
   haptic(8);
   const g = gameMsg(mid)?.game;
   if (!g) return true;
@@ -2737,6 +2751,9 @@ function gameSheet(mid) {
     refresh: paint,
     onMount: (api) => {
       paint(api);
+      // Solange das Spiel offen ist: regelmäßig den echten Stand holen (falls die Live-Verbindung hängt)
+      resyncDoc('messages', mid);
+      const poll = setInterval(() => { if (api.closed) return clearInterval(poll); if (!document.hidden && !gameMsg(mid)?.game?.winner) resyncDoc('messages', mid); }, 15000);
       api.body.addEventListener('submit', (e) => {
         e.preventDefault();
         const inp = $('#eg-in', api.el);
@@ -7032,9 +7049,17 @@ setInterval(() => {
   // Tageswechsel oder neue Tageszeit (Guten Morgen / Tag / Abend) → neu zeichnen
   if (today() !== lastDay || greeting() !== lastGreeting) { lastDay = today(); lastGreeting = greeting(); syncSeason(); syncSnow(); applyPalette(); render(); }
 }, 60000);
+let hiddenAt = 0;
 document.addEventListener('visibilitychange', () => {
-  if (!document.hidden) { beat(true); render(); checkLocalReminders(); } else beat(false);
+  if (!document.hidden) {
+    // Länger im Hintergrund? → Live-Verbindung neu aufbauen, sonst bleiben Änderungen manchmal aus
+    if (hiddenAt && Date.now() - hiddenAt > 10000) store?.reconnect?.();
+    hiddenAt = 0;
+    beat(true); render(); checkLocalReminders();
+  } else { hiddenAt = Date.now(); beat(false); }
 });
+window.addEventListener('online', () => store?.reconnect?.());
+window.addEventListener('pageshow', (e) => { if (e.persisted) store?.reconnect?.(); });
 window.addEventListener('pagehide', () => beat(false));
 setInterval(() => { if (!document.hidden) beat(true); if (state.ready && presenceChanged()) render(); }, 60000);
 document.addEventListener('change', (e) => { if (e.target.id === 'pres-on') setPresenceVisible(e.target.checked); });

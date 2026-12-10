@@ -45,6 +45,8 @@ class LocalStore {
     return () => { this.subs[c] = this.subs[c].filter((x) => x !== f); };
   }
   async get(c, id) { const d = this._col(c)[id]; return d ? { ...d } : null; }
+  fresh(c, id) { return this.get(c, id); }
+  async reconnect() {}
   async add(c, obj) { const id = obj.id || newId(); this._col(c)[id] = clean({ ...obj, id }); this._save(); this._emit(c); return id; }
   async set(c, id, obj) { this._col(c)[id] = clean({ ...obj, id }); this._save(); this._emit(c); }
   async update(c, id, fn) {
@@ -92,6 +94,19 @@ class CloudStore {
       (err) => console.error('Snapshot-Fehler', c, err));
   }
   async get(c, id) { const s = await this.fs.getDoc(this._d(c, id)); return s.exists() ? { ...s.data(), id } : null; }
+  /** Frisch vom Server lesen (nicht aus dem Zwischenspeicher); hängt die Verbindung, gibt es nach `ms` einen Fehler */
+  async fresh(c, id, ms = 8000) {
+    let t;
+    const s = await Promise.race([this.fs.getDocFromServer(this._d(c, id)), new Promise((_, rej) => { t = setTimeout(() => rej(new Error('timeout')), ms); })]).finally(() => clearTimeout(t));
+    return s.exists() ? { ...s.data(), id } : null;
+  }
+  /** Live-Verbindung neu aufbauen: Nach dem Aufwachen aus dem Hintergrund (vor allem iOS)
+      bleibt sie sonst manchmal stumm hängen, und Änderungen kommen erst nach einem Neustart an. */
+  async reconnect() {
+    if (this._rc) return this._rc;
+    this._rc = (async () => { try { await this.fs.disableNetwork(this.db); await this.fs.enableNetwork(this.db); } catch (e) { console.warn('reconnect', e); } finally { this._rc = null; } })();
+    return this._rc;
+  }
   async add(c, obj) { const id = obj.id || newId(); await this.fs.setDoc(this._d(c, id), clean({ ...obj, id })); return id; }
   async set(c, id, obj) { await this.fs.setDoc(this._d(c, id), clean({ ...obj, id })); }
   async update(c, id, fn) {
