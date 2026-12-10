@@ -2194,6 +2194,7 @@ const VIEWS = {
       ${localBanner()}
       ${samsungChromeCard() || pushSetupCard()}
       ${birthdayCard()}
+      ${nyeCard()}
       ${newsCard()}
       <div class="kpis">
         <button class="kpi card" data-act="goto-tasks" data-v="mine"><div class="n">${mine.length}</div><div class="l">Für dich offen</div></button>
@@ -6592,9 +6593,12 @@ const PALETTES = {
   // Sonder-Farbschema Weihnachten – nur bis einschließlich 26.12.2026, ab dem 27.12.2026 automatisch weg
   xmas: { name: 'Weihnachten', until: '2026-12-27', badge: 'bis 26.12.', accent: ['#c8202f', '#ff5a64'], accent2: ['#1d7f45', '#3fcf7c'],
     light: ['#ffb0b5', '#b7e4c4', '#ffe2a0', '#f6cfd4'], dark: ['#8c1b28', '#1b5a37', '#7f6116', '#5e1a28'], badgeBg: 'linear-gradient(90deg, #e23b45, #2fa35f)' },
+  // Sonder-Farbschema Silvester – vom 27.12.2026 bis einschließlich 1.1.2027
+  silvester: { name: 'Silvester', from: '2026-12-27', until: '2027-01-02', badge: 'bis 1.1.', accent: ['#a4700f', '#f5c451'], accent2: ['#6d28d9', '#a78bfa'],
+    light: ['#fde68a', '#ddd6fe', '#fbcfe8', '#bfdbfe'], dark: ['#1e1b4b', '#5b21b6', '#7c5a10', '#0f2a5c'], badgeBg: 'linear-gradient(90deg, #d4a017, #8b5cf6)' },
 };
 /** Ist ein Farbschema heute verfügbar? (zeitlich begrenzte verschwinden ab ihrem Enddatum) */
-const paletteAvailable = (p) => !!p && (!p.until || today() < p.until);
+const paletteAvailable = (p) => !!p && (!p.from || today() >= p.from) && (!p.until || today() < p.until);
 /** Relative Leuchtdichte (WCAG) einer Hex-Farbe */
 function luminance(hex) {
   const m = String(hex).replace('#', '').match(/^([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i);
@@ -6620,7 +6624,11 @@ const isDark = () => {
 function applyPalette() {
   let key = LS.get('palette', 'indigo');
   // Abgelaufenes Sonder-Farbschema → zurück auf Indigo
-  if (!PALETTES[key] || !paletteAvailable(PALETTES[key])) { key = 'indigo'; LS.set('palette', key); LS.del('accentCustom'); } // abgelaufen oder entfernt (z. B. GTA VI, eigene Farbe)
+  if (!PALETTES[key] || !paletteAvailable(PALETTES[key])) {
+    // Wer Weihnachten hatte, bekommt ab dem 27.12. automatisch Silvester, danach wieder Indigo
+    key = key === 'xmas' && paletteAvailable(PALETTES.silvester) ? 'silvester' : 'indigo';
+    LS.set('palette', key); LS.del('accentCustom');
+  } // abgelaufen oder entfernt (z. B. GTA VI, eigene Farbe)
   const custom = LS.get('accentCustom', null);
   const p = PALETTES[key] || PALETTES.indigo;
   const d = isDark() ? 1 : 0;
@@ -6651,7 +6659,138 @@ function syncSnow() {
   const want = today() < XMAS_UNTIL && !matchMedia('(prefers-reduced-motion: reduce)').matches;
   const el = document.getElementById('snow') || (want ? window.vtSnow?.() : null);
   if (el) el.hidden = !want;
+  syncFireworks();
 }
+/* ─── Silvester-Feuerwerk (27.12.2026 bis 1.1.2027) ───────────────────────────────────────────────
+   Wie der Schneefall: eine durchsichtige Ebene über dem Inhalt, die nichts abfängt. Damit alles lesbar
+   bleibt: wenige, kleine und halbtransparente Raketen, vor allem im oberen Bereich. Gezeichnet wird nur,
+   solange gerade etwas leuchtet; dazwischen ruht die Ebene komplett (spart Akku). */
+function makeFireworks(host, opts = {}) {
+  const cv = document.createElement('canvas');
+  host.appendChild(cv);
+  const ctx = cv.getContext('2d');
+  const COLORS = ['#ffd166', '#ff6b9a', '#7cc4ff', '#b794ff', '#5eead4', '#ffffff', '#ff9f43'];
+  const pick = () => COLORS[(Math.random() * COLORS.length) | 0];
+  let W = 0, H = 0, dpr = 1, parts = [], rockets = [], raf = 0, timer = 0, on = false, party = 0;
+  const maxA = opts.alpha ?? 0.6;
+  const paused = () => document.hidden || (opts.paused?.() ?? false);
+  function size() {
+    dpr = Math.min(2, window.devicePixelRatio || 1);
+    W = host.clientWidth; H = host.clientHeight;
+    cv.width = Math.max(1, W * dpr); cv.height = Math.max(1, H * dpr);
+    cv.style.width = W + 'px'; cv.style.height = H + 'px';
+  }
+  function burst(x, y, big) {
+    const n = big ? 64 : 30 + ((Math.random() * 16) | 0);
+    const c1 = pick(), c2 = Math.random() < 0.45 ? pick() : c1;
+    const sp = (big ? 3 : 2) * Math.min(1.25, Math.max(0.8, W / 420));
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2 + Math.random() * 0.2, v = sp * (0.6 + Math.random() * 0.4);
+      parts.push({ x, y, px: x, py: y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 1, decay: 0.012 + Math.random() * 0.01, c: i % 2 ? c2 : c1 });
+    }
+  }
+  function launch(big = false) {
+    if (!W || !H) size();
+    const x = W * (0.12 + Math.random() * 0.76);
+    const ty = H * (0.07 + Math.random() * (big ? 0.38 : 0.3));
+    rockets.push({ x, y: ty + Math.min(170, H * 0.25), ty, big, c: pick() });
+    loop();
+  }
+  function frame() {
+    raf = 0;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+    ctx.lineCap = 'round';
+    for (let i = rockets.length - 1; i >= 0; i--) {
+      const r = rockets[i];
+      const ny = r.y - Math.max(3, (r.y - r.ty) * 0.12);
+      ctx.globalAlpha = maxA * 0.6; ctx.strokeStyle = r.c; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.moveTo(r.x, r.y + 10); ctx.lineTo(r.x, ny); ctx.stroke();
+      r.y = ny;
+      if (r.y - r.ty < 4) { rockets.splice(i, 1); burst(r.x, r.ty, r.big); }
+    }
+    for (let i = parts.length - 1; i >= 0; i--) {
+      const p = parts[i];
+      p.px = p.x; p.py = p.y;
+      p.vx *= 0.975; p.vy = p.vy * 0.975 + 0.03;
+      p.x += p.vx; p.y += p.vy; p.life -= p.decay;
+      if (p.life <= 0) { parts.splice(i, 1); continue; }
+      ctx.globalAlpha = Math.min(1, p.life * 1.3) * maxA;
+      ctx.strokeStyle = p.c; ctx.lineWidth = 1.8;
+      ctx.beginPath(); ctx.moveTo(p.px, p.py); ctx.lineTo(p.x, p.y); ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+    if (parts.length || rockets.length) loop();
+  }
+  function loop() { if (!raf) raf = requestAnimationFrame(frame); }
+  function schedule() {
+    clearTimeout(timer);
+    if (!on) return;
+    const fast = Date.now() < party;
+    timer = setTimeout(() => {
+      if (on && !paused()) { launch(fast); if (fast || Math.random() < 0.25) setTimeout(() => on && launch(fast), 250 + Math.random() * 450); }
+      schedule();
+    }, fast ? 280 + Math.random() * 320 : 2400 + Math.random() * 2600);
+  }
+  const onResize = () => size();
+  return {
+    start() { if (on) return; on = true; size(); addEventListener('resize', onResize); setTimeout(() => on && !paused() && launch(), 600); schedule(); },
+    stop() { on = false; clearTimeout(timer); removeEventListener('resize', onResize); parts = []; rockets = []; cancelAnimationFrame(raf); raf = 0; ctx.clearRect(0, 0, cv.width, cv.height); },
+    /** Großes Feuerwerk (z. B. um Mitternacht) für `ms` Millisekunden */
+    celebrate(ms = 12000) { party = Date.now() + ms; if (!on) { on = true; size(); } schedule(); launch(true); },
+    get running() { return on; },
+  };
+}
+
+const NYE_FROM = '2026-12-27', NYE_UNTIL = '2027-01-02';
+const NEW_YEAR = new Date(2027, 0, 1, 0, 0, 0).getTime(); // Mitternacht nach Ortszeit
+const isNye = () => today() >= NYE_FROM && today() < NYE_UNTIL;
+let fireworks = null;
+function syncFireworks() {
+  const want = isNye() && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (!want) { fireworks?.stop(); const el = document.getElementById('fw'); if (el) el.hidden = true; return; }
+  let el = document.getElementById('fw');
+  if (!el) { el = document.createElement('div'); el.id = 'fw'; el.setAttribute('aria-hidden', 'true'); document.body.appendChild(el); }
+  el.hidden = false;
+  fireworks ||= makeFireworks(el, { paused: () => document.documentElement.classList.contains('sheet-open') });
+  if (!fireworks.running) fireworks.start();
+}
+/** Countdown-Kachel auf der Startseite (27.–31.12.), am 1.1. ein Neujahrsgruß */
+function nyeParts(ms) {
+  const s = Math.max(0, Math.floor(ms / 1000));
+  return { d: Math.floor(s / 86400), h: Math.floor((s % 86400) / 3600), m: Math.floor((s % 3600) / 60), s: s % 60 };
+}
+const pad2 = (n) => String(n).padStart(2, '0');
+function nyeCard() {
+  if (!isNye()) return '';
+  const left = NEW_YEAR - Date.now();
+  if (left <= 0) return `<div class="card nye-card happy"><div class="nye-emo" aria-hidden="true">🎉🥂🎆</div><div class="nye-title">Frohes neues Jahr 2027!</div><p class="nye-sub">Auf ein tolles Jahr zusammen im Haus 💛</p></div>`;
+  const p = nyeParts(left);
+  const unit = (k, v, l) => `<div class="nye-u"><b data-u="${k}">${k === 'd' ? v : pad2(v)}</b><span>${l}</span></div>`;
+  return `<div class="card nye-card ${left < 60000 ? 'final' : ''}" role="timer" aria-label="Countdown bis 2027">
+    <div class="nye-title">🎆 Countdown bis 2027</div>
+    <div class="nye-cd" id="nye-cd">${unit('d', p.d, p.d === 1 ? 'Tag' : 'Tage')}${unit('h', p.h, 'Std')}${unit('m', p.m, 'Min')}${unit('s', p.s, 'Sek')}</div>
+    <p class="nye-sub">${p.d ? 'Silvester naht! Wer feiert mit? 🥂' : 'Heute ist Silvester! Guten Rutsch 🥂'}</p>
+  </div>`;
+}
+let nyeCheered = false;
+setInterval(() => {
+  if (!isNye() && Date.now() < NEW_YEAR) return;
+  const left = NEW_YEAR - Date.now();
+  if (left <= 0 && !nyeCheered && left > -60000) { // genau um Mitternacht (App offen)
+    nyeCheered = true;
+    fireworks?.celebrate(15000); haptic([30, 60, 30, 60, 60]);
+    toast('🎉 Frohes neues Jahr 2027!', 6000);
+    render();
+    return;
+  }
+  const cd = document.getElementById('nye-cd');
+  if (!cd || left <= 0) return;
+  const p = nyeParts(left);
+  for (const k of ['d', 'h', 'm', 's']) { const b = cd.querySelector(`[data-u="${k}"]`); const v = k === 'd' ? String(p[k]) : pad2(p[k]); if (b && b.textContent !== v) b.textContent = v; }
+  const card = cd.closest('.nye-card');
+  card?.classList.toggle('final', left < 60000);
+}, 1000);
 function applyTheme() {
   syncSeason();
   const t = LS.get('theme', 'auto');
