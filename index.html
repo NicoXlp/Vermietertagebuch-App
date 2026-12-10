@@ -19,7 +19,7 @@
   </script>
   <link rel="icon" href="icons/favicon-64.png?v=4" type="image/png">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=4">
-  <link rel="stylesheet" href="css/style.css?v=239">
+  <link rel="stylesheet" href="css/style.css?v=240">
 </head>
 <body>
   <!-- Startanimation: Kalender-Tagebuch (steht direkt im HTML, damit sie sofort erscheint) -->
@@ -52,6 +52,7 @@
         var t = JSON.parse(localStorage.getItem('vt.theme') || '"auto"');
         if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
         var c = JSON.parse(localStorage.getItem('vt.splash') || 'null');
+        if (c && c.until) { var dn = new Date(), ds = dn.getFullYear() + '-' + ('0' + (dn.getMonth() + 1)).slice(-2) + '-' + ('0' + dn.getDate()).slice(-2); if (ds >= c.until) c = null; }
         if (c) {
           var s = document.documentElement.style;
           s.setProperty('--sp-accent', c.accent); s.setProperty('--sp-on', c.fg);
@@ -127,6 +128,6 @@
 
   <div id="toasts" aria-live="polite"></div>
 
-  <script type="module" src="js/app.js?v=239"></script>
+  <script type="module" src="js/app.js?v=240"></script>
 </body>
 </html>

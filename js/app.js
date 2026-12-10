@@ -6637,7 +6637,7 @@ function applyPalette() {
     : p[d ? 'dark' : 'light'];
   blobs.forEach((c, i) => st.setProperty(`--blob-${i + 1}`, c));
   // Für die Startanimation merken (wird beim nächsten Start sofort im HTML genutzt)
-  LS.set('splash', { accent: btn.bg, fg: btn.fg, blobs: blobs.slice(0, 3) });
+  LS.set('splash', { accent: btn.bg, fg: btn.fg, blobs: blobs.slice(0, 3), until: p.until || null }); // Sonderfarben: Startbildschirm ignoriert sie nach Ablauf
 }
 /** Winterzeit: Weihnachtsmützen auf den Profilbildern – ab dem 27.12.2026 automatisch wieder weg */
 const XMAS_UNTIL = '2026-12-27';
@@ -7081,6 +7081,8 @@ setInterval(() => {
 let hiddenAt = 0;
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden) {
+    // Über Nacht im Hintergrund? → Tageswechsel sofort übernehmen (z. B. Weihnachtsdeko ab 27.12. weg)
+    if (today() !== lastDay) { lastDay = today(); lastGreeting = greeting(); syncSeason(); syncSnow(); applyPalette(); }
     // Länger im Hintergrund? → Live-Verbindung neu aufbauen, sonst bleiben Änderungen manchmal aus
     if (hiddenAt && Date.now() - hiddenAt > 10000) store?.reconnect?.();
     hiddenAt = 0;
