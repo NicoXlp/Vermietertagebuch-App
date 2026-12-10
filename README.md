@@ -124,7 +124,7 @@ Im Privatchat über **＋ → 🎮 Minispiel** starten. Ihr spielt abwechselnd g
 
 ### 🎨 Und außerdem
 - Hell/Dunkel/Automatisch und Farbschemata **Indigo, Ozean, Sonnenuntergang, Wald, Rosé, Graphit** (im Dezember zusätzlich **Weihnachten** bis 26.12.)
-- Saisonale Extras bis 26.12.: Schneefall, Weihnachtsmützen auf den Profilbildern und ein kleines Weihnachts-Easter-Egg auf der Startseite
+- Saisonale Extras bis 26.12.: Schneefall und Weihnachtsmützen auf den Profilbildern
 - Startanimation im Stil des App-Icons (Tagebuch mit Füller, der die Zeilen schreibt)
 - Navigationsleiste unten (Handy) bzw. senkrecht rechts (iPad, Tablet, PC), mit ziehbarer Glas-Linse
 - Passt sich an Notch/Dynamic Island und an Android-Navigationsleisten an (auch Samsung-Geräte, bei denen die App bis unter die Systemleiste reicht)

@@ -1268,97 +1268,24 @@ function renderNow(animate) {
   updateVoiceUI();
   hydrateMedia();
   settleSegs(v);
-  if ($('.xegg', v)) { syncXmasEgg(v); requestAnimationFrame(() => placeXmasEgg(v)); } // erst messen, wenn der Browser ohnehin fertig gelayoutet hat
   refreshSheets();
 }
 /** Offene Fenster aktualisieren – ein Fehler in einem Fenster stört die anderen nicht */
 function refreshSheets() {
   for (const s of [...sheets]) { try { s.refresh?.(s); } catch (e) { reportError(e, 'Fenster'); } }
 }
-/** Handys: Easter Egg genau mittig in die Lücke zwischen Namensende und Knöpfen setzen (falls genug Platz) */
-let xeggPos = null; // gemerkte Position {key, left, top} – nur neu messen, wenn sich Name/Breite/Knöpfe ändern
-function placeXmasEgg(v = $('#view')) {
-  const egg = v && $('.xegg', v);
-  if (!egg) return;
-  const h1 = $('.top-text h1', v), acts = $('.top-actions', v);
-  const key = `${window.innerWidth}|${h1?.textContent}|${acts?.childElementCount}|${document.fonts?.status}`;
-  if (xeggPos?.key === key) { // ohne erneutes Messen (kein erzwungenes Layout bei jedem Neuzeichnen)
-    egg.classList.toggle('in-gap', !!xeggPos.left);
-    egg.style.left = xeggPos.left || ''; egg.style.top = xeggPos.top || '';
-    return;
-  }
-  xeggPos = { key };
-  egg.classList.remove('in-gap'); egg.style.left = egg.style.top = '';
-  if (window.innerWidth >= 600) return; // Tablet/PC: links neben den Knöpfen (per CSS)
-  if (!h1 || !acts) return;
-  const rg = document.createRange(); rg.selectNodeContents(h1);
-  const rects = [...rg.getClientRects()].filter((r) => r.width > 0);
-  if (!rects.length) return;
-  const lastBottom = Math.max(...rects.map((r) => r.bottom));
-  const textEnd = Math.max(...rects.filter((r) => r.bottom > lastBottom - 6).map((r) => r.right)); // Ende der letzten Zeile
-  const a = acts.getBoundingClientRect(), w = egg.offsetWidth, h = egg.offsetHeight;
-  const gap = a.left - textEnd;
-  if (gap < w + 12) return; // zu wenig Platz → bleibt mittig über den Knöpfen
-  egg.classList.add('in-gap');
-  egg.style.left = xeggPos.left = `${((textEnd + a.left) / 2 - a.left - w / 2).toFixed(1)}px`;
-  egg.style.top = xeggPos.top = `${((a.height - h) / 2).toFixed(1)}px`;
-}
-/** Nach dem Neuzeichnen: Animationen nahtlos fortsetzen statt neu zu starten (sonst springt der Weihnachtsmann) */
-const XEGG_T0 = performance.now();
-let xeggPlayAt = 0;
-function syncXmasEgg(v) {
-  const egg = $('.xegg', v);
-  if (!egg) return;
-  const seek = (el, ms) => { try { el?.getAnimations?.().forEach((an) => { an.currentTime = ms; }); } catch { /* ältere Browser: dann eben von vorn */ } };
-  seek($('.xg-santa', egg), (performance.now() - XEGG_T0) % 6000);
-  const since = performance.now() - xeggPlayAt;
-  if (since < 1600) {
-    egg.classList.add('play');
-    seek($('.xg-tree', egg), since);
-    setTimeout(() => egg.classList.remove('play'), 1600 - since);
-  }
-}
-addEventListener('resize', () => { xeggPos = null; placeXmasEgg(); });
-document.fonts?.ready?.then(() => placeXmasEgg());
 
 const ADD_LABEL = { home: 'Neu erstellen', tasks: 'Neue Aufgabe', trash: 'Neue Tonne', board: 'Neuer Beitrag' };
 const header = (eyebrow, title) => `
   <header class="top">
     <div class="top-text"><p class="eyebrow">${eyebrow}</p><h1>${title}</h1></div>
     <div class="top-actions">
-      ${state.tab === 'home' && today() < XMAS_UNTIL ? '<button class="xegg" data-act="xegg" aria-label="Weihnachtsüberraschung"><span class="xg-tree">🎄</span><span class="xg-santa">🎅</span></button>' : ''}
       ${ADD_LABEL[state.tab] ? `<button class="add-btn" data-act="add" aria-label="${ADD_LABEL[state.tab]}">${I.plus}</button>` : ''}
       <button class="add-btn dm-btn" data-act="dms" aria-label="Nachrichten${dmUnread() ? ` (${dmUnread()} ungelesen)` : ''}">${I.dm}${dmUnread() ? `<b class="badge">${dmUnread()}</b>` : ''}</button>
       <button class="me-btn" data-act="profile" aria-label="Mein Profil">${avatar(state.me, 42)}</button>
     </div>
   </header>`;
 
-/* ─── Weihnachts-Easter-Egg: Antippen → Weihnachtsmann hüpft hervor & Konfetti ───
-   Die Animation liegt in einer eigenen Ebene über der Seite, damit sie beim Neuzeichnen nicht abbricht. */
-let xeggBusy = false;
-function playXmasEgg(btn) {
-  if (xeggBusy || !btn) return;
-  xeggBusy = true;
-  haptic(20);
-  const r = btn.getBoundingClientRect();
-  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const fx = document.createElement('div');
-  fx.className = `xg-fx ${calm ? 'calm' : ''}`;
-  fx.setAttribute('aria-hidden', 'true');
-  fx.style.setProperty('--x', `${r.left + r.width / 2}px`);
-  fx.style.setProperty('--y', `${r.top + r.height / 2}px`);
-  const bits = ['❄️', '⭐', '🎁', '✨', '❄️', '🔔', '⭐', '🎁', '✨', '❄️', '🍪', '⭐'];
-  fx.innerHTML = `<span class="xg-hop">🎅</span>
-    ${bits.map((b, i) => { const a = (i / bits.length) * Math.PI * 2 + Math.random() * 0.4, d = 60 + Math.random() * 70;
-      return `<span class="xg-bit" style="--dx:${(Math.cos(a) * d).toFixed(0)}px;--dy:${(Math.sin(a) * d - 30).toFixed(0)}px;--rot:${(Math.random() * 360 - 180).toFixed(0)}deg;--d:${(Math.random() * 0.25).toFixed(2)}s">${b}</span>`; }).join('')}
-`;
-  document.body.appendChild(fx);
-  xeggPlayAt = performance.now();
-  btn.classList.add('play');
-  setTimeout(() => btn.classList.remove('play'), 1600);
-  setTimeout(() => { fx.classList.add('out'); }, 3000);
-  setTimeout(() => { fx.remove(); xeggBusy = false; }, 3500);
-}
 
 function localBanner() {
   if (store?.mode !== 'local') return '';
@@ -6631,7 +6558,6 @@ const ACTIONS = {
   export: () => exportData(),
   import: () => importData(),
   'switch-user': () => whoAreYou(true),
-  xegg: (d, el) => playXmasEgg(el),
   leave: async () => {
     if (await confirmSheet('Haus auf diesem Gerät verlassen? Die Daten bleiben für alle anderen erhalten. Du kannst mit dem Code jederzeit zurück.', 'Verlassen')) {
       LS.del('house'); LS.del('me'); location.reload();
