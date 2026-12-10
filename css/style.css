@@ -2432,3 +2432,7 @@ button.pick-row { width: 100%; background: none; border: 0; font: inherit; color
 .dm-bar.mic-wait .dm-rec .dmr-dot, .recorder.mic-wait .rec-btn { animation: none; }
 .dm-bar.mic-wait .dm-rec .dmr-dot { background: var(--text-3, #8e8e93); }
 .dm-rec .dmr-hint { opacity: calc(1 - var(--cp, 0) * .85); }
+
+/* Einsatz-Vorschläge beim Duell: umbrechen statt seitlich scrollen, gut antippbar */
+.rps-stakes { display: flex; flex-wrap: wrap; gap: 8px; margin: 2px 0 14px; }
+.rps-stakes .chip { min-height: 38px; font-size: 14px; }
