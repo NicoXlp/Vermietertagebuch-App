@@ -5,6 +5,15 @@
 // Bitte keine Browser-APIs hier verwenden.
 export const NEWS = [
   {
+    id: '2026-12-11-neu-silvester',
+    date: '2026-12-11',
+    label: '✨ Neue Funktionen',
+    items: [
+      { icon: '🎆', title: 'Silvester in der App', text: 'Vom 27.12. bis 1.1. leuchtet in der ganzen App ein kleines Feuerwerk, und auf der Startseite läuft ein Countdown bis 2027. Um Mitternacht gibt es eine Überraschung!' },
+      { icon: '🎨', title: 'Farbschema Silvester', text: 'Ab dem 27.12. gibt es ein buntes Silvester-Farbschema. Wer Weihnachten gewählt hat, bekommt es automatisch.' },
+    ],
+  },
+  {
     id: '2026-12-10-fixes-3',
     date: '2026-12-10',
     label: '🛠️ Bug-Fixes',
