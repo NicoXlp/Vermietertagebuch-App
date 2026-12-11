@@ -6666,108 +6666,8 @@ function syncSnow() {
    Wie der Schneefall: eine durchsichtige Ebene über dem Inhalt, die nichts abfängt. Damit alles lesbar
    bleibt: wenige, kleine und halbtransparente Raketen, vor allem im oberen Bereich. Gezeichnet wird nur,
    solange gerade etwas leuchtet; dazwischen ruht die Ebene komplett (spart Akku). */
-function makeFireworks(host, opts = {}) {
-  const cv = document.createElement('canvas');
-  host.appendChild(cv);
-  const ctx = cv.getContext('2d');
-  const COLORS = ['#ffd166', '#ff6b9a', '#7cc4ff', '#c4a1ff', '#5eead4', '#fff3c4', '#ff9f43', '#ff5e5e'];
-  const pick = () => COLORS[(Math.random() * COLORS.length) | 0];
-  let W = 0, H = 0, dpr = 1, parts = [], rockets = [], flashes = [], raf = 0, timer = 0, on = false, party = 0;
-  const alpha = () => (typeof opts.alpha === 'function' ? opts.alpha() : opts.alpha ?? 0.72);
-  const light = () => (typeof opts.light === 'function' ? opts.light() : false); // heller Modus: kein additives Leuchten
-  const paused = () => document.hidden || (opts.paused?.() ?? false);
-  function size() {
-    dpr = Math.min(2, window.devicePixelRatio || 1);
-    W = host.clientWidth; H = host.clientHeight;
-    cv.width = Math.max(1, W * dpr); cv.height = Math.max(1, H * dpr);
-    cv.style.width = W + 'px'; cv.style.height = H + 'px';
-  }
-  function burst(x, y, big) {
-    const n = big ? 80 : 44 + ((Math.random() * 20) | 0);
-    const c1 = pick(), c2 = Math.random() < 0.5 ? pick() : c1;
-    const sp = (big ? 3.3 : 2.4) * Math.min(1.25, Math.max(0.8, W / 420));
-    const ring = Math.random() < 0.3; // manchmal ein gleichmäßiger Ring
-    for (let i = 0; i < n; i++) {
-      const a = (i / n) * Math.PI * 2 + Math.random() * 0.2, v = sp * (ring ? 0.95 + Math.random() * 0.08 : 0.55 + Math.random() * 0.45);
-      parts.push({ x, y, px: x, py: y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 1, decay: 0.010 + Math.random() * 0.008, c: i % 2 ? c2 : c1, tw: Math.random() < 0.35 });
-    }
-    flashes.push({ x, y, r: big ? 70 : 48, life: 1, c: c1 });
-  }
-  function launch(big = false) {
-    if (!W || !H) size();
-    const x = W * (0.08 + Math.random() * 0.84);
-    const ty = H * (0.06 + Math.random() * (big ? 0.42 : 0.32));
-    rockets.push({ x, y: ty + Math.min(190, H * 0.28), ty, big, c: pick() });
-    loop();
-  }
-  function frame() {
-    raf = 0;
-    const A = alpha(), glow = !light();
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.globalCompositeOperation = 'source-over';
-    ctx.clearRect(0, 0, W, H);
-    ctx.globalCompositeOperation = glow ? 'lighter' : 'source-over'; // Farben addieren sich → echtes Leuchten
-    ctx.lineCap = 'round';
-    // Aufblitzen an der Explosionsstelle
-    for (let i = flashes.length - 1; i >= 0; i--) {
-      const f = flashes[i];
-      const g = ctx.createRadialGradient(f.x, f.y, 0, f.x, f.y, f.r);
-      g.addColorStop(0, f.c); g.addColorStop(1, 'transparent');
-      ctx.globalAlpha = f.life * A * (glow ? 0.3 : 0.18); ctx.fillStyle = g;
-      ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, 6.2832); ctx.fill();
-      f.life -= 0.06; f.r *= 1.03;
-      if (f.life <= 0) flashes.splice(i, 1);
-    }
-    for (let i = rockets.length - 1; i >= 0; i--) {
-      const r = rockets[i];
-      const ny = r.y - Math.max(3, (r.y - r.ty) * 0.12);
-      ctx.strokeStyle = r.c;
-      ctx.globalAlpha = A * 0.25; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(r.x, r.y + 14); ctx.lineTo(r.x, ny); ctx.stroke();
-      ctx.globalAlpha = A * 0.9; ctx.lineWidth = 1.8; ctx.beginPath(); ctx.moveTo(r.x, r.y + 14); ctx.lineTo(r.x, ny); ctx.stroke();
-      r.y = ny;
-      if (r.y - r.ty < 4) { rockets.splice(i, 1); burst(r.x, r.ty, r.big); }
-    }
-    for (let i = parts.length - 1; i >= 0; i--) {
-      const p = parts[i];
-      p.px = p.x; p.py = p.y;
-      p.vx *= 0.976; p.vy = p.vy * 0.976 + 0.028;
-      p.x += p.vx; p.y += p.vy; p.life -= p.decay;
-      if (p.life <= 0) { parts.splice(i, 1); continue; }
-      let a = Math.min(1, p.life * 1.4) * A;
-      if (p.tw && p.life < 0.5) a *= Math.random() < 0.5 ? 0.25 : 1; // glitzern zum Schluss
-      ctx.strokeStyle = p.c;
-      // weicher Lichtschein + heller Kern
-      ctx.globalAlpha = a * 0.2; ctx.lineWidth = 5;
-      ctx.beginPath(); ctx.moveTo(p.px - p.vx * 2, p.py - p.vy * 2); ctx.lineTo(p.x, p.y); ctx.stroke();
-      ctx.globalAlpha = a; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.moveTo(p.px - p.vx, p.py - p.vy); ctx.lineTo(p.x, p.y); ctx.stroke();
-    }
-    ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
-    if (parts.length || rockets.length || flashes.length) loop();
-  }
-  function loop() { if (!raf) raf = requestAnimationFrame(frame); }
-  function schedule() {
-    clearTimeout(timer);
-    if (!on) return;
-    const fast = Date.now() < party;
-    timer = setTimeout(() => {
-      if (on && !paused()) {
-        launch(fast);
-        const extra = fast ? 2 : Math.random() < 0.3 ? 1 : 0; // manchmal zwei Raketen kurz nacheinander
-        for (let k = 1; k <= extra; k++) setTimeout(() => on && !paused() && launch(fast), k * (200 + Math.random() * 350));
-      }
-      schedule();
-    }, fast ? 220 + Math.random() * 260 : 1300 + Math.random() * 1200);
-  }
-  const onResize = () => size();
-  return {
-    start() { if (on) return; on = true; size(); addEventListener('resize', onResize); setTimeout(() => on && !paused() && launch(), 400); schedule(); },
-    stop() { on = false; clearTimeout(timer); removeEventListener('resize', onResize); parts = []; rockets = []; flashes = []; cancelAnimationFrame(raf); raf = 0; ctx.clearRect(0, 0, cv.width, cv.height); },
-    /** Großes Feuerwerk (z. B. um Mitternacht) für `ms` Millisekunden */
-    celebrate(ms = 12000) { party = Date.now() + ms; if (!on) { on = true; size(); } schedule(); launch(true); },
-    get running() { return on; },
-  };
-}
+// Das Feuerwerk selbst steht in index.html (läuft dort schon während der Startanimation)
+const makeFireworks = (host, opts) => window.vtMakeFireworks(host, opts);
 
 const NYE_FROM = '2026-12-27', NYE_UNTIL = '2027-01-02';
 const NEW_YEAR = new Date(2027, 0, 1, 0, 0, 0).getTime(); // Mitternacht nach Ortszeit
@@ -6779,7 +6679,7 @@ function syncFireworks() {
   let el = document.getElementById('fw');
   if (!el) { el = document.createElement('div'); el.id = 'fw'; el.setAttribute('aria-hidden', 'true'); document.body.appendChild(el); }
   el.hidden = false;
-  fireworks ||= makeFireworks(el, { paused: () => document.documentElement.classList.contains('sheet-open'), light: () => !isDark() });
+  fireworks ||= window.vtFw || makeFireworks(el, { paused: () => document.documentElement.classList.contains('sheet-open'), light: () => !isDark() });
   if (!fireworks.running) fireworks.start();
 }
 /** Countdown-Kachel auf der Startseite (27.–31.12.), am 1.1. ein Neujahrsgruß */
