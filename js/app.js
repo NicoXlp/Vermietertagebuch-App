@@ -7509,7 +7509,7 @@ function whoAreYou(switching = false) {
     if (!me) return '';
     const on = hasPin(state.me);
     return `<div class="card tight pin-set">
-      <div class="pin-set-head"><span class="pin-set-ico">${on ? '🔒' : '🔓'}</span><div class="main"><div class="title">PIN-Schutz für „${esc(me.name)}“</div>
+      <div class="pin-set-head"><span class="pin-set-ico">${on ? '🔒' : '🔓'}</span><div class="main"><div class="title">PIN-Schutz für „${esc(String(me.name || '').trim())}“</div>
         <div class="small muted">${on ? 'Aktiv: Zum Wechseln in dein Profil wird deine PIN abgefragt.' : 'Schütze dein Profil mit einer eigenen PIN, damit niemand aus Versehen hineinwechselt.'}</div></div></div>
       <div class="row pin-set-btns">${on ? '<button type="button" class="btn sm" data-pinset>PIN ändern</button><button type="button" class="btn sm danger-soft" data-pinoff>PIN entfernen</button>' : '<button type="button" class="btn sm primary" data-pinset>🔒 PIN festlegen</button>'}</div>
     </div>`;

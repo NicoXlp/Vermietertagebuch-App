@@ -2620,3 +2620,8 @@ html.pal-silvester[data-theme="dark"] .backdrop::before { opacity: .3; }
    der vollständig in die Zeile passt (oben/unten etwas mehr Innenabstand, außen gleich viel weniger Abstand). */
 .chips { padding-top: 8px; padding-bottom: 14px; margin-top: -6px; margin-bottom: 2px; }
 .chips .chip-glass { box-shadow: 0 2px 7px rgba(0, 0, 0, .14), var(--glass-inner); }
+
+/* PIN-Schutz: Knöpfe bündig unter dem Text, beide gleich hoch auf einer Linie */
+.pin-set-btns { padding-left: 38px; align-items: center; }
+.pin-set-btns .btn { margin: 0; }
+.pin-set-btns .btn.danger-soft { background: color-mix(in srgb, var(--danger) 13%, transparent); }
