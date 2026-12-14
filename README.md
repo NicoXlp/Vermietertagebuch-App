@@ -63,6 +63,7 @@ Die gleiche Übersicht gibt es auch in der App unter **Haus → Über die App �
 - **Eigene Sticker** aus Fotos erstellen: frei ausschneiden (mit Lupe), automatisch ausschneiden per KI direkt auf dem Gerät oder das ganze Bild verwenden
 - Sticker und GIFs aus der Handy-Tastatur
 - Auf Nachrichten antworten, Aufgaben zuteilen
+- **Eigene Nachrichten bearbeiten:** gedrückt halten → „✏️ Bearbeiten“; geänderte Nachrichten zeigen „bearbeitet“
 - Alle Extras (Foto/Video, GIF, Sticker, Minispiel, Aufgabe, private Einkaufsliste, Paket) gesammelt hinter einem **+-Knopf**
 - Lange Chats laden die letzten 80 Nachrichten, ältere auf Wunsch („Ältere Nachrichten anzeigen“)
 

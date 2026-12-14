@@ -1282,6 +1282,9 @@ img.blur { filter: blur(14px) saturate(1.2); transform: scale(1.08); }
 .dm-ops button:active { background: var(--fill); }
 .dm-ops button + button { position: relative; }
 .dm-ops button + button::before { content: ""; position: absolute; left: -1px; top: 8px; bottom: 8px; width: 1px; background: var(--sep); }
+/* Viele Knöpfe (z. B. mit „Bearbeiten“) → 2 Spalten statt zu breiter Zeile */
+.dm-ops.many { display: grid; grid-template-columns: 1fr 1fr; border-radius: 22px; }
+.dm-ops.many button + button::before { display: none; }
 @media (max-width: 360px) { .dm-emo { grid-template-columns: repeat(6, 34px); } .dm-emo button { width: 34px; height: 34px; font-size: 20px; } .dm-ops button { padding: 7px 9px; font-size: 13px; } }
 /* Gedrückt halten: kein iOS-Kontextmenü / keine Textauswahl */
 .dm-bubble { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }

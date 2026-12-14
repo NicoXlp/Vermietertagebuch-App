@@ -2888,16 +2888,17 @@ function dmMessagesHtml(id, ui = {}) {
       <span class="dm-swipe-ico" aria-hidden="true">${I.reply}</span>
       ${sel ? `<div class="dm-actions">
         <div class="dm-emo" role="toolbar" aria-label="Reagieren">${QUICK_REACTIONS.slice(0, 6).map((e) => `<button data-react="${e}" class="${m.reactions?.[state.me] === e ? 'on' : ''}" aria-label="Mit ${e} reagieren">${e}</button>`).join('')}</div>
-        <div class="dm-ops">
+        <div class="dm-ops ${[m.text, mine && m.text && !m.voice && !m.sticker && !m.game && !m.feedbackId, m.sticker, mine].filter(Boolean).length >= 3 ? 'many' : ''}">
           <button data-reply="${m.id}">${I.reply}Antworten</button>
           ${m.text ? `<button data-copy="${m.id}">${I.copy}Kopieren</button>` : ''}
+          ${mine && m.text && !m.voice && !m.sticker && !m.game && !m.feedbackId ? `<button data-dmedit="${m.id}">${I.pen}Bearbeiten</button>` : ''}
           ${m.sticker && !stickerLibOf().some((x) => x.data === m.sticker.data) ? `<button data-stksave="${m.id}">${I.sticker}Speichern</button>` : ''}
           ${mine ? `<button class="danger" data-dmdel="${m.id}">${I.trash}Löschen</button>` : ''}
         </div>
       </div>` : ''}
       <div class="dm-bubble ${kind} ${quote ? 'has-quote' : ''}">${quote}${body}</div>
       ${reacts.length ? `<button class="dm-reacts" data-react-list="${m.id}" title="${esc(reacts.map(([who, e]) => `${e} ${nameOf(who)}`).join(', '))}">${Object.entries(counts).map(([e, n]) => `${e}${n > 1 ? `<small>${n}</small>` : ''}`).join('')}</button>` : ''}
-      <div class="dm-meta"><span>${hhmm(m.createdAt)}${seen}</span></div>
+      <div class="dm-meta"><span>${hhmm(m.createdAt)}${m.editedAt ? ' · bearbeitet' : ''}${seen}</span></div>
     </div>`;
   }).join('');
 }
@@ -2915,6 +2916,26 @@ function dmReact(msgId, emoji) {
   if (!removing && m.author !== state.me) {
     emit('dm', { title: `${emoji} ${myName()} hat reagiert`, body: snippet(dmPreview({ ...m, author: '' }), 120), to: [m.author], tab: `dm:${state.me}`, tag: `dmr-${msgId}` });
   }
+}
+/** Eigene Nachricht nachträglich bearbeiten (Text bzw. Bildunterschrift) */
+function dmEditSheet(m) {
+  const plain = !m.media?.length && !m.mediaExpired && !m.taskId;
+  openSheet({
+    title: '✏️ Nachricht bearbeiten',
+    html: `<form id="dme"><div class="field"><textarea id="dme-t" rows="4" maxlength="4000" ${plain ? 'required' : ''}>${esc(m.text || '')}</textarea></div>
+      <div class="sheet-actions"><button type="button" class="btn" data-close>Abbrechen</button><button class="btn primary" type="submit">Speichern</button></div></form>`,
+    onMount: (api) => {
+      const f = $('#dme', api.el), t = $('#dme-t', f);
+      setTimeout(() => { t.focus(); t.setSelectionRange(t.value.length, t.value.length); }, 250);
+      f.onsubmit = (e) => {
+        e.preventDefault();
+        const text = t.value.trim();
+        if (!text && plain) return toast('Leere Nachricht? Dann lieber löschen');
+        if (text !== (m.text || '')) { mutate('messages', m.id, (x) => ({ ...x, text, editedAt: Date.now() })); haptic(8); toast('✏️ Nachricht bearbeitet'); }
+        api.close();
+      };
+    },
+  });
 }
 function dmDelete(m) {
   removeDoc('messages', m.id);
@@ -3133,6 +3154,8 @@ function chatSheet(id) {
         if (r) { dmReact(ui.sel, r.dataset.react); ui.sel = null; return paint(); }
         const rp = e.target.closest('[data-reply]');
         if (rp) { ui.sel = null; setReply(rp.dataset.reply); return paint(); }
+        const ed = e.target.closest('[data-dmedit]');
+        if (ed) { const m = state.messages.find((x) => x.id === ed.dataset.dmedit); ui.sel = null; paint(); if (m) dmEditSheet(m); return; }
         const d = e.target.closest('[data-dmdel]');
         if (d) {
           const m = state.messages.find((x) => x.id === d.dataset.dmdel);
