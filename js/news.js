@@ -5,6 +5,14 @@
 // Bitte keine Browser-APIs hier verwenden.
 export const NEWS = [
   {
+    id: '2026-12-14-neu-bearbeiten',
+    date: '2026-12-14',
+    label: '✨ Neue Funktionen',
+    items: [
+      { icon: '✏️', title: 'Nachrichten bearbeiten', text: 'Im Privatchat kannst du deine eigenen Nachrichten nachträglich ändern: Nachricht gedrückt halten und „Bearbeiten“ tippen. Geänderte Nachrichten zeigen „bearbeitet“.' },
+    ],
+  },
+  {
     id: '2026-12-14-fixes',
     date: '2026-12-14',
     label: '🛠️ Bug-Fixes',
