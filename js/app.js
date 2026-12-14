@@ -5653,12 +5653,12 @@ async function wxLoad(force = false) {
   const loc = wxLoc();
   if (!loc || wxBusy) return;
   const c = LS.get('wx.data');
-  const key = `${(+loc.lat).toFixed(2)},${(+loc.lon).toFixed(2)}`;
+  const key = `7d:${(+loc.lat).toFixed(2)},${(+loc.lon).toFixed(2)}`; // 7d: alte 3-Tage-Daten sofort ersetzen
   if (!force && c?.key === key && Date.now() - c.t < 10 * 60e3) return; // höchstens 10 Minuten alt, damit immer das echte Wetter zu sehen ist
   if (!navigator.onLine) return;
   wxBusy = true;
   try {
-    const q = new URLSearchParams({ latitude: loc.lat, longitude: loc.lon, timezone: 'Europe/Berlin', forecast_days: '3', past_days: '1',
+    const q = new URLSearchParams({ latitude: loc.lat, longitude: loc.lon, timezone: 'Europe/Berlin', forecast_days: '8', past_days: '1',
       current: 'temperature_2m,apparent_temperature,weather_code,is_day,wind_speed_10m',
       hourly: 'temperature_2m,precipitation_probability,precipitation,snowfall,weather_code,wind_gusts_10m,is_day',
       daily: 'weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,wind_gusts_10m_max,uv_index_max' });
@@ -5839,7 +5839,7 @@ function weatherSheet() {
     const dl = d.daily || {}, days = (dl.time || []).map((t, i) => ({ t, code: dl.weather_code[i], max: dl.temperature_2m_max[i], min: dl.temperature_2m_min[i], pp: dl.precipitation_probability_max?.[i] })).filter((x) => x.t >= today());
     return `<div class="wx-card wx-sheet-sky ${wxSkyCls(d.current.weather_code, d.current.is_day !== 0)}">${wxSkyHead(d, loc, true)}</div>
       <div class="wx-notes">${(hints.length ? hints : [wxCalm(d)]).map(([e, t, b]) => `<div class="card wx-note"><span class="wx-note-ico">${e}</span><div><b>${esc(t)}</b><div class="small muted">${esc(b)}</div></div></div>`).join('')}</div>
-      <h3 class="wx-h">Die nächsten Tage</h3>
+      <h3 class="wx-h">Nächste 7 Tage</h3>
       <div class="list card tight">${days.map((x) => `<div class="list-item wx-day"><span class="wx-ico">${wxCode(x.code)[0]}</span><div class="main"><div class="title">${x.t === today() ? 'Heute' : esc(fmtDay(x.t))}</div><div class="sub">${wxCode(x.code)[1]}${x.pp >= 20 ? ` · 💧 ${x.pp}%` : ''}</div></div><b>${Math.round(x.max)}° <span class="muted">${Math.round(x.min)}°</span></b></div>`).join('')}</div>
       <details class="wx-change"><summary>Ort ändern</summary>${where}</details>
       <p class="small muted" style="margin-top:12px">Wetterdaten: Open-Meteo.com</p>`;
