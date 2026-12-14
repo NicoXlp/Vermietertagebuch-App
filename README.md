@@ -102,8 +102,8 @@ Im Privatchat über **＋ → 🎮 Minispiel** starten. Ihr spielt abwechselnd g
 
 ### 🔧 Mängelmelder
 - Kaputtes im Haus melden über **＋ → Mangel melden** oder **Haus → Gemeinsam → Mängelmelder**: was, wo, Beschreibung und **Foto**
-- Status **🆕 Gemeldet → 🛠️ In Arbeit → ✅ Erledigt**; den Status setzt die Hausverwaltung (Gründer)
-- Die Hausverwaltung bekommt bei jeder Meldung eine Mitteilung, die meldende Person bei jeder Statusänderung
+- Alle Meldungen werden für das ganze Haus gesammelt; **jede:r kann den Status aktualisieren**: 🆕 Gemeldet → 🛠️ In Arbeit → ✅ Erledigt (mit Angabe, wer zuletzt aktualisiert hat)
+- Bei einer neuen Meldung bekommen alle im Haus eine Mitteilung, die meldende Person zusätzlich bei jeder Statusänderung
 - Offene Mängel stehen auf der Startseite, die komplette Liste (auch erledigte) unter Haus
 
 ### 🌤️ Wetter

@@ -5514,7 +5514,7 @@ function loansSheet() {
 const DEFECT_ST = { open: ['🆕', 'Gemeldet'], doing: ['🛠️', 'In Arbeit'], done: ['✅', 'Erledigt'] };
 const defectsOpen = () => state.defects.filter((x) => x.status !== 'done').sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
 const defectsAll = () => [...state.defects].sort((a, b) => (a.status === 'done') - (b.status === 'done') || (b.createdAt || 0) - (a.createdAt || 0));
-const canManageDefects = () => houseAdmin() === state.me;
+const canManageDefects = () => !!state.me; // gesammelt fürs ganze Haus: jede:r darf den Stand aktualisieren
 function defectRow(x) {
   const [ico, lbl] = DEFECT_ST[x.status];
   return `<button class="list-item defect-item ${x.status}" data-act="defect-open" data-id="${x.id}">
@@ -5537,7 +5537,7 @@ function defectsSheet() {
   };
   openSheet({
     title: '🔧 Mängelmelder',
-    html: `<p class="small muted" style="margin:0 0 12px">Etwas ist kaputt oder funktioniert nicht? Melde es hier mit Foto. ${esc(dn(houseAdmin()) || 'Die Hausverwaltung')} bekommt Bescheid und hält dich über den Stand auf dem Laufenden.</p>
+    html: `<p class="small muted" style="margin:0 0 12px">Etwas ist kaputt oder funktioniert nicht? Melde es hier mit Foto. Alle Meldungen werden hier gesammelt, und jede:r im Haus kann den Stand aktualisieren.</p>
       <button class="btn primary block" data-act="defect-new" style="margin-bottom:14px">🔧 Mangel melden</button>
       <div id="dfl">${body()}</div>`,
     refresh: (api) => { $('#dfl', api.el).innerHTML = body(); },
@@ -5590,8 +5590,7 @@ function defectSheet() {
         if (!title) return toast('Bitte kurz beschreiben, was kaputt ist');
         const place = $('#df-p', f).value.trim();
         addDoc('defects', { title, place, desc: $('#df-d', f).value.trim(), photo, status: 'open', by: state.me, createdAt: Date.now() });
-        const admin = houseAdmin();
-        if (admin && admin !== state.me) emit('defect', { title: `🔧 ${myName()} meldet einen Mangel`, body: `${title}${place ? ` · ${place}` : ''}`, to: [admin], tab: 'house', tag: `defect-${title}` });
+        emit('defect', { title: `🔧 Neuer Mangel gemeldet`, body: `${title}${place ? ` · ${place}` : ''}`, to: null, tab: 'house', tag: `defect-${title}` });
         toast('🔧 Danke, der Mangel ist gemeldet'); haptic(10);
         api.close();
       };
@@ -5607,9 +5606,9 @@ function defectView(id) {
       ${canManageDefects() ? '' : `<div class="defect-steps">${steps.map((k) => `<span class="${k === x.status ? 'on' : steps.indexOf(k) < steps.indexOf(x.status) ? 'past' : ''}">${DEFECT_ST[k][0]} ${DEFECT_ST[k][1]}</span>`).join('<i></i>')}</div>`}
       ${x.place ? `<p style="margin:10px 0 4px">📍 <b>${esc(x.place)}</b></p>` : ''}
       ${x.desc ? `<p class="small" style="white-space:pre-wrap;margin:6px 0">${esc(x.desc)}</p>` : ''}
-      <p class="small muted">Gemeldet von ${x.by === state.me ? 'dir' : esc(nameOf(x.by))} · ${esc(fmtLong(iso(new Date(x.createdAt))))}${x.statusAt ? ` · zuletzt geändert ${relTime(x.statusAt)}` : ''}</p>
+      <p class="small muted">Gemeldet von ${x.by === state.me ? 'dir' : esc(nameOf(x.by))} · ${esc(fmtLong(iso(new Date(x.createdAt))))}${x.statusAt ? ` · zuletzt aktualisiert ${relTime(x.statusAt)}${x.statusBy ? ` von ${x.statusBy === state.me ? 'dir' : esc(nameOf(x.statusBy))}` : ''}` : ''}</p>
       ${canManageDefects() ? `<div class="field"><span class="label">Status ändern</span>${segmented(steps.map((k) => [k, `${DEFECT_ST[k][0]} ${DEFECT_ST[k][1]}`]), x.status, 'noop')}</div>` : ''}
-      ${canManageDefects() || (x.by === state.me && x.status === 'open') ? `<div class="sheet-actions"><button class="btn danger-soft" data-df-del>${I.trash}Löschen</button></div>` : ''}`;
+      ${x.by === state.me || houseAdmin() === state.me ? `<div class="sheet-actions"><button class="btn danger-soft" data-df-del>${I.trash}Löschen</button></div>` : ''}`;
   };
   const x0 = state.defects.find((y) => y.id === id);
   if (!x0) return toast('Diese Meldung gibt es nicht mehr');
@@ -5625,7 +5624,7 @@ function defectView(id) {
         const st = seg.dataset.v;
         mutate('defects', id, (y) => ({ ...y, status: st, statusAt: Date.now(), statusBy: state.me }));
         haptic(8); toast(`${DEFECT_ST[st][0]} ${DEFECT_ST[st][1]}`);
-        if (x.by !== state.me) emit('defect', { title: `${DEFECT_ST[st][0]} Dein Mangel: ${DEFECT_ST[st][1]}`, body: `${x.title}${st === 'done' ? ' · Danke fürs Melden!' : ''}`, to: [x.by], tab: 'house', tag: `defect-${id}` });
+        if (x.by !== state.me) emit('defect', { title: `${DEFECT_ST[st][0]} Dein Mangel: ${DEFECT_ST[st][1]}`, body: `${x.title} · aktualisiert von ${myName()}${st === 'done' ? ' · Danke fürs Melden!' : ''}`, to: [x.by], tab: 'house', tag: `defect-${id}` });
       }
       if (e.target.closest('[data-df-del]') && await confirmSheet(`„${x.title}“ löschen?`)) { removeDoc('defects', id); api.close(); }
     }),
