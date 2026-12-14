@@ -22,7 +22,8 @@ Die gleiche Übersicht gibt es auch in der App unter **Haus → Über die App �
 ### 🏠 Startseite auf einen Blick
 - Begrüßung, Kennzahlen (für dich offen, heute fällig, überfällig) und „Neues“ zur App
 - Hinweise oben, wenn es etwas Besonderes gibt: Geburtstag heute/morgen, Mitteilungen auf diesem Gerät noch nicht aktiv
-- **Nächste Abholung**, **deine Aufgaben**, **📅 nächste Termine**, **📦 Pakete im Haus**, **Einkaufsliste** (plus private Listen), **🔁 Verliehen**, „Wer hat was zu tun?“
+- **🌤️ Wetter** mit freundlichen Hinweisen (siehe unten)
+- **Nächste Abholung**, **deine Aufgaben**, **📅 nächste Termine**, **📦 Pakete im Haus**, **Einkaufsliste** (plus private Listen), **🔁 Verliehen**, **🔧 offene Mängel**, „Wer hat was zu tun?“
 - **📊 Wochenrückblick**, **🏆 Wochen-Champion**, **🎂 Geburtstage mit Countdown**, Wünsche & Anregungen (Beiträge und Umfragen stehen nur im Social Hub)
 - Auf iPad, Tablet und PC zweispaltig
 
@@ -63,6 +64,8 @@ Die gleiche Übersicht gibt es auch in der App unter **Haus → Über die App �
 - **Eigene Sticker** aus Fotos erstellen: frei ausschneiden (mit Lupe), automatisch ausschneiden per KI direkt auf dem Gerät oder das ganze Bild verwenden
 - Sticker und GIFs aus der Handy-Tastatur
 - Auf Nachrichten antworten, Aufgaben zuteilen
+- **📌 Nachrichten anheften:** gedrückt halten → „Anheften“; angeheftete Nachrichten stehen oben im Chat, Antippen springt hin
+- **⏰ Später erinnern:** gedrückt halten → „Erinnern“ (in 1 Stunde, heute Abend, morgen früh, morgen Abend oder eigene Zeit); die Erinnerung kommt als Mitteilung
 - **Eigene Nachrichten bearbeiten:** gedrückt halten → „✏️ Bearbeiten“; geänderte Nachrichten zeigen „bearbeitet“
 - Alle Extras (Foto/Video, GIF, Sticker, Minispiel, Aufgabe, private Einkaufsliste, Paket) gesammelt hinter einem **+-Knopf**
 - Lange Chats laden die letzten 80 Nachrichten, ältere auf Wunsch („Ältere Nachrichten anzeigen“)
@@ -73,6 +76,8 @@ Im Privatchat über **＋ → 🎮 Minispiel** starten. Ihr spielt abwechselnd g
 - **🎨 4 Farben**: eigenes Kartenspiel. Farbe oder Zahl bedienen, mit +2, Pause, Geschenk (Karte verschenken) und Farbwahl. Wer zuerst keine Karten mehr hat, gewinnt
 - **🧩 Emoji-Rätsel**: Begriff mit Emojis beschreiben, die andere Person hat 3 Versuche (mit Buchstaben-Tipps)
 - **✊ Schnick-Schnack-Duell**: Schere, Stein, Papier, wer zuerst 2 Runden gewinnt. Auf Wunsch mit Einsatz (z. B. „Verlierer bringt den Müll raus“)
+- **🔴 4 Gewinnt**: abwechselnd Steine einwerfen, vier in einer Reihe (waagerecht, senkrecht oder schräg) gewinnt
+- **🚢 Schiffe versenken**: Flotte (5 Schiffe auf 8×8 Feldern) mischen und „Bereit“ tippen, dann abwechselnd schießen. Bei einem Treffer darfst du nochmal, wer zuerst alle Schiffe versenkt, gewinnt
 - Nach dem Spiel direkt eine **Revanche** starten
 
 ### 🎞️ GIFs
@@ -95,6 +100,19 @@ Im Privatchat über **＋ → 🎮 Minispiel** starten. Ihr spielt abwechselnd g
 - **📦 Pakete im Haus:** dauerhaft auf der Startseite; zeigt, für wen gerade ein Paket im Haus liegt, Hinweis „Für dich liegt ein Paket im Haus!“, Knopf „Abgeholt“ (die annehmende Person bekommt Bescheid)
 - **🔁 Verleih-Liste** (Startseite und Haus → Gemeinsam): „Ich verleihe“ / „Ich leihe mir“, als zurückgegeben markieren; nach einer Woche erinnert die App automatisch ans Zurückgeben
 
+### 🔧 Mängelmelder
+- Kaputtes im Haus melden über **＋ → Mangel melden** oder **Haus → Gemeinsam → Mängelmelder**: was, wo, Beschreibung und **Foto**
+- Status **🆕 Gemeldet → 🛠️ In Arbeit → ✅ Erledigt**; den Status setzt die Hausverwaltung (Gründer)
+- Die Hausverwaltung bekommt bei jeder Meldung eine Mitteilung, die meldende Person bei jeder Statusänderung
+- Offene Mängel stehen auf der Startseite, die komplette Liste (auch erledigte) unter Haus
+
+### 🌤️ Wetter
+- Auf der Startseite: aktuelle Temperatur, Wetterlage, Höchst- und Tiefstwert; antippen für die nächsten Stunden und Tage
+- **Freundliche Hinweise:** 🧂 Glätte oder Schnee → Gehweg und Einfahrt streuen (abends schon für die Nacht), 🥶 Frost, ☂️ Regenschirm mitnehmen, 🌬️ Sturm → Tonnen und Sachen draußen sichern, 🥵 Hitze → trinken, 🧴 starke Sonne, 🧺 schönes Wetter zum Wäschetrocknen
+- **Mitteilung am Vorabend** (ab 18 Uhr), wenn es nachts glatt wird, schneit oder stürmt
+- Ort einmal festlegen (Stadt suchen oder eigener Standort), er gilt dann für das ganze Haus
+- Wetterdaten von [Open-Meteo](https://open-meteo.com) (kostenlos, ohne Anmeldung)
+
 ### 🎉 Stimmung
 - **🎂 Geburtstage** (Haus → Über mich, Geburtsjahr freiwillig → Alter wird angezeigt, z. B. „wird 30“): dauerhaft auf der Startseite mit Countdown, Erinnerung am Vortag und am Tag selbst, Hinweis zum Gratulieren, Konfetti für das Geburtstagskind
 - **🏆 Wochen-Champion:** 1 Punkt je erledigter Aufgabe und rausgestellter Tonne, Rangliste ab Montag auf der Startseite (inkl. Gewinner der Vorwoche)
@@ -114,7 +132,7 @@ Im Privatchat über **＋ → 🎮 Minispiel** starten. Ihr spielt abwechselnd g
 - Die zuständige Person setzt den Status (Offen, In Arbeit, Erledigt), die meldende Person bekommt Bescheid
 
 ### 🔔 Mitteilungen
-- Push-Mitteilungen auch bei geschlossener App: Aufgaben, Müll, Beiträge, Kommentare & Reaktionen, Privatnachrichten, Markierungen, Anstupsen, Termine, Einkaufslisten, Verleih, Pakete, Geburtstage, Wochenrückblick, Wünsche und „Neues“
+- Push-Mitteilungen auch bei geschlossener App: Aufgaben, Müll, Beiträge, Kommentare & Reaktionen, Privatnachrichten, Markierungen, Anstupsen, Termine, Einkaufslisten, Verleih, Pakete, Mängel, Wetter (Glätte und Sturm), Erinnerungen an Nachrichten, Geburtstage, Wochenrückblick, Wünsche und „Neues“
 - **Standardmäßig an**; jede Art einzeln abschaltbar. Die Einstellungen werden je Profil gesichert und nach einer Neuinstallation übernommen
 - Ist ein Gerät nicht angemeldet, zeigt die Startseite „Mitteilungen auf diesem Gerät noch nicht aktiv · Jetzt aktivieren“
 - **Android/Samsung:** Anleitung unter Mitteilungen (Benachrichtigungen erlauben, Akku „Nicht eingeschränkt“, nicht in „Apps im Tiefschlaf“); alle Mitteilungen werden mit hoher Dringlichkeit verschickt
