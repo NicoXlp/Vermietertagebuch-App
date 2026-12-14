@@ -2423,7 +2423,7 @@ html.splashing #fw { z-index: 1001; bottom: 0; right: 0; -webkit-mask-image: non
 @media (prefers-reduced-motion: reduce) { .nye-card.final .nye-u b[data-u=s] { animation: none; } }
 
 /* Silvester-Farbschema: bunte Countdown-Kachel */
-html.pal-silvester .nye-card { background: linear-gradient(120deg, color-mix(in srgb, #ff4d8d 22%, transparent), color-mix(in srgb, #ffd23f 20%, transparent) 35%, color-mix(in srgb, #3ee0c9 20%, transparent) 65%, color-mix(in srgb, #7c5cff 24%, transparent)); }
+html.pal-silvester .nye-card { background: linear-gradient(120deg, color-mix(in srgb, #ff5f6d 24%, transparent), color-mix(in srgb, #ffb347 22%, transparent) 20%, color-mix(in srgb, #ffe66d 22%, transparent) 38%, color-mix(in srgb, #6ee7a8 22%, transparent) 55%, color-mix(in srgb, #4cc9f0 22%, transparent) 72%, color-mix(in srgb, #7b6cff 24%, transparent) 88%, color-mix(in srgb, #d66bff 24%, transparent)); }
 
 /* Pakete: Anzahl wählen */
 .parcel-count { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
@@ -2434,3 +2434,12 @@ html.pal-silvester .nye-card { background: linear-gradient(120deg, color-mix(in 
 
 /* Schnelles Mehrfach-Tippen (z. B. + bei der Paketanzahl) darf auf dem iPhone nicht die Seite heranzoomen */
 button, a, [role="button"], output { touch-action: manipulation; }
+
+/* Silvester: Regenbogen-Schleier hinter allem (unter den Farbflecken, sehr weich) */
+html.pal-silvester .backdrop::before {
+  content: ""; position: absolute; inset: -25%;
+  background: conic-gradient(from 210deg at 50% 45%, #ff5f6d, #ffb347, #ffe66d, #6ee7a8, #4cc9f0, #7b6cff, #d66bff, #ff5f6d);
+  filter: blur(90px); opacity: .42;
+}
+html.pal-silvester[data-theme="dark"] .backdrop::before { opacity: .3; }
+@media (prefers-color-scheme: dark) { html.pal-silvester:not([data-theme="light"]) .backdrop::before { opacity: .3; } }

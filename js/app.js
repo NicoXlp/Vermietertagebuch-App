@@ -6678,7 +6678,10 @@ const PALETTES = {
     light: ['#ffb0b5', '#b7e4c4', '#ffe2a0', '#f6cfd4'], dark: ['#8c1b28', '#1b5a37', '#7f6116', '#5e1a28'], badgeBg: 'linear-gradient(90deg, #e23b45, #2fa35f)' },
   // Sonder-Farbschema Silvester – vom 27.12.2026 bis einschließlich 1.1.2027
   silvester: { name: 'Silvester', from: '2026-12-27', until: '2027-01-02', badge: 'bis 1.1.', accent: ['#a4700f', '#f5c451'], accent2: ['#db2777', '#f472b6'],
-    light: ['#f9a8d4', '#67e8f9', '#fcd34d', '#c4b5fd'], dark: ['#9d174d', '#0e7490', '#a16207', '#6d28d9'], badgeBg: 'linear-gradient(90deg, #ff4d8d, #ffd23f, #3ee0c9, #7c5cff)' },
+    // Regenbogen: Rot, Gelb, Violett, Grün in den Ecken + weicher Regenbogen-Schleier (CSS html.pal-silvester)
+    light: ['#ff8a8a', '#ffd166', '#a78bfa', '#6ee7b7'], dark: ['#b4233c', '#b7791f', '#5b3fd6', '#0f8a6a'],
+    swatch: 'conic-gradient(#ff5f6d, #ffb347, #ffe66d, #6ee7a8, #4cc9f0, #7b6cff, #d66bff, #ff5f6d)',
+    badgeBg: 'linear-gradient(90deg, #ff5f6d, #ffb347, #ffe66d, #6ee7a8, #4cc9f0, #7b6cff, #d66bff)' },
 };
 /** Ist ein Farbschema heute verfügbar? (zeitlich begrenzte verschwinden ab ihrem Enddatum) */
 const paletteAvailable = (p) => !!p && (!p.from || today() >= p.from) && (!p.until || today() < p.until);
@@ -6817,7 +6820,7 @@ function paletteHtml() {
   // Kommende Farbschemata schon zeigen, aber erst ab ihrem Startdatum auswählbar
   return `<div class="palettes">${Object.entries(PALETTES).filter(([, p]) => paletteAvailable(p) || paletteSoon(p)).map(([k, p]) => { const soon = !paletteAvailable(p), badge = soon ? `ab ${fmtFrom(p.from)}` : p.badge; return `
     <button class="palette ${cur === k ? 'on' : ''} ${p.until ? 'limited' : ''} ${soon ? 'soon' : ''}" data-act="palette" data-v="${k}" ${soon ? 'aria-disabled="true"' : ''} aria-label="Farbschema ${p.name}${soon ? ` (ab ${fmtFrom(p.from)} verfügbar)` : p.until ? ` (nur ${p.badge})` : ''}">${badge ? `<b class="pal-badge" style="${p.badgeBg ? `background:${p.badgeBg}` : ''}">${badge}</b>` : ''}
-      <span class="pal-swatch" style="background:linear-gradient(135deg, ${p[d ? 'dark' : 'light'][0]}, ${p[d ? 'dark' : 'light'][1]} 55%, ${p[d ? 'dark' : 'light'][2]})"><i style="background:${p.accent[d]}"></i></span>
+      <span class="pal-swatch" style="background:${p.swatch || `linear-gradient(135deg, ${p[d ? 'dark' : 'light'][0]}, ${p[d ? 'dark' : 'light'][1]} 55%, ${p[d ? 'dark' : 'light'][2]})`}"><i style="background:${p.accent[d]}"></i></span>
       <span>${p.name}</span></button>`; }).join('')}
   </div>`;
 }
