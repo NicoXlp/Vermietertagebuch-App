@@ -5814,7 +5814,7 @@ function weatherCard() {
   const loc = wxLoc();
   if (!loc) {
     if (LS.get('wx.skip')) return '';
-    return `<div class="card wx-setup"><span class="wx-ico">🌤️</span><div class="main"><b>Wetter für euer Haus</b><div class="small muted">Mit Hinweisen, wann Schnee geschoben, gestreut oder ein Schirm gebraucht wird.</div>
+    return `<div class="card wx-setup"><span class="wx-ico">🌤️</span><div class="main"><b>Wetter für euer Haus</b><div class="small muted">Mit Hinweisen, ob Schnee geschoben, gestreut oder ein Schirm gebraucht wird.</div>
       <div class="wx-setup-btns"><button class="btn sm primary" data-act="weather">Ort festlegen</button><button class="btn sm ghost" data-wx-skip>Nein danke</button></div></div></div>`;
   }
   wxLoad();
@@ -5823,7 +5823,7 @@ function weatherCard() {
   const hints = wxHints(d);
   return `<button class="wx-card ${wxSkyCls(d.current.weather_code, d.current.is_day !== 0)}" data-act="weather" aria-label="Wetter in ${esc(loc.name)}">
     ${wxSkyHead(d, loc)}
-    ${hints.length ? `<div class="wx-hints">${hints.slice(0, 2).map(([e, t, b, k]) => `<div class="wx-hint ${k}"><span>${e}</span><div><b>${esc(t)}</b> ${esc(b)}</div></div>`).join('')}${hints.length > 2 ? `<div class="wx-more">+ ${plural(hints.length - 2, 'weiterer Hinweis', 'weitere Hinweise')}</div>` : ''}</div>` : ''}
+    ${hints.length ? `<div class="wx-hints">${hints.slice(0, 2).map(([e, t, b, k]) => `<div class="wx-tip ${k}"><span class="wx-tip-ico">${e}</span><div><b>${esc(t)}</b><div class="wx-tip-txt">${esc(b)}</div></div></div>`).join('')}${hints.length > 2 ? `<div class="wx-more">+ ${plural(hints.length - 2, 'weiterer Hinweis', 'weitere Hinweise')}</div>` : ''}</div>` : ''}
   </button>`;
 }
 function weatherSheet() {
