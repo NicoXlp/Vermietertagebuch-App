@@ -120,6 +120,30 @@ async function dailyJobs(house) {
     ev(`appt-${a.id}-${a.date}-${a.time || ''}-${a.remind}`, { pref: 'appointment', title: `⏰ Erinnerung: ${a.title || 'Termin'}`, body: `${when}${a.location ? ` · ${a.location}` : ''}`, to, tab: 'termine' });
     if (!DRY) await house.collection('appointments').doc(a.id).update({ reminded: true });
   }
+  // ⏰ „Später erinnern“ an Privatnachrichten (in der App gesetzt)
+  const rems = await load(house, 'reminders');
+  for (const r of rems) {
+    if (r.sent || !(r.at <= Date.now()) || !Array.isArray(r.members) || !r.members.length) continue;
+    if (Date.now() - r.at < 24 * 3600e3) ev(`rem-${r.id}`, { pref: 'dm', title: '⏰ Erinnerung', body: String(r.text || 'Du wolltest an eine Nachricht erinnert werden').slice(0, 160), to: r.members, tab: r.peer ? `dm:${r.peer}` : 'home' });
+    if (!DRY) await house.collection('reminders').doc(r.id).update({ sent: true, sentBy: 'push' });
+  }
+  // 🧂 Wetter: ab 18 Uhr einmal am Abend, wenn es nachts glatt wird oder stürmt (Ort aus dem Haus-Dokument)
+  if (hour >= 18) {
+    const loc = (await house.get()).data()?.weather;
+    if (loc && Number.isFinite(+loc.lat) && Number.isFinite(+loc.lon)) {
+      try {
+        const q = new URLSearchParams({ latitude: loc.lat, longitude: loc.lon, timezone: 'Europe/Berlin', forecast_days: '2', hourly: 'temperature_2m,precipitation,snowfall,weather_code,wind_gusts_10m' });
+        const r = await fetch(`https://api.open-meteo.com/v1/forecast?${q}`);
+        const h = r.ok ? (await r.json()).hourly : null;
+        const until = addDays(date, 1) + 'T10:00', idx = (h?.time || []).map((t, i) => [t, i]).filter(([t]) => t >= `${date}T${String(hour).padStart(2, '0')}:00` && t <= until).map(([, i]) => i);
+        const snow = idx.some((i) => h.snowfall[i] > 0);
+        const slick = idx.some((i) => h.temperature_2m[i] <= 1 && (h.precipitation[i] > 0 || [56, 57, 66, 67].includes(h.weather_code[i])));
+        const gust = Math.max(0, ...idx.map((i) => h.wind_gusts_10m[i] || 0));
+        if (snow || slick) ev(`wx-ice-${date}`, { pref: 'weather', title: snow ? '❄️ Heute Nacht soll es schneien' : '🧂 Heute Nacht wird es glatt', body: snow ? 'Denkt morgen früh ans Räumen und Streuen von Gehweg und Einfahrt.' : 'Am besten Gehweg und Einfahrt heute Abend schon streuen.', to: null });
+        if (gust >= 60) ev(`wx-storm-${date}`, { pref: 'weather', title: '🌬️ Sturm angesagt', body: `Böen bis ${Math.round(gust)} km/h: Mülltonnen und Sachen draußen sichern.`, to: null });
+      } catch (e) { console.error('Wetter nicht erreichbar', e.message); }
+    }
+  }
   // 📊 Wochenrückblick: sonntags ab 18 Uhr an alle
   if (new Date(date + 'T12:00:00Z').getUTCDay() === 0 && hour >= 18) {
     const mon = weekStart(date), from = berlinMs(mon), to = berlinMs(addDays(mon, 7));

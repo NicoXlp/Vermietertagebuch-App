@@ -5,6 +5,7 @@ import { NEWS } from './news.js';
 import {
   GAMES, tttNew, tttMove, farbenNew, farbenPlay, farbenDraw, farbenPass, canPlay, colorOf, valueOf, topCard, activeColor, COLORS,
   RPS, rpsNew, rpsPick, emojiNew, emojiGuess, emojiPattern, EMOJI_TRIES, waitingFor,
+  VIER_W, vierNew, vierMove, vierDrop, SHIPS_N, FLEET, shipsNew, shipsShuffle, shipsReady, shipsShoot, shipsSunk, shipsCellsOf,
 } from './games.js';
 import * as CONFIG from './config.js';
 // Als Namensraum importiert: fehlt ein Eintrag (z. B. ältere config.js im Zwischenspeicher), gilt er als „nicht gesetzt“
@@ -173,7 +174,7 @@ const state = {
   ready: false,
   hid: null,
   house: null,
-  members: [], tasks: [], feed: [], trash: [], messages: [], feedback: [], shopping: [], loans: [], parcels: [], appointments: [],
+  members: [], tasks: [], feed: [], trash: [], messages: [], feedback: [], shopping: [], loans: [], parcels: [], appointments: [], defects: [],
   apptFilter: 'all',
   apptMonth: null,
   loaded: new Set(),
@@ -482,6 +483,7 @@ const SANITIZE = {
   appointments: (x) => ({ ...x, title: sStr(x.title).trim() || 'Termin', date: sDay(x.date) || '', time: sStr(x.time), endTime: sStr(x.endTime),
     location: sStr(x.location), notes: sStr(x.notes), shared: !!x.shared, members: sArr(x.members), createdAt: sNum(x.createdAt),
     rsvp: Object.fromEntries(Object.entries(x.rsvp && typeof x.rsvp === 'object' ? x.rsvp : {}).filter(([, v]) => ['yes', 'maybe', 'no'].includes(v))) }),
+  defects: (x) => ({ ...x, title: sStr(x.title).trim() || 'Mangel', place: sStr(x.place), desc: sStr(x.desc), status: ['open', 'doing', 'done'].includes(x.status) ? x.status : 'open', photo: typeof x.photo === 'string' && x.photo.startsWith('data:image/') ? x.photo : '', createdAt: sNum(x.createdAt), statusAt: sNum(x.statusAt) }),
   parcels: (x) => ({ ...x, pickedUp: !!x.pickedUp, createdAt: sNum(x.createdAt), pickedAt: sNum(x.pickedAt) }),
   loans: (x) => ({ ...x, item: sStr(x.item).trim() || 'Etwas', returned: !!x.returned, createdAt: sNum(x.createdAt), returnedAt: sNum(x.returnedAt) }),
   feedback: (x) => ({ ...x, title: sStr(x.title) || 'Ohne Titel', text: sStr(x.text), kind: x.kind === 'bug' ? 'bug' : 'wish', votes: sArr(x.votes), createdAt: sNum(x.createdAt) }),
@@ -1222,6 +1224,7 @@ function onFab() {
       <button data-new="photo">${I.photo}<span>Foto / Video<span class="desc">Bilder und Clips mit allen teilen</span></span></button>
       <button data-new="voice">${I.mic}<span>Sprachnachricht<span class="desc">Einfach draufsprechen</span></span></button>
       <button data-new="poll">${I.chart}<span>Umfrage<span class="desc">Alle abstimmen lassen</span></span></button>
+      <button data-new="defect"><span class="mi-emo" aria-hidden="true">🔧</span><span>Mangel melden<span class="desc">Etwas ist kaputt? Mit Foto melden</span></span></button>
       <button data-new="appt">${I.cal}<span>Termin<span class="desc">Gemeinsam oder persönlich, auch Feiern mit Zu- und Absagen</span></span></button>
     </div>`,
     onMount: (api) => api.body.addEventListener('click', (e) => {
@@ -1231,7 +1234,7 @@ function onFab() {
       const t = b.dataset.new;
       // Foto-Auswahl direkt im Tipp öffnen (iOS erlaubt den Dateidialog nur dort)
       if (t === 'photo') composeSheet('photo');
-      else setTimeout(() => (t === 'task' ? taskSheet() : t === 'appt' ? apptSheet() : composeSheet(t)), 120);
+      else setTimeout(() => (t === 'task' ? taskSheet() : t === 'appt' ? apptSheet() : t === 'defect' ? defectSheet() : composeSheet(t)), 120);
     }),
   });
 }
@@ -2194,6 +2197,7 @@ const VIEWS = {
       ${birthdayCard()}
       ${nyeCard()}
       ${newsCard()}
+      ${weatherCard()}
       <div class="kpis">
         <button class="kpi card" data-act="goto-tasks" data-v="mine"><div class="n">${mine.length}</div><div class="l">Für dich offen</div></button>
         <button class="kpi card" data-act="goto-tasks" data-v="all"><div class="n">${todayCount}</div><div class="l">Heute fällig</div></button>
@@ -2222,6 +2226,7 @@ const VIEWS = {
 
       ${shoppingCard()}
       ${loansCard()}
+      ${defectsCard()}
 
       <h2 class="section-title">Wer hat was zu tun?</h2>
       <div class="people">${people.map((p) => {
@@ -2429,6 +2434,7 @@ const VIEWS = {
         <button data-act="shopping"><span class="mi-emo" aria-hidden="true">🛒</span><span>Einkaufsliste fürs Haus<span class="desc">${shopOpen().length ? `${plural(shopOpen().length, 'Sache', 'Sachen')} zu besorgen` : 'Nichts zu besorgen'}${privLists().length ? ` · ${plural(privLists().length, 'private Liste', 'private Listen')}` : ''}</span></span></button>
         <button data-act="shop-private-new"><span class="mi-emo" aria-hidden="true">🔒</span><span>Private Einkaufsliste anlegen<span class="desc">Nur für dich oder mit ausgewählten Personen</span></span></button>
         <button data-act="parcel"><span class="mi-emo" aria-hidden="true">📦</span><span>Paket angenommen<span class="desc">${parcelsOpen().length ? `${plural(parcelsTotal(parcelsOpen()), 'Paket liegt', 'Pakete liegen')} gerade im Haus` : 'Jemandem Bescheid geben, dass ein Paket im Haus liegt'}</span></span></button>
+        <button data-act="defects"><span class="mi-emo" aria-hidden="true">🔧</span><span>Mängelmelder<span class="desc">${defectsOpen().length ? `${plural(defectsOpen().length, 'offener Mangel', 'offene Mängel')}` : 'Alles in Ordnung'} · Kaputtes mit Foto melden</span></span></button>
         <button data-act="loans"><span class="mi-emo" aria-hidden="true">🔁</span><span>Verleih-Liste<span class="desc">${loansOpen().length ? `${plural(loansOpen().length, 'Sache', 'Sachen')} verliehen` : 'Nichts verliehen'} · Erinnerung nach einer Woche</span></span></button>
       </div>
 
@@ -2494,6 +2500,63 @@ function ensureDmSub() {
   dmSubFor = state.me;
   state.messages = [];
   dmUnsub = store.subscribe('messages', (list) => { state.messages = sanitize('messages', list); render(); }, { field: 'members', contains: state.me });
+  remUnsub?.();
+  state.reminders = [];
+  remUnsub = store.subscribe('reminders', (list) => { state.reminders = list; render(); checkDueReminders(); }, { field: 'members', contains: state.me });
+}
+/* ─── „Später erinnern“ an eine Privatnachricht ───────────────────────────────
+   reminders: { members: [ich], msgId, peer, text, at, sent }. Die Push-Mitteilung verschickt
+   scripts/send-reminders.mjs (alle 5 Minuten); ist die App gerade offen, erinnert sie selbst. */
+let remUnsub = null;
+const myReminder = (mid) => (state.reminders || []).find((r) => r.msgId === mid && !r.sent && r.members?.includes(state.me));
+function checkDueReminders() {
+  for (const r of state.reminders || []) {
+    if (r.sent || !r.members?.includes(state.me) || r.at > Date.now()) continue;
+    mutate('reminders', r.id, (x) => ({ ...x, sent: true, sentBy: 'app' }));
+    toast(`⏰ Erinnerung: ${snippet(r.text, 80)}`, 6000);
+    haptic([20, 60, 20]);
+  }
+}
+setInterval(() => { if (!document.hidden && state.ready) checkDueReminders(); }, 30000);
+function remindSheet(m, peer) {
+  const at = (h, addDay = 0) => { const d = new Date(); d.setDate(d.getDate() + addDay); d.setHours(h, 0, 0, 0); return d.getTime(); };
+  const now = Date.now(), evening = at(19), opts = [
+    ['1h', 'In 1 Stunde', now + 3600e3],
+    ...(evening - now > 30 * 60e3 ? [['ev', 'Heute Abend um 19 Uhr', evening]] : []),
+    ['mo', 'Morgen früh um 8 Uhr', at(8, 1)],
+    ['me', 'Morgen Abend um 19 Uhr', at(19, 1)],
+  ];
+  const cur = myReminder(m.id);
+  const pad = (n) => String(n).padStart(2, '0'), d0 = new Date(now + 2 * 3600e3);
+  const local = `${d0.getFullYear()}-${pad(d0.getMonth() + 1)}-${pad(d0.getDate())}T${pad(d0.getHours())}:00`;
+  openSheet({
+    title: '⏰ Später erinnern',
+    html: `<p class="small muted" style="margin:0 0 12px">„${esc(snippet(dmPreview({ ...m, author: '' }), 90))}“</p>
+      ${cur ? `<div class="rem-cur">⏰ Erinnerung am ${esc(fmt(iso(new Date(cur.at)), { weekday: 'short', day: 'numeric', month: 'short' }))} um ${hhmm(cur.at)} <button class="link" data-rem-del>Löschen</button></div>` : ''}
+      <div class="menu-list">${opts.map(([k, l, t]) => `<button data-rem="${t}"><span class="mi-emo" aria-hidden="true">⏰</span><span>${l}<span class="desc">${esc(fmt(iso(new Date(t)), { weekday: 'long' }))}, ${hhmm(t)} Uhr</span></span></button>`).join('')}</div>
+      <form id="remf" class="row" style="gap:8px;margin-top:12px"><input id="rem-at" type="datetime-local" value="${local}" style="flex:1"><button class="btn primary" type="submit">Merken</button></form>`,
+    onMount: (api) => {
+      const save = (t) => {
+        if (!(t > Date.now() + 60e3)) return toast('Bitte eine Zeit in der Zukunft wählen');
+        if (cur) removeDoc('reminders', cur.id);
+        addDoc('reminders', { members: [state.me], msgId: m.id, peer, text: snippet(dmPreview({ ...m, author: '' }), 140), at: t, sent: false, createdAt: Date.now() });
+        haptic(8); toast(`⏰ Ich erinnere dich ${fmt(iso(new Date(t)), { weekday: 'short' })} um ${hhmm(t)} Uhr`);
+        api.close();
+      };
+      api.body.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-rem]');
+        if (b) save(+b.dataset.rem);
+        if (e.target.closest('[data-rem-del]')) { removeDoc('reminders', cur.id); toast('Erinnerung gelöscht'); api.close(); }
+      });
+      $('#remf', api.el).onsubmit = (e) => { e.preventDefault(); save(new Date($('#rem-at', api.el).value).getTime()); };
+    },
+  });
+}
+/** Nachricht im Chat anheften (für beide sichtbar oben im Chat) */
+function dmPin(m) {
+  const on = !m.pinned;
+  mutate('messages', m.id, (x) => ({ ...x, pinned: on, pinnedAt: on ? Date.now() : null, pinnedBy: on ? state.me : null }));
+  haptic(8); toast(on ? '📌 Angeheftet' : 'Nicht mehr angeheftet');
 }
 const dmWith = (id) => state.messages
   .filter((m) => id !== state.me && m.members?.includes(id) && m.members?.includes(state.me))
@@ -2573,6 +2636,7 @@ function gameStatus(g) {
     return g.winner === state.me ? { text: '🏆 Du hast gewonnen!', cls: 'won' } : { text: `🏆 ${on} hat gewonnen`, cls: 'lost' };
   }
   const wait = waitingFor(g);
+  if (g.kind === 'ships' && g.phase === 'setup') return wait.includes(state.me) ? { text: '⚓ Stell deine Flotte auf', cls: 'turn' } : { text: `⏳ ${on} stellt noch auf`, cls: '' };
   if (wait.includes(state.me)) return { text: g.kind === 'emoji' ? '🤔 Du rätst!' : '👉 Du bist dran!', cls: 'turn' };
   return { text: `⏳ ${on} ist dran`, cls: '' };
 }
@@ -2581,6 +2645,8 @@ function dmGameCard(m) {
   let mini = '';
   if (g.kind === 'ttt') mini = `<div class="ttt-mini">${g.board.map((c, i) => `<i class="${c ? c.toLowerCase() : ''} ${g.line?.includes(i) ? 'win' : ''}">${c === 'X' ? '✕' : c === 'O' ? '◯' : ''}</i>`).join('')}</div>`;
   else if (g.kind === 'emoji') mini = `<div class="emo-mini">${esc(g.emojis)}</div>`;
+  else if (g.kind === 'vier') mini = `<div class="vier-mini">${g.board.map((c, i) => `<i class="${c === 'R' ? 'r' : c === 'G' ? 'g' : ''} ${g.line?.includes(i) ? 'win' : ''}"></i>`).join('')}</div>`;
+  else if (g.kind === 'ships') mini = `<div class="rps-mini">🚢 Versenkt: Du <b>${shipsSunk(g, state.me).length} : ${shipsSunk(g, oppOf(g)).length}</b> ${esc(dn(oppOf(g)))}<small>von ${FLEET.length} Schiffen</small></div>`;
   else if (g.kind === 'rps') mini = `<div class="rps-mini">Du <b>${g.score[state.me] || 0} : ${g.score[oppOf(g)] || 0}</b> ${esc(dn(oppOf(g)))}${g.stake ? `<small>🎯 ${esc(g.stake)}</small>` : ''}</div>`;
   else if (g.kind === 'farben') mini = `<div class="fb-mini">${farbenCard(topCard(g), { small: true, wish: g.wish })}<span>Du: ${plural(g.hands[state.me]?.length || 0, 'Karte', 'Karten')} · ${esc(dn(oppOf(g)))}: ${g.hands[oppOf(g)]?.length || 0}</span></div>`;
   return `<button class="dm-game ${st.cls}" data-act="game-open" data-id="${m.id}">
@@ -2604,10 +2670,12 @@ function gamePicker(to) {
       const k = b.dataset.g;
       if (k === 'emoji') setTimeout(() => emojiCreateSheet(to), 150);
       else if (k === 'rps') setTimeout(() => rpsCreateSheet(to), 150);
-      else startGame(to, k === 'ttt' ? tttNew(state.me, to) : farbenNew(state.me, to));
+      else startGame(to, simpleGame(k, state.me, to));
     }),
   });
 }
+/** Spiele ohne eigenes Startfenster */
+const simpleGame = (k, a, b) => ({ ttt: tttNew, vier: vierNew, ships: shipsNew }[k] || farbenNew)(a, b);
 function startGame(to, game) {
   const g = { ...game, by: state.me, startedAt: Date.now() };
   const mid = newId();
@@ -2710,7 +2778,7 @@ function rematch(mid) {
   const to = oppOf(g);
   if (g.kind === 'emoji') return emojiCreateSheet(to);
   if (g.kind === 'rps') return startGame(to, rpsNew(state.me, to, g.stake));
-  startGame(to, g.kind === 'ttt' ? tttNew(state.me, to) : farbenNew(state.me, to));
+  startGame(to, simpleGame(g.kind, state.me, to));
 }
 
 /** Spielfenster – aktualisiert sich live, wenn die andere Person zieht */
@@ -2746,6 +2814,10 @@ function gameSheet(mid) {
         const t = (s) => e.target.closest(s);
         let b;
         if ((b = t('[data-ttt]'))) gameMove(mid, (g) => tttMove(g, state.me, +b.dataset.ttt));
+        else if ((b = t('[data-vier]'))) { if (!gameMove(mid, (g) => vierMove(g, state.me, +b.dataset.vier))) { const g = gameMsg(mid)?.game; if (g && !g.winner && g.turn !== state.me) toast(`${dn(oppOf(g))} ist gerade dran`); } }
+        else if ((b = t('[data-shot]'))) { if (!gameMove(mid, (g) => shipsShoot(g, state.me, +b.dataset.shot))) { const g = gameMsg(mid)?.game; if (g && !g.winner && g.phase === 'play' && g.turn !== state.me) toast(`${dn(oppOf(g))} ist gerade dran`); } }
+        else if (t('[data-sh-mix]')) gameMove(mid, (g) => shipsShuffle(g, state.me));
+        else if (t('[data-sh-ready]')) gameMove(mid, (g) => shipsReady(g, state.me));
         else if ((b = t('[data-rps]'))) gameMove(mid, (g) => rpsPick(g, state.me, b.dataset.rps));
         else if ((b = t('[data-card]'))) farbenTap(mid, b.dataset.card, api);
         else if ((b = t('[data-color]'))) { const c = ui.pick; ui.pick = null; gameMove(mid, (g) => farbenPlay(g, state.me, c, { color: b.dataset.color })); paint(api); }
@@ -2785,6 +2857,43 @@ function gameBody(m) {
     const myMark = g.x === state.me ? 'X' : 'O';
     return `${head}<div class="ttt">${g.board.map((c, i) => `<button class="ttt-c ${c ? c.toLowerCase() : ''} ${g.line?.includes(i) ? 'win' : ''}" data-ttt="${i}" ${c || g.winner || g.turn !== state.me ? 'disabled' : ''} aria-label="Feld ${i + 1}">${c === 'X' ? '✕' : c === 'O' ? '◯' : ''}</button>`).join('')}</div>
       <p class="small muted center">Du spielst ${myMark === 'X' ? '✕' : '◯'} · drei in einer Reihe gewinnt</p>${end}`;
+  }
+  if (g.kind === 'vier') {
+    const mine = g.red === state.me ? 'r' : 'g', myTurn = g.turn === state.me && !g.winner;
+    const cols = Array.from({ length: VIER_W }, (_, c) => `<button class="vier-col" data-vier="${c}" ${myTurn && vierDrop(g.board, c) >= 0 ? '' : 'disabled'} aria-label="Spalte ${c + 1}">${g.board.filter((_, i) => i % VIER_W === c).map((x, r) => { const i = r * VIER_W + c; return `<i class="${x === 'R' ? 'r' : x === 'G' ? 'g' : ''} ${g.line?.includes(i) ? 'win' : ''} ${g.lastI === i ? 'last' : ''}"></i>`; }).join('')}</button>`).join('');
+    return `${head}<div class="vier ${myTurn ? 'turn' : ''}">${cols}</div>
+      <p class="small muted center">Du spielst <span class="vier-dot ${mine}"></span> ${mine === 'r' ? 'Rot' : 'Gelb'} · Spalte antippen · vier in einer Reihe gewinnt</p>${end}`;
+  }
+  if (g.kind === 'ships') {
+    const N = SHIPS_N, myCells = new Set(shipsCellsOf(g, state.me)), oppCells = new Set(shipsCellsOf(g, opp));
+    const myShots = new Set(g.shots[state.me] || []), oppShots = new Set(g.shots[opp] || []);
+    const sunkBy = (shooter, owner) => new Set(shipsSunk(g, shooter).flatMap((k) => g.ships[owner][k]));
+    const sunkOpp = sunkBy(state.me, opp), sunkMine = sunkBy(opp, state.me);
+    if (g.phase === 'setup') {
+      const ready = g.ready[state.me];
+      return `${head}<p class="small muted center" style="margin:0">${ready ? `Deine Flotte steht. Sobald ${esc(dn(opp))} bereit ist, geht's los.` : 'Deine Schiffe wurden zufällig verteilt. Gefällt dir die Aufstellung nicht, mische neu.'}</p>
+        <div class="sea mine big">${Array.from({ length: N * N }, (_, i) => `<i class="${myCells.has(i) ? 'ship' : ''}"></i>`).join('')}</div>
+        <p class="small muted center" style="margin:0">Flotte: ${FLEET.map((n) => '■'.repeat(n)).join('  ')}</p>
+        ${ready ? '' : '<div class="sheet-actions"><button class="btn" data-sh-mix>🔀 Mischen</button><button class="btn primary" data-sh-ready>✅ Bereit</button></div>'}`;
+    }
+    const myTurn = g.turn === state.me && !g.winner;
+    const last = g.lastShot != null ? (g.lastBy === state.me
+      ? (g.lastHit ? (sunkOpp.has(g.lastShot) ? '💥 Versenkt! Du darfst nochmal.' : '🔥 Treffer! Du darfst nochmal.') : '🌊 Wasser.')
+      : (g.lastHit ? `🔥 ${esc(dn(opp))} hat getroffen${sunkMine.has(g.lastShot) ? ' und ein Schiff versenkt' : ''}.` : `🌊 ${esc(dn(opp))} hat ins Wasser geschossen.`)) : '';
+    const reveal = !!g.winner;
+    return `${head}${last && !g.winner ? `<p class="center sea-last">${last}</p>` : ''}
+      <div class="sea-label">🎯 Meer von ${esc(dn(opp))} · versenkt ${shipsSunk(g, state.me).length} von ${FLEET.length}</div>
+      <div class="sea big ${myTurn ? 'turn' : ''}">${Array.from({ length: N * N }, (_, i) => {
+        const shot = myShots.has(i), hit = shot && oppCells.has(i);
+        const cls = sunkOpp.has(i) ? 'sunk' : hit ? 'hit' : shot ? 'miss' : reveal && oppCells.has(i) ? 'ship ghost' : '';
+        return shot || !myTurn ? `<i class="${cls} ${g.lastShot === i && g.lastBy === state.me ? 'last' : ''}">${hit ? '✕' : shot ? '•' : ''}</i>` : `<button data-shot="${i}" aria-label="Feld ${String.fromCharCode(65 + (i % N))}${Math.floor(i / N) + 1}"></button>`;
+      }).join('')}</div>
+      <div class="sea-label">⚓ Deine Flotte · ${esc(dn(opp))} hat ${shipsSunk(g, opp).length} versenkt</div>
+      <div class="sea mine">${Array.from({ length: N * N }, (_, i) => {
+        const shot = oppShots.has(i), hit = shot && myCells.has(i);
+        return `<i class="${sunkMine.has(i) ? 'sunk' : hit ? 'hit' : myCells.has(i) ? 'ship' : shot ? 'miss' : ''} ${g.lastShot === i && g.lastBy === opp ? 'last' : ''}">${hit ? '✕' : shot ? '•' : ''}</i>`;
+      }).join('')}</div>
+      <p class="small muted center">Treffer: du darfst nochmal schießen · Wasser: ${esc(dn(opp))} ist dran</p>${end}`;
   }
   if (g.kind === 'rps') {
     const cur = g.rounds[g.rounds.length - 1] || {};
@@ -2888,8 +2997,10 @@ function dmMessagesHtml(id, ui = {}) {
       <span class="dm-swipe-ico" aria-hidden="true">${I.reply}</span>
       ${sel ? `<div class="dm-actions">
         <div class="dm-emo" role="toolbar" aria-label="Reagieren">${QUICK_REACTIONS.slice(0, 6).map((e) => `<button data-react="${e}" class="${m.reactions?.[state.me] === e ? 'on' : ''}" aria-label="Mit ${e} reagieren">${e}</button>`).join('')}</div>
-        <div class="dm-ops ${[m.text, mine && m.text && !m.voice && !m.sticker && !m.game && !m.feedbackId, m.sticker, mine].filter(Boolean).length >= 3 ? 'many' : ''}">
+        <div class="dm-ops many">
           <button data-reply="${m.id}">${I.reply}Antworten</button>
+          <button data-pin="${m.id}">${I.pinned}${m.pinned ? 'Lösen' : 'Anheften'}</button>
+          <button data-remind="${m.id}">${I.bell}${myReminder(m.id) ? 'Erinnerung' : 'Erinnern'}</button>
           ${m.text ? `<button data-copy="${m.id}">${I.copy}Kopieren</button>` : ''}
           ${mine && m.text && !m.voice && !m.sticker && !m.game && !m.feedbackId ? `<button data-dmedit="${m.id}">${I.pen}Bearbeiten</button>` : ''}
           ${m.sticker && !stickerLibOf().some((x) => x.data === m.sticker.data) ? `<button data-stksave="${m.id}">${I.sticker}Speichern</button>` : ''}
@@ -2898,7 +3009,7 @@ function dmMessagesHtml(id, ui = {}) {
       </div>` : ''}
       <div class="dm-bubble ${kind} ${quote ? 'has-quote' : ''}">${quote}${body}</div>
       ${reacts.length ? `<button class="dm-reacts" data-react-list="${m.id}" title="${esc(reacts.map(([who, e]) => `${e} ${nameOf(who)}`).join(', '))}">${Object.entries(counts).map(([e, n]) => `${e}${n > 1 ? `<small>${n}</small>` : ''}`).join('')}</button>` : ''}
-      <div class="dm-meta"><span>${hhmm(m.createdAt)}${m.editedAt ? ' · bearbeitet' : ''}${seen}</span></div>
+      <div class="dm-meta"><span>${m.pinned ? '📌 ' : ''}${hhmm(m.createdAt)}${m.editedAt ? ' · bearbeitet' : ''}${seen}${myReminder(m.id) ? ` · ⏰ ${hhmm(myReminder(m.id).at)}` : ''}</span></div>
     </div>`;
   }).join('');
 }
@@ -2961,6 +3072,7 @@ function chatSheet(id) {
   if (sheets.some((s) => s.dmWith === id)) return;
   let lastHtml = '';
   const ui = { sel: null, reply: null };
+  let pinIdx = 0, pinHtml = ''; // angeheftete Nachrichten (Leiste oben)
   let root = null; // Sheet-Element (steht schon in onMount bereit)
   let holdRec = null; // laufende Aufnahme per Gedrückthalten
   let stick = true; // unten bleiben (beim Öffnen und solange man nicht selbst hochscrollt)
@@ -2968,6 +3080,7 @@ function chatSheet(id) {
     title: dn(id),
     onClose: () => holdRec?.cancel(),
     html: `<div class="dm-pres small muted" id="dm-pres">${[nickOf(id) ? esc(other.name) : '', floorName(other.floor), presenceText(id)].filter(Boolean).join(' · ')}</div>
+      <button type="button" class="dm-pinbar" id="dm-pin" hidden></button>
       <div class="dm-list" id="dmlist"></div>
       <div class="dm-replybar" id="dm-rb" hidden></div>
       <form class="composer dm-bar" id="dmf">
@@ -3116,6 +3229,7 @@ function chatSheet(id) {
         setTimeout(() => t.classList.remove('flash'), 1500);
       };
       const openMenu = (mid) => { ui.sel = mid; haptic(15); getSelection()?.removeAllRanges(); paint(); };
+      $('#dm-pin', api.el).addEventListener('click', (e) => { jumpTo(e.currentTarget.dataset.mid); pinIdx++; paintPins(); });
       list.addEventListener('contextmenu', (e) => {
         const msg = e.target.closest('.dm-msg');
         if (!msg || e.target.closest('video')) return;
@@ -3154,6 +3268,10 @@ function chatSheet(id) {
         if (r) { dmReact(ui.sel, r.dataset.react); ui.sel = null; return paint(); }
         const rp = e.target.closest('[data-reply]');
         if (rp) { ui.sel = null; setReply(rp.dataset.reply); return paint(); }
+        const pn = e.target.closest('[data-pin]');
+        if (pn) { const m = state.messages.find((x) => x.id === pn.dataset.pin); ui.sel = null; paint(); if (m) dmPin(m); return; }
+        const rm = e.target.closest('[data-remind]');
+        if (rm) { const m = state.messages.find((x) => x.id === rm.dataset.remind); ui.sel = null; paint(); if (m) remindSheet(m, id); return; }
         const ed = e.target.closest('[data-dmedit]');
         if (ed) { const m = state.messages.find((x) => x.id === ed.dataset.dmedit); ui.sel = null; paint(); if (m) dmEditSheet(m); return; }
         const d = e.target.closest('[data-dmdel]');
@@ -3243,6 +3361,7 @@ function chatSheet(id) {
   function paint() {
     const l = root && $('#dmlist', root);
     if (!l) return;
+    paintPins();
     const html = dmMessagesHtml(id, ui);
     if (html === lastHtml) return;
     const atBottom = !lastHtml || stick || l.scrollHeight - l.scrollTop - l.clientHeight < 60;
@@ -3251,6 +3370,17 @@ function chatSheet(id) {
     updateVoiceUI();
     hydrateMedia();
     if (atBottom && !ui.sel) l.scrollTop = l.scrollHeight;
+  }
+  // Angeheftete Nachrichten: Leiste oben, Tippen springt hin (bei mehreren reihum)
+  function paintPins() {
+    const bar = $('#dm-pin', root);
+    const pins = dmWith(id).filter((m) => m.pinned).sort((a, b) => (b.pinnedAt || 0) - (a.pinnedAt || 0));
+    bar.hidden = !pins.length;
+    if (!pins.length) { pinHtml = ''; return; }
+    const p = pins[pinIdx % pins.length];
+    const h = `<span class="dm-pin-ico">${I.pinned}</span><span class="dm-pin-txt"><b>${pins.length > 1 ? `Angeheftet ${(pinIdx % pins.length) + 1}/${pins.length}` : 'Angeheftet'}</b><span>${esc(snippet(dmPreview({ ...p, author: '' }), 90))}</span></span>`;
+    if (h !== pinHtml) { bar.innerHTML = h; pinHtml = h; }
+    bar.dataset.mid = p.id;
   }
 }
 
@@ -5376,6 +5506,295 @@ function loansSheet() {
   });
 }
 /** Dauerhaft auf der Startseite: alles, was gerade verliehen ist */
+/* ═══════════════════════════════════════════════════════════════════════════
+   Mängelmelder: Kaputtes im Haus mit Foto melden, Status gemeldet → in Arbeit → erledigt.
+   Eintrag: { title, place, desc, photo (kleines JPEG als data-URL, bleibt dauerhaft), status, by, createdAt, statusAt, statusBy }
+   Status ändern darf die Hausverwaltung (Gründer:in); melden und eigene offene Meldungen löschen alle.
+   ═══════════════════════════════════════════════════════════════════════════ */
+const DEFECT_ST = { open: ['🆕', 'Gemeldet'], doing: ['🛠️', 'In Arbeit'], done: ['✅', 'Erledigt'] };
+const defectsOpen = () => state.defects.filter((x) => x.status !== 'done').sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+const defectsAll = () => [...state.defects].sort((a, b) => (a.status === 'done') - (b.status === 'done') || (b.createdAt || 0) - (a.createdAt || 0));
+const canManageDefects = () => houseAdmin() === state.me;
+function defectRow(x) {
+  const [ico, lbl] = DEFECT_ST[x.status];
+  return `<button class="list-item defect-item ${x.status}" data-act="defect-open" data-id="${x.id}">
+    ${x.photo ? `<img class="defect-thumb" src="${x.photo}" alt="">` : '<span class="defect-thumb ph">🔧</span>'}
+    <div class="main"><div class="title">${esc(x.title)}</div><div class="sub">${x.place ? `${esc(x.place)} · ` : ''}${relTime(x.createdAt)}</div><span class="defect-st ${x.status}">${ico} ${lbl}</span></div>
+    <span class="chev">${I.chev}</span></button>`;
+}
+/** Startseite: nur sichtbar, solange etwas offen ist */
+function defectsCard() {
+  const open = defectsOpen();
+  if (!open.length) return '';
+  return `<h2 class="section-title">🔧 Mängel <button class="link" data-act="defects">Alle</button></h2>
+    <div class="list card tight">${showPart('home-defects', open, 3).map(defectRow).join('')}</div>${moreLess('home-defects', open.length, 3)}`;
+}
+function defectsSheet() {
+  const body = () => {
+    const all = defectsAll();
+    return all.length ? `<div class="list card tight">${all.map(defectRow).join('')}</div>`
+      : '<div class="card empty"><div class="big">🔧</div>Keine Mängel gemeldet. Alles heil im Haus! 🎉</div>';
+  };
+  openSheet({
+    title: '🔧 Mängelmelder',
+    html: `<p class="small muted" style="margin:0 0 12px">Etwas ist kaputt oder funktioniert nicht? Melde es hier mit Foto. ${esc(dn(houseAdmin()) || 'Die Hausverwaltung')} bekommt Bescheid und hält dich über den Stand auf dem Laufenden.</p>
+      <button class="btn primary block" data-act="defect-new" style="margin-bottom:14px">🔧 Mangel melden</button>
+      <div id="dfl">${body()}</div>`,
+    refresh: (api) => { $('#dfl', api.el).innerHTML = body(); },
+  });
+}
+/** Foto für eine Meldung verkleinern (max. 1000 px, JPEG) → data-URL */
+async function defectPhoto(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; });
+    for (const [max, q] of [[1000, 0.72], [800, 0.6], [600, 0.5]]) {
+      const k = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+      const c = document.createElement('canvas');
+      c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      const d = c.toDataURL('image/jpeg', q);
+      if (d.length < 600_000) return d;
+    }
+    throw new Error('Foto zu groß');
+  } finally { URL.revokeObjectURL(url); }
+}
+function defectSheet() {
+  let photo = '';
+  openSheet({
+    title: '🔧 Mangel melden',
+    html: `<form id="dff">
+      <div class="field"><label for="df-t">Was ist kaputt?</label><input id="df-t" maxlength="80" required placeholder="z. B. Wasserhahn tropft, Flurlicht geht nicht"></div>
+      <div class="field"><label for="df-p">Wo?</label><input id="df-p" maxlength="60" placeholder="z. B. Bad 1. OG, Treppenhaus, Keller"></div>
+      <div class="field"><label for="df-d">Beschreibung</label><textarea id="df-d" maxlength="1000" placeholder="optional: seit wann, wie schlimm …"></textarea></div>
+      <label class="btn block defect-photo-btn" id="df-pl">📷 Foto hinzufügen<input type="file" id="df-f" accept="image/*" hidden></label>
+      <div id="df-prev" class="defect-prev" hidden></div>
+      <div class="sheet-actions"><button class="btn primary" type="submit">Melden</button></div>
+    </form>`,
+    onMount: (api) => {
+      const f = $('#dff', api.el);
+      $('#df-f', f).onchange = async (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        try {
+          photo = await defectPhoto(file);
+          $('#df-prev', f).hidden = false;
+          $('#df-prev', f).innerHTML = `<img src="${photo}" alt="Foto"><button type="button" class="icon-btn" data-df-x aria-label="Foto entfernen">✕</button>`;
+          $('#df-pl', f).firstChild.textContent = '📷 Anderes Foto';
+        } catch { toast('⚠️ Das Foto konnte nicht geladen werden'); }
+      };
+      f.addEventListener('click', (e) => { if (e.target.closest('[data-df-x]')) { photo = ''; $('#df-prev', f).hidden = true; $('#df-prev', f).innerHTML = ''; $('#df-f', f).value = ''; } });
+      f.onsubmit = (e) => {
+        e.preventDefault();
+        const title = $('#df-t', f).value.trim();
+        if (!title) return toast('Bitte kurz beschreiben, was kaputt ist');
+        const place = $('#df-p', f).value.trim();
+        addDoc('defects', { title, place, desc: $('#df-d', f).value.trim(), photo, status: 'open', by: state.me, createdAt: Date.now() });
+        const admin = houseAdmin();
+        if (admin && admin !== state.me) emit('defect', { title: `🔧 ${myName()} meldet einen Mangel`, body: `${title}${place ? ` · ${place}` : ''}`, to: [admin], tab: 'house', tag: `defect-${title}` });
+        toast('🔧 Danke, der Mangel ist gemeldet'); haptic(10);
+        api.close();
+      };
+    },
+  });
+}
+function defectView(id) {
+  const body = () => {
+    const x = state.defects.find((y) => y.id === id);
+    if (!x) return '<p class="muted">Diese Meldung gibt es nicht mehr.</p>';
+    const steps = ['open', 'doing', 'done'];
+    return `${x.photo ? `<img class="defect-img" src="${x.photo}" alt="Foto vom Mangel">` : ''}
+      ${canManageDefects() ? '' : `<div class="defect-steps">${steps.map((k) => `<span class="${k === x.status ? 'on' : steps.indexOf(k) < steps.indexOf(x.status) ? 'past' : ''}">${DEFECT_ST[k][0]} ${DEFECT_ST[k][1]}</span>`).join('<i></i>')}</div>`}
+      ${x.place ? `<p style="margin:10px 0 4px">📍 <b>${esc(x.place)}</b></p>` : ''}
+      ${x.desc ? `<p class="small" style="white-space:pre-wrap;margin:6px 0">${esc(x.desc)}</p>` : ''}
+      <p class="small muted">Gemeldet von ${x.by === state.me ? 'dir' : esc(nameOf(x.by))} · ${esc(fmtLong(iso(new Date(x.createdAt))))}${x.statusAt ? ` · zuletzt geändert ${relTime(x.statusAt)}` : ''}</p>
+      ${canManageDefects() ? `<div class="field"><span class="label">Status ändern</span>${segmented(steps.map((k) => [k, `${DEFECT_ST[k][0]} ${DEFECT_ST[k][1]}`]), x.status, 'noop')}</div>` : ''}
+      ${canManageDefects() || (x.by === state.me && x.status === 'open') ? `<div class="sheet-actions"><button class="btn danger-soft" data-df-del>${I.trash}Löschen</button></div>` : ''}`;
+  };
+  const x0 = state.defects.find((y) => y.id === id);
+  if (!x0) return toast('Diese Meldung gibt es nicht mehr');
+  openSheet({
+    title: `🔧 ${x0.title}`,
+    html: `<div id="dfv">${body()}</div>`,
+    refresh: (api) => { $('#dfv', api.el).innerHTML = body(); },
+    onMount: (api) => api.body.addEventListener('click', async (e) => {
+      const x = state.defects.find((y) => y.id === id);
+      if (!x) return;
+      const seg = e.target.closest('.seg [data-v]');
+      if (seg && canManageDefects() && seg.dataset.v !== x.status) {
+        const st = seg.dataset.v;
+        mutate('defects', id, (y) => ({ ...y, status: st, statusAt: Date.now(), statusBy: state.me }));
+        haptic(8); toast(`${DEFECT_ST[st][0]} ${DEFECT_ST[st][1]}`);
+        if (x.by !== state.me) emit('defect', { title: `${DEFECT_ST[st][0]} Dein Mangel: ${DEFECT_ST[st][1]}`, body: `${x.title}${st === 'done' ? ' · Danke fürs Melden!' : ''}`, to: [x.by], tab: 'house', tag: `defect-${id}` });
+      }
+      if (e.target.closest('[data-df-del]') && await confirmSheet(`„${x.title}“ löschen?`)) { removeDoc('defects', id); api.close(); }
+    }),
+  });
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   Wetter (Open-Meteo, ohne Schlüssel) mit freundlichen Hinweisen fürs Haus:
+   Glätte → Gehweg und Einfahrt streuen, Regen → Schirm, Sturm → Tonnen sichern, Hitze → trinken.
+   Ort gilt fürs ganze Haus (state.house.weather = { name, lat, lon }), sonst nur auf diesem Gerät (LS wx.loc).
+   ═══════════════════════════════════════════════════════════════════════════ */
+const WX_CODES = {
+  0: ['☀️', 'Sonnig', '🌙', 'Klar'], 1: ['🌤️', 'Überwiegend sonnig', '🌙', 'Überwiegend klar'], 2: ['⛅', 'Teils bewölkt', '☁️', 'Teils bewölkt'], 3: ['☁️', 'Bedeckt'],
+  45: ['🌫️', 'Nebel'], 48: ['🌫️', 'Reifnebel'], 51: ['🌦️', 'Leichter Niesel'], 53: ['🌦️', 'Nieselregen'], 55: ['🌧️', 'Starker Niesel'],
+  56: ['🌧️', 'Gefrierender Niesel'], 57: ['🌧️', 'Gefrierender Niesel'], 61: ['🌦️', 'Leichter Regen'], 63: ['🌧️', 'Regen'], 65: ['🌧️', 'Starker Regen'],
+  66: ['🧊', 'Gefrierender Regen'], 67: ['🧊', 'Gefrierender Regen'], 71: ['🌨️', 'Leichter Schneefall'], 73: ['🌨️', 'Schneefall'], 75: ['❄️', 'Starker Schneefall'], 77: ['🌨️', 'Schneegriesel'],
+  80: ['🌦️', 'Regenschauer'], 81: ['🌧️', 'Regenschauer'], 82: ['⛈️', 'Heftige Schauer'], 85: ['🌨️', 'Schneeschauer'], 86: ['❄️', 'Starke Schneeschauer'],
+  95: ['⛈️', 'Gewitter'], 96: ['⛈️', 'Gewitter mit Hagel'], 99: ['⛈️', 'Gewitter mit Hagel'],
+};
+const wxCode = (c, day = true) => { const x = WX_CODES[c] || ['🌡️', 'Wetter']; return day || !x[2] ? [x[0], x[1]] : [x[2], x[3]]; };
+const wxLoc = () => state.house?.weather || LS.get('wx.loc');
+let wxBusy = false;
+const WX_URL = 'https://api.open-meteo.com/v1/forecast';
+async function wxLoad(force = false) {
+  const loc = wxLoc();
+  if (!loc || wxBusy) return;
+  const c = LS.get('wx.data');
+  const key = `${(+loc.lat).toFixed(2)},${(+loc.lon).toFixed(2)}`;
+  if (!force && c?.key === key && Date.now() - c.t < 30 * 60e3) return;
+  if (!navigator.onLine) return;
+  wxBusy = true;
+  try {
+    const q = new URLSearchParams({ latitude: loc.lat, longitude: loc.lon, timezone: 'Europe/Berlin', forecast_days: '3',
+      current: 'temperature_2m,apparent_temperature,weather_code,is_day,wind_speed_10m',
+      hourly: 'temperature_2m,precipitation_probability,precipitation,snowfall,weather_code,wind_gusts_10m,is_day',
+      daily: 'weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,wind_gusts_10m_max,uv_index_max' });
+    const r = await fetch(`${WX_URL}?${q}`);
+    if (!r.ok) throw new Error(r.status);
+    LS.set('wx.data', { key, t: Date.now(), d: await r.json() });
+    render();
+  } catch { /* offline oder Dienst weg: alter Stand bleibt */ } finally { wxBusy = false; }
+}
+/** Stunden ab jetzt als Liste [{ t (ms), temp, pp, pr, snow, code, gust, day }] */
+function wxHours(d, from = Date.now(), n = 24) {
+  const h = d?.hourly;
+  if (!h?.time) return [];
+  const out = [];
+  for (let i = 0; i < h.time.length && out.length < n; i++) {
+    const t = +new Date(h.time[i]);
+    if (t + 3600e3 <= from) continue;
+    out.push({ t, temp: h.temperature_2m[i], pp: h.precipitation_probability?.[i] ?? 0, pr: h.precipitation?.[i] ?? 0, snow: h.snowfall?.[i] ?? 0, code: h.weather_code[i], gust: h.wind_gusts_10m?.[i] ?? 0, day: h.is_day?.[i] !== 0 });
+  }
+  return out;
+}
+const hourOf = (t) => new Date(t).getHours();
+/** Freundliche Hinweise aus der Vorhersage (das Wichtigste zuerst) */
+function wxHints(d, now = Date.now()) {
+  const hrs = wxHours(d, now, 24), hints = [];
+  if (!hrs.length) return hints;
+  const H = new Date(now).getHours();
+  const next18 = hrs.slice(0, 18), day = hrs.filter((x) => x.t < now + 14 * 3600e3 && hourOf(x.t) >= 6 && hourOf(x.t) <= 22);
+  const snowing = next18.filter((x) => x.snow > 0);
+  const slick = next18.filter((x) => x.temp <= 1 && (x.pr > 0 || x.snow > 0 || [56, 57, 66, 67].includes(x.code)));
+  const frost = next18.filter((x) => x.temp <= 0);
+  const evening = H >= 17;
+  if (snowing.length) hints.push(['🧂', 'Schnee erwartet', `${evening ? 'Morgen früh' : 'Heute'} bitte Gehweg und Einfahrt räumen und streuen. ❄️`, 'warn']);
+  else if (slick.length) hints.push(['🧂', 'Glättegefahr', `${evening ? 'Am besten heute Abend schon' : 'Bitte'} Gehweg und Einfahrt streuen, ab ca. ${hourOf(slick[0].t)} Uhr kann es glatt werden.`, 'warn']);
+  else if (frost.length) hints.push(['🥶', 'Frost', `Bis ${Math.round(Math.min(...frost.map((x) => x.temp)))} °C. ${evening ? 'Morgen früh' : 'Morgens'} kurz prüfen, ob Gehweg und Einfahrt glatt sind.`, 'info']);
+  const gust = Math.max(...next18.map((x) => x.gust));
+  if (gust >= 60) hints.push(['🌬️', 'Sturmböen', `Bis ${Math.round(gust)} km/h: Mülltonnen, Fahrräder und Gartenmöbel sichern, Fenster zu.`, 'warn']);
+  else if (gust >= 45) hints.push(['💨', 'Windig', 'Leichte Sachen draußen lieber reinholen.', 'info']);
+  const wet = day.filter((x) => x.pp >= 50 && (x.pr > 0.1 || x.pp >= 70) && !x.snow && x.temp > 1);
+  if (wet.length) {
+    const t0 = wet[0].t;
+    hints.push(['☂️', 'Regenschirm einpacken', t0 <= now + 3600e3 ? 'Es regnet gerade oder gleich, Schirm nicht vergessen!' : `${iso(new Date(t0)) !== iso(new Date(now)) ? 'Morgen ab' : 'Ab'} ca. ${hourOf(t0)} Uhr wird es nass.`, 'info']);
+  }
+  const dly = d?.daily, i0 = dly?.time?.indexOf(iso(new Date(now))) ?? -1;
+  const tmax = i0 >= 0 ? dly.temperature_2m_max[i0] : null, uv = i0 >= 0 ? dly.uv_index_max?.[i0] : null;
+  if (tmax != null && !evening) {
+    if (tmax >= 30) hints.push(['🥵', 'Heiß heute', 'Viel trinken, morgens lüften und tagsüber Rollläden runter.', 'warn']);
+    else if (tmax >= 26) hints.push(['🧃', 'Warm heute', 'Genug trinken nicht vergessen!', 'info']);
+    if (uv >= 6) hints.push(['🧴', 'Starke Sonne', `UV-Index ${Math.round(uv)}: Sonnencreme lohnt sich.`, 'info']);
+  }
+  if (!hints.length && !evening && tmax != null && tmax >= 15 && day.every((x) => x.pp < 25)) hints.push(['🧺', 'Schönes Wetter', 'Perfekt zum Lüften oder Wäsche draußen trocknen.', 'good']);
+  return hints;
+}
+function weatherCard() {
+  const loc = wxLoc();
+  if (!loc) {
+    if (LS.get('wx.skip')) return '';
+    return `<div class="card wx-setup"><span class="wx-ico">🌤️</span><div class="main"><b>Wetter für euer Haus</b><div class="small muted">Mit Hinweisen, wann gestreut werden sollte oder ein Schirm nötig ist.</div>
+      <div class="wx-setup-btns"><button class="btn sm primary" data-act="weather">Ort festlegen</button><button class="btn sm ghost" data-wx-skip>Nein danke</button></div></div></div>`;
+  }
+  wxLoad();
+  const c = LS.get('wx.data'), d = c?.d;
+  if (!d?.current) return `<button class="card wx-card" data-act="weather"><span class="wx-ico">🌤️</span><div class="main"><b>${esc(loc.name)}</b><div class="small muted">Wetter wird geladen …</div></div></button>`;
+  const cur = d.current, [ico, txt] = wxCode(cur.weather_code, cur.is_day !== 0);
+  const i0 = d.daily?.time?.indexOf(today()) ?? -1;
+  const hints = wxHints(d);
+  return `<button class="card wx-card" data-act="weather">
+    <div class="wx-top"><span class="wx-ico big">${ico}</span><div class="main"><div class="wx-temp">${Math.round(cur.temperature_2m)}°</div><div class="small muted">${txt}${i0 >= 0 ? ` · ↑${Math.round(d.daily.temperature_2m_max[i0])}° ↓${Math.round(d.daily.temperature_2m_min[i0])}°` : ''}</div></div>
+    <span class="wx-place small muted">📍 ${esc(loc.name)}</span></div>
+    ${hints.length ? `<div class="wx-hints">${hints.slice(0, 2).map(([e, t, b, k]) => `<div class="wx-hint ${k}"><span>${e}</span><div><b>${esc(t)}</b> ${esc(b)}</div></div>`).join('')}</div>` : ''}
+  </button>`;
+}
+function weatherSheet() {
+  const body = () => {
+    const loc = wxLoc(), d = LS.get('wx.data')?.d;
+    const where = `<div class="field"><span class="label">Ort ${state.house?.weather ? '(fürs ganze Haus)' : ''}</span>
+      <form id="wx-f" class="wx-search"><input id="wx-q" placeholder="Stadt oder PLZ, z. B. Leipzig" value="" autocomplete="off"><button class="btn sm primary">Suchen</button></form>
+      <div id="wx-res"></div>
+      <button class="btn sm ghost" data-wx-geo style="margin-top:8px">📍 Meinen Standort verwenden</button></div>`;
+    if (!loc) return `<p class="small muted" style="margin:0 0 10px">Wo steht euer Haus? Der Ort gilt dann für alle im Haus.</p>${where}`;
+    if (!d?.current) return `<p>📍 <b>${esc(loc.name)}</b></p><p class="muted">Wetter wird geladen …</p>${where}`;
+    const hints = wxHints(d), hrs = wxHours(d, Date.now(), 24).filter((_, i) => i % 2 === 0).slice(0, 12);
+    const days = (d.daily?.time || []).map((t, i) => ({ t, code: d.daily.weather_code[i], max: d.daily.temperature_2m_max[i], min: d.daily.temperature_2m_min[i], pp: d.daily.precipitation_probability_max?.[i] }));
+    const cur = d.current, [ico, txt] = wxCode(cur.weather_code, cur.is_day !== 0);
+    return `<div class="wx-now"><span class="wx-ico huge">${ico}</span><div><div class="wx-temp big">${Math.round(cur.temperature_2m)}°</div><div class="muted">${txt} · gefühlt ${Math.round(cur.apparent_temperature)}°</div><div class="small muted">📍 ${esc(loc.name)}</div></div></div>
+      <div class="wx-hints sheet">${hints.length ? hints.map(([e, t, b, k]) => `<div class="wx-hint ${k}"><span>${e}</span><div><b>${esc(t)}</b><br>${esc(b)}</div></div>`).join('') : '<div class="wx-hint good"><span>😊</span><div><b>Keine besonderen Hinweise</b><br>Einen schönen Tag euch!</div></div>'}</div>
+      <h3 class="wx-h">Nächste Stunden</h3>
+      <div class="wx-hours">${hrs.map((x) => `<div><span class="small muted">${hourOf(x.t)} Uhr</span><span class="wx-ico">${wxCode(x.code, x.day)[0]}</span><b>${Math.round(x.temp)}°</b><span class="small wx-pp">${x.pp >= 20 ? `💧${x.pp}%` : ''}</span></div>`).join('')}</div>
+      <h3 class="wx-h">Die nächsten Tage</h3>
+      <div class="list card tight">${days.map((x) => `<div class="list-item wx-day"><span class="wx-ico">${wxCode(x.code)[0]}</span><div class="main"><div class="title">${x.t === today() ? 'Heute' : esc(fmtDay(x.t))}</div><div class="sub">${wxCode(x.code)[1]}${x.pp >= 20 ? ` · 💧 ${x.pp}%` : ''}</div></div><b>${Math.round(x.max)}° <span class="muted">${Math.round(x.min)}°</span></b></div>`).join('')}</div>
+      <details class="wx-change"><summary>Ort ändern</summary>${where}</details>
+      <p class="small muted" style="margin-top:12px">Wetterdaten: Open-Meteo.com</p>`;
+  };
+  const setLoc = async (loc) => {
+    LS.del('wx.data'); LS.del('wx.skip');
+    LS.set('wx.loc', loc);
+    state.house = { ...(state.house || {}), weather: loc };
+    try { await store.setHouse(state.house); } catch { /* bleibt dann nur auf diesem Gerät */ }
+    toast(`📍 Wetter für ${loc.name}`); haptic(8);
+    await wxLoad(true); render();
+  };
+  openSheet({
+    title: '🌤️ Wetter',
+    html: `<div id="wxb">${body()}</div>`,
+    refresh: (api) => { if (!api.el.contains(document.activeElement) || document.activeElement.id !== 'wx-q') $('#wxb', api.el).innerHTML = body(); },
+    onMount: (api) => {
+      wxLoad();
+      api.body.addEventListener('submit', async (e) => {
+        if (e.target.id !== 'wx-f') return;
+        e.preventDefault();
+        const q = $('#wx-q', api.el).value.trim(), res = $('#wx-res', api.el);
+        if (q.length < 2) return;
+        res.innerHTML = '<p class="small muted">Suche …</p>';
+        try {
+          const r = await fetch(`https://geocoding-api.open-meteo.com/v1/search?${new URLSearchParams({ name: q, count: '6', language: 'de', format: 'json' })}`);
+          const j = await r.json();
+          const list = (j.results || []).map((x) => ({ name: x.name, lat: x.latitude, lon: x.longitude, sub: [x.postcodes?.[0], x.admin1, x.country_code !== 'DE' ? x.country : ''].filter(Boolean).join(', ') }));
+          res.innerHTML = list.length ? `<div class="list card tight" style="margin-top:8px">${list.map((x, i) => `<button type="button" class="list-item" data-wx-pick="${i}"><div class="main"><div class="title">${esc(x.name)}</div><div class="sub">${esc(x.sub)}</div></div></button>`).join('')}</div>` : '<p class="small muted">Nichts gefunden. Probier es mit einer anderen Schreibweise.</p>';
+          res._list = list;
+        } catch { res.innerHTML = '<p class="small muted">Gerade keine Verbindung. Versuch es gleich nochmal.</p>'; }
+      });
+      api.body.addEventListener('click', (e) => {
+        const pick = e.target.closest('[data-wx-pick]');
+        if (pick) { const x = $('#wx-res', api.el)._list?.[+pick.dataset.wxPick]; if (x) setLoc({ name: x.name, lat: +x.lat.toFixed(3), lon: +x.lon.toFixed(3) }); }
+        if (e.target.closest('[data-wx-geo]')) {
+          if (!navigator.geolocation) return toast('Standort ist auf diesem Gerät nicht verfügbar');
+          navigator.geolocation.getCurrentPosition((p) => setLoc({ name: 'Unser Haus', lat: +p.coords.latitude.toFixed(3), lon: +p.coords.longitude.toFixed(3) }),
+            () => toast('Standort nicht freigegeben. Such einfach nach eurer Stadt.'), { timeout: 10000, maximumAge: 600000 });
+        }
+      });
+    },
+  });
+}
+document.addEventListener('click', (e) => { if (e.target.closest('[data-wx-skip]')) { e.stopPropagation(); LS.set('wx.skip', 1); render(); } }, true);
+setInterval(() => { if (document.visibilityState === 'visible' && state.tab === 'home') wxLoad(); }, 10 * 60e3);
+
 function loansCard() {
   const open = loansOpen();
   return `<h2 class="section-title">🔁 Verliehen <button class="link" data-act="loans">${open.length ? 'Alle' : 'Eintragen'}</button></h2>
@@ -6520,6 +6939,10 @@ const ACTIONS = {
   poke: (d) => poke(d.id),
   'appt-new': () => apptSheet(),
   'appt-open': (d) => apptSheet(d.id),
+  defects: () => defectsSheet(),
+  weather: () => weatherSheet(),
+  'defect-new': () => defectSheet(),
+  'defect-open': (d) => defectView(d.id),
   'appt-ev': (d) => commentsSheet(d.id),
   'appt-rsvp': (d) => apptRsvp(d.id, d.v),
   'appt-day': (d) => apptDaySheet(d.v),

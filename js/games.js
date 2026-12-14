@@ -8,6 +8,8 @@ export const GAMES = {
   farben: { name: '4 Farben', icon: '🎨', desc: 'Farbe oder Zahl bedienen, wer zuerst alle Karten los ist, gewinnt' },
   emoji: { name: 'Emoji-Rätsel', icon: '🧩', desc: 'Beschreibe einen Begriff nur mit Emojis' },
   rps: { name: 'Schnick-Schnack-Duell', icon: '✊', desc: 'Wer zuerst 2 Runden gewinnt, mit Einsatz' },
+  vier: { name: '4 Gewinnt', icon: '🔴', desc: 'Steine einwerfen, vier in einer Reihe gewinnt' },
+  ships: { name: 'Schiffe versenken', icon: '🚢', desc: 'Finde und versenke die Flotte der anderen Person' },
 };
 
 export const other = (g, id) => g.players.find((p) => p !== id);
@@ -190,9 +192,108 @@ export function emojiPattern(g) {
   }).join(' ');
 }
 
+/* ─── 4 Gewinnt ──────────────────────────────────────────────────────────────
+   7 Spalten × 6 Reihen, flach gespeichert (Index = Reihe * 7 + Spalte, Reihe 0 = oben).
+   Feld: '' leer, 'R' rot (wer startet), 'G' gelb */
+export const VIER_W = 7, VIER_H = 6;
+export function vierNew(a, b) { return { kind: 'vier', players: [a, b], red: a, turn: a, board: Array(VIER_W * VIER_H).fill(''), winner: null, line: null, lastI: null }; }
+/** Vier gleiche in einer Reihe ab Feld i? → Liste der Indizes oder null */
+export function vierLine(board, i) {
+  const c = board[i];
+  if (!c) return null;
+  const r0 = Math.floor(i / VIER_W), c0 = i % VIER_W;
+  for (const [dr, dc] of [[0, 1], [1, 0], [1, 1], [1, -1]]) {
+    const line = [i];
+    for (const s of [1, -1]) {
+      let r = r0 + dr * s, cc = c0 + dc * s;
+      while (r >= 0 && r < VIER_H && cc >= 0 && cc < VIER_W && board[r * VIER_W + cc] === c) { line.push(r * VIER_W + cc); r += dr * s; cc += dc * s; }
+    }
+    if (line.length >= 4) return line.sort((x, y) => x - y);
+  }
+  return null;
+}
+/** Unterstes freies Feld einer Spalte oder -1 */
+export const vierDrop = (board, col) => { for (let r = VIER_H - 1; r >= 0; r--) if (!board[r * VIER_W + col]) return r * VIER_W + col; return -1; };
+export function vierMove(g, me, col) {
+  if (g.winner || g.turn !== me || !(col >= 0 && col < VIER_W)) return null;
+  const i = vierDrop(g.board, col);
+  if (i < 0) return null;
+  const board = [...g.board];
+  board[i] = me === g.red ? 'R' : 'G';
+  const line = vierLine(board, i);
+  const winner = line ? me : board.every(Boolean) ? 'draw' : null;
+  return { ...g, board, lastI: i, line, winner, turn: winner ? null : other(g, me) };
+}
+
+/* ─── Schiffe versenken ──────────────────────────────────────────────────────
+   8 × 8 Felder (Index = Reihe * 8 + Spalte). Flotte: 4er, 3er, 3er, 2er, 2er; Schiffe berühren sich nicht.
+   ships: { [Spieler]: { a: [Felder], b: […], … } } (keine verschachtelten Listen wegen Firestore)
+   shots: { [Spieler]: [Felder, auf die diese Person geschossen hat] }
+   Ablauf: Beide stellen auf (zufällig, beliebig oft neu mischen) und tippen „Bereit“. Dann wird geschossen:
+   Treffer → nochmal schießen, Wasser → die andere Person ist dran. Wer zuerst alle Schiffe versenkt, gewinnt. */
+export const SHIPS_N = 8, FLEET = [4, 3, 3, 2, 2];
+const SHIP_KEYS = 'abcde';
+export function shipsPlace(rnd = Math.random) {
+  for (let tries = 0; tries < 500; tries++) {
+    const taken = new Set(), fleet = {};
+    let ok = true;
+    for (let k = 0; k < FLEET.length && ok; k++) {
+      const len = FLEET[k];
+      let placed = false;
+      for (let t = 0; t < 200 && !placed; t++) {
+        const hor = rnd() < 0.5;
+        const r = Math.floor(rnd() * (hor ? SHIPS_N : SHIPS_N - len + 1)), c = Math.floor(rnd() * (hor ? SHIPS_N - len + 1 : SHIPS_N));
+        const cells = Array.from({ length: len }, (_, j) => (hor ? r * SHIPS_N + c + j : (r + j) * SHIPS_N + c));
+        // Abstand: auch die Nachbarfelder (inkl. diagonal) müssen frei sein
+        const clash = cells.some((x) => { const xr = Math.floor(x / SHIPS_N), xc = x % SHIPS_N;
+          for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) { const nr = xr + dr, nc = xc + dc; if (nr >= 0 && nr < SHIPS_N && nc >= 0 && nc < SHIPS_N && taken.has(nr * SHIPS_N + nc)) return true; }
+          return false; });
+        if (clash) continue;
+        cells.forEach((x) => taken.add(x));
+        fleet[SHIP_KEYS[k]] = cells;
+        placed = true;
+      }
+      if (!placed) ok = false;
+    }
+    if (ok) return fleet;
+  }
+  return null;
+}
+export function shipsNew(a, b, rnd = Math.random) {
+  return { kind: 'ships', players: [a, b], phase: 'setup', ready: { [a]: false, [b]: false }, ships: { [a]: shipsPlace(rnd), [b]: shipsPlace(rnd) },
+    shots: { [a]: [], [b]: [] }, turn: null, winner: null, lastShot: null, lastHit: false };
+}
+/** Neu mischen (nur vor „Bereit“) */
+export function shipsShuffle(g, me, rnd = Math.random) {
+  if (g.phase !== 'setup' || g.ready[me] || !g.players.includes(me)) return null;
+  return { ...g, ships: { ...g.ships, [me]: shipsPlace(rnd) } };
+}
+export function shipsReady(g, me) {
+  if (g.phase !== 'setup' || g.ready[me] || !g.players.includes(me)) return null;
+  const ready = { ...g.ready, [me]: true };
+  const all = g.players.every((p) => ready[p]);
+  return { ...g, ready, phase: all ? 'play' : 'setup', turn: all ? g.players[0] : null };
+}
+/** Schiffe der anderen Person, die ich schon versenkt habe (Schlüssel) */
+export function shipsSunk(g, shooter) {
+  const opp = other(g, shooter), hit = new Set(g.shots[shooter] || []);
+  return Object.entries(g.ships[opp] || {}).filter(([, cells]) => cells.every((x) => hit.has(x))).map(([k]) => k);
+}
+export const shipsCellsOf = (g, id) => Object.values(g.ships[id] || {}).flat();
+export function shipsShoot(g, me, i) {
+  if (g.winner || g.phase !== 'play' || g.turn !== me || !(i >= 0 && i < SHIPS_N * SHIPS_N) || (g.shots[me] || []).includes(i)) return null;
+  const opp = other(g, me);
+  const shots = { ...g.shots, [me]: [...(g.shots[me] || []), i] };
+  const hit = shipsCellsOf(g, opp).includes(i);
+  const n = { ...g, shots, lastShot: i, lastHit: hit, lastBy: me };
+  const won = hit && shipsSunk(n, me).length === FLEET.length;
+  return { ...n, winner: won ? me : null, turn: won ? null : hit ? me : opp };
+}
+
 /** Wer ist gerade dran? (Duell: alle, die in der aktuellen Runde noch nicht gewählt haben) */
 export function waitingFor(g) {
   if (!g || g.winner) return [];
   if (g.kind === 'rps') { const cur = g.rounds[g.rounds.length - 1] || {}; return g.players.filter((p) => !cur[p]); }
+  if (g.kind === 'ships' && g.phase === 'setup') return g.players.filter((p) => !g.ready?.[p]);
   return g.turn ? [g.turn] : [];
 }
