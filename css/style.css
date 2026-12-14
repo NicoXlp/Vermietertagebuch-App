@@ -1026,6 +1026,7 @@ img.blur { filter: blur(14px) saturate(1.2); transform: scale(1.08); }
 .profile-pick button .small { font-weight: 500; }
 
 /* ─── Farbschemata ────────────────────────────────────────────────────────── */
+.palette.soon { opacity: .5; filter: saturate(.6); cursor: default; }
 .palettes { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 10px; }
 .palette {
   display: grid; justify-items: center; gap: 6px; padding: 10px 4px; border-radius: 16px;
