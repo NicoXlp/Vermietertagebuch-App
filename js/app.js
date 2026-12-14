@@ -2226,7 +2226,6 @@ const VIEWS = {
 
       ${shoppingCard()}
       ${loansCard()}
-      ${defectsCard()}
 
       <h2 class="section-title">Wer hat was zu tun?</h2>
       <div class="people">${people.map((p) => {
@@ -2245,6 +2244,8 @@ const VIEWS = {
       ${championCard()}
 
       ${birthdayList()}
+
+      ${defectsCard()}
 
       ${fbTile()}
       </div></div>`;
@@ -5523,11 +5524,16 @@ function defectRow(x) {
     <span class="chev">${I.chev}</span></button>`;
 }
 /** Startseite: nur sichtbar, solange etwas offen ist */
+/** Startseite (direkt über „Wünsche & Anregungen“): immer sichtbar, mit den offenen Meldungen */
 function defectsCard() {
-  const open = defectsOpen();
-  if (!open.length) return '';
-  return `<h2 class="section-title">🔧 Mängel <button class="link" data-act="defects">Alle</button></h2>
-    <div class="list card tight">${showPart('home-defects', open, 3).map(defectRow).join('')}</div>${moreLess('home-defects', open.length, 3)}`;
+  const open = defectsOpen(), all = state.defects.length;
+  return `<h2 class="section-title">🔧 Mängelmelder <button class="link" data-act="defects">Alle${all ? ` (${all})` : ''}</button></h2>
+    <div class="card fb-card">
+      <p class="small muted" style="margin:0 2px 10px">${open.length ? `${plural(open.length, 'offener Mangel', 'offene Mängel')} im Haus. Jede:r kann den Stand aktualisieren.` : 'Etwas ist kaputt oder funktioniert nicht? Hier melden, alle im Haus sehen es.'}</p>
+      <div class="fb-actions"><button class="btn sm" data-act="defect-new">🔧 Mangel melden</button></div>
+      ${open.length ? `<div class="list tight fb-list">${open.slice(0, 3).map(defectRow).join('')}</div>` : ''}
+      ${open.length > 3 ? `<button class="link fb-more" data-act="defects">+ ${open.length - 3} weitere offene</button>` : ''}
+    </div>`;
 }
 function defectsSheet() {
   const body = () => {
