@@ -2428,7 +2428,7 @@ const VIEWS = {
       <div class="menu-list">
         <button data-act="shopping"><span class="mi-emo" aria-hidden="true">🛒</span><span>Einkaufsliste fürs Haus<span class="desc">${shopOpen().length ? `${plural(shopOpen().length, 'Sache', 'Sachen')} zu besorgen` : 'Nichts zu besorgen'}${privLists().length ? ` · ${plural(privLists().length, 'private Liste', 'private Listen')}` : ''}</span></span></button>
         <button data-act="shop-private-new"><span class="mi-emo" aria-hidden="true">🔒</span><span>Private Einkaufsliste anlegen<span class="desc">Nur für dich oder mit ausgewählten Personen</span></span></button>
-        <button data-act="parcel"><span class="mi-emo" aria-hidden="true">📦</span><span>Paket angenommen<span class="desc">${parcelsOpen().length ? `${plural(parcelsOpen().length, 'Paket liegt', 'Pakete liegen')} gerade im Haus` : 'Jemandem Bescheid geben, dass ein Paket im Haus liegt'}</span></span></button>
+        <button data-act="parcel"><span class="mi-emo" aria-hidden="true">📦</span><span>Paket angenommen<span class="desc">${parcelsOpen().length ? `${plural(parcelsTotal(parcelsOpen()), 'Paket liegt', 'Pakete liegen')} gerade im Haus` : 'Jemandem Bescheid geben, dass ein Paket im Haus liegt'}</span></span></button>
         <button data-act="loans"><span class="mi-emo" aria-hidden="true">🔁</span><span>Verleih-Liste<span class="desc">${loansOpen().length ? `${plural(loansOpen().length, 'Sache', 'Sachen')} verliehen` : 'Nichts verliehen'} · Erinnerung nach einer Woche</span></span></button>
       </div>
 
@@ -5162,25 +5162,48 @@ function awaySheet() {
 const awayDesc = () => { const a = me()?.away; return a && a.to >= today() ? `${fmt(a.from, { day: 'numeric', month: 'short' })} bis ${fmt(a.to, { day: 'numeric', month: 'short' })} · Müll & reihum-Aufgaben überspringen dich` : 'Nicht eingetragen · Müll & reihum-Aufgaben überspringen dich dann'; };
 
 /* ─── Paket-Hinweis ───────────────────────────────────────────────────────── */
-async function parcel(id) {
+const parcelN = (x) => Math.min(99, Math.max(1, Math.round(+x?.count || 1)));
+const parcelWord = (n) => (n === 1 ? 'ein Paket' : `${n} Pakete`);
+function parcel(id) {
   if (!id || id === state.me || !member(id)) return;
-  if (!(await confirmSheet(`Ein Paket für ${dn(id)} angenommen und ins Haus gelegt? ${dn(id)} bekommt sofort Bescheid.`, '📦 Bescheid geben'))) return;
-  addDoc('parcels', { for: id, by: state.me, createdAt: Date.now(), pickedUp: false });
-  sendDm(id, { text: '📦 Ich habe ein Paket für dich angenommen. Es liegt im Haus.', parcel: true }, { pushBody: '📦 Paket für dich angenommen, es liegt im Haus' });
-  toast(`📦 ${dn(id)} weiß jetzt Bescheid`);
+  let n = 1;
+  openSheet({
+    title: `📦 Paket für ${dn(id)}`,
+    html: `<p class="muted" style="margin:0 0 14px">Wie viele Pakete hast du für ${esc(dn(id))} angenommen? ${esc(dn(id))} bekommt sofort Bescheid.</p>
+      <div class="parcel-count" role="group" aria-label="Anzahl Pakete">
+        <button type="button" class="icon-btn" data-pc="-1" aria-label="Weniger">−</button>
+        <output id="pc-n" aria-live="polite">1</output>
+        <button type="button" class="icon-btn" data-pc="1" aria-label="Mehr">+</button>
+      </div>
+      <div class="small muted center" id="pc-w" style="margin:6px 0 18px">Paket</div>
+      <div class="sheet-actions"><button class="btn" data-close>Abbrechen</button><button class="btn primary" id="pc-ok">Bescheid geben</button></div>`,
+    onMount: (api) => {
+      const show = () => { $('#pc-n', api.el).textContent = n; $('#pc-w', api.el).textContent = n === 1 ? 'Paket' : 'Pakete'; };
+      api.el.addEventListener('click', (e) => { const b = e.target.closest('[data-pc]'); if (!b) return; n = Math.min(20, Math.max(1, n + +b.dataset.pc)); haptic(6); show(); });
+      $('#pc-ok', api.el).onclick = () => {
+        api.close();
+        addDoc('parcels', { for: id, by: state.me, count: n, createdAt: Date.now(), pickedUp: false });
+        const w = parcelWord(n);
+        sendDm(id, { text: `📦 Ich habe ${w} für dich angenommen. ${n === 1 ? 'Es liegt' : 'Sie liegen'} im Haus.`, parcel: true }, { pushBody: `📦 ${w[0].toUpperCase() + w.slice(1)} für dich angenommen, ${n === 1 ? 'es liegt' : 'sie liegen'} im Haus` });
+        toast(`📦 ${dn(id)} weiß jetzt Bescheid`);
+      };
+    },
+  });
 }
+/** Anzahl Pakete insgesamt (Einträge können mehrere Pakete enthalten) */
+const parcelsTotal = (l) => l.reduce((n, x) => n + parcelN(x), 0);
 
 /** Startseite: Pakete, die gerade im Haus liegen */
 const parcelsOpen = () => state.parcels.filter((x) => !x.pickedUp && member(x.for)).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
 function parcelsCard() {
   const open = parcelsOpen();
-  const mine = open.filter((x) => x.for === state.me).length;
+  const mine = parcelsTotal(open.filter((x) => x.for === state.me)), total = parcelsTotal(open);
   const row = (x) => `<div class="list-item parcel-item ${x.for === state.me ? 'mine' : ''}">${avatar(x.for, 34)}
-      <div class="main"><div class="title">${x.for === state.me ? '<b>Für dich</b>' : `Für ${nameHtml(x.for, dn(x.for))}`}</div>
+      <div class="main"><div class="title">${x.for === state.me ? '<b>Für dich</b>' : `Für ${nameHtml(x.for, dn(x.for))}`}${parcelN(x) > 1 ? ` <span class="parcel-n">${parcelN(x)} Pakete</span>` : ''}</div>
         <div class="sub">angenommen von ${x.by === state.me ? 'dir' : esc(nameOf(x.by))} · ${relTime(x.createdAt)}</div></div>
       ${x.for === state.me || x.by === state.me ? `<button class="btn sm ${x.for === state.me ? 'primary' : ''}" data-act="parcel-done" data-id="${x.id}">Abgeholt</button>` : ''}
     </div>`;
-  return `<h2 class="section-title">📦 Pakete im Haus <button class="link" data-act="parcel">Paket angenommen</button></h2>
+  return `<h2 class="section-title">📦 Pakete im Haus${total ? ` · ${total}` : ''} <button class="link" data-act="parcel">Paket angenommen</button></h2>
     ${mine ? `<div class="parcel-alert">📦 Für dich ${mine === 1 ? 'liegt ein Paket' : `liegen ${mine} Pakete`} im Haus!</div>` : ''}
     ${open.length ? `<div class="list card tight">${showPart('parcels', open, 3).map(row).join('')}</div>${moreLess('parcels', open.length, 3)}`
       : '<button class="card empty shop-empty" data-act="parcel"><div class="big">📦</div>Gerade liegt kein Paket im Haus. <span class="link" style="color:var(--accent);font-weight:650">Paket angenommen?</span></button>'}`;
@@ -6507,8 +6530,8 @@ const ACTIONS = {
     const x = state.parcels.find((y) => y.id === d.id); if (!x) return;
     haptic(10);
     mutate('parcels', d.id, (y) => ({ ...y, pickedUp: true, pickedAt: Date.now(), pickedBy: state.me }));
-    if (x.for === state.me && x.by !== state.me) emit('parcel', { title: `✅ ${myName()} hat das Paket abgeholt`, body: 'Danke fürs Annehmen 🙏', to: [x.by], tab: 'home', tag: `parcel-${x.id}` });
-    toast('✅ Paket abgeholt');
+    if (x.for === state.me && x.by !== state.me) emit('parcel', { title: `✅ ${myName()} hat ${parcelN(x) > 1 ? 'die Pakete' : 'das Paket'} abgeholt`, body: 'Danke fürs Annehmen 🙏', to: [x.by], tab: 'home', tag: `parcel-${x.id}` });
+    toast(parcelN(x) > 1 ? '✅ Pakete abgeholt' : '✅ Paket abgeholt');
   },
   shopping: (d) => shoppingSheet(d.v || null),
   'shop-private-new': () => privateListPicker(),
