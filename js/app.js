@@ -1271,6 +1271,8 @@ function renderNow(animate) {
   syncSnow();
   updateVoiceUI();
   hydrateMedia();
+  hydrateFx(v);
+  nyeTick();
   settleSegs(v);
   refreshSheets();
 }
@@ -5763,7 +5765,21 @@ function wxKind(code) {
 }
 const rnd01 = (i, k) => { const x = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return x - Math.floor(x); };
 const fxDelay = (dur, i) => `${-(((Date.now() / 1000) + rnd01(i, 9) * dur) % dur).toFixed(2)}s`;
-function wxFx(kind, night, heavy) {
+/** Platzhalter im HTML (immer gleicher Text → die Startseite bleibt beim Neuzeichnen stehen);
+ *  die bewegten Teile füllt hydrateFx() erst danach ein */
+const wxFx = (kind, night, heavy) => `<span class="sky-fx" aria-hidden="true" data-fx="${kind}|${night ? 1 : 0}|${heavy ? 1 : 0}"></span>`;
+// Animationen nur laufen lassen, solange der Himmel zu sehen ist (spart Akku und hält das Scrollen flüssig)
+const fxSeen = 'IntersectionObserver' in window
+  ? new IntersectionObserver((es) => es.forEach((e) => e.target.classList.toggle('fx-off', !e.isIntersecting)))
+  : null;
+function hydrateFx(root = document) {
+  for (const el of root.querySelectorAll('.sky-fx[data-fx]:empty')) {
+    const [kind, night, heavy] = el.dataset.fx.split('|');
+    el.innerHTML = wxFxInner(kind, night === '1', heavy === '1');
+    fxSeen?.observe(el);
+  }
+}
+function wxFxInner(kind, night, heavy) {
   let h = '';
   if (kind === 'clear' || kind === 'partly') {
     if (night) {
@@ -5785,7 +5801,7 @@ function wxFx(kind, night, heavy) {
     h += `<span class="fx-snow">${Array.from({ length: n }, (_, i) => { const dur = 6 + rnd01(i, 8) * 6; return `<i style="left:${(rnd01(i, 1) * 100).toFixed(1)}%;--s:${(2.5 + rnd01(i, 2) * 4).toFixed(1)}px;--x:${(rnd01(i, 3) * 40 - 20).toFixed(0)}px;opacity:${(0.55 + rnd01(i, 4) * 0.45).toFixed(2)};animation-duration:${dur.toFixed(1)}s;animation-delay:${fxDelay(dur, i)}"></i>`; }).join('')}</span>`;
   }
   if (kind === 'storm') h += '<i class="fx-flash"></i>';
-  return `<span class="sky-fx" aria-hidden="true">${h}</span>`;
+  return h;
 }
 const wxSkyCls = (code, isDay) => `wx-sky sky-${wxKind(code)} ${isDay ? 'day' : 'night'}`;
 function wxSkyHead(d, loc, big = false) {
@@ -5860,8 +5876,14 @@ function weatherSheet() {
   openSheet({
     title: '🌤️ Wetter',
     html: `<div id="wxb">${body()}</div>`,
-    refresh: (api) => { if (!api.el.contains(document.activeElement) || document.activeElement.id !== 'wx-q') $('#wxb', api.el).innerHTML = body(); },
+    refresh: (api) => {
+      if (api.el.contains(document.activeElement) && document.activeElement.id === 'wx-q') return;
+      const h = body(), box = $('#wxb', api.el);
+      if (h === box._h) return; // unverändert → nichts neu aufbauen
+      box._h = h; box.innerHTML = h; hydrateFx(box);
+    },
     onMount: (api) => {
+      hydrateFx(api.el);
       wxLoad();
       api.body.addEventListener('submit', async (e) => {
         if (e.target.id !== 'wx-f') return;
@@ -7312,8 +7334,10 @@ function nyeCard() {
   const left = NEW_YEAR - Date.now();
   if (left <= 0) return `<div class="card nye-card happy"><div class="nye-emo" aria-hidden="true">🎉🥂🎆</div><div class="nye-title">Frohes neues Jahr 2027!</div><p class="nye-sub">Auf ein tolles Jahr zusammen im Haus 💛</p></div>`;
   const p = nyeParts(left);
-  const unit = (k, v, l) => `<div class="nye-u"><b data-u="${k}">${k === 'd' ? v : pad2(v)}</b><span>${l}</span></div>`;
-  return `<div class="card nye-card ${left < 60000 ? 'final' : ''}" role="timer" aria-label="Countdown bis 2027">
+  // Stunden/Minuten/Sekunden füllt nyeTick() direkt nach dem Zeichnen (und jede Sekunde) ein → das HTML bleibt
+  // über den Tag gleich und die Startseite wird nicht bei jeder Kleinigkeit komplett neu aufgebaut
+  const unit = (k, v, l) => `<div class="nye-u"><b data-u="${k}">${k === 'd' ? v : ''}</b><span>${l}</span></div>`;
+  return `<div class="card nye-card" role="timer" aria-label="Countdown bis 2027">
     <div class="nye-title">🎆 Countdown bis 2027</div>
     <div class="nye-cd" id="nye-cd">${unit('d', p.d, p.d === 1 ? 'Tag' : 'Tage')}${unit('h', p.h, 'Std')}${unit('m', p.m, 'Min')}${unit('s', p.s, 'Sek')}</div>
     <p class="nye-sub">${p.d ? 'Silvester naht! Wer feiert mit? 🥂' : 'Heute ist Silvester! Guten Rutsch 🥂'}</p>
@@ -7330,13 +7354,16 @@ setInterval(() => {
     render();
     return;
   }
-  const cd = document.getElementById('nye-cd');
+  nyeTick();
+}, 1000);
+function nyeTick() {
+  const cd = document.getElementById('nye-cd'), left = NEW_YEAR - Date.now();
   if (!cd || left <= 0) return;
   const p = nyeParts(left);
   for (const k of ['d', 'h', 'm', 's']) { const b = cd.querySelector(`[data-u="${k}"]`); const v = k === 'd' ? String(p[k]) : pad2(p[k]); if (b && b.textContent !== v) b.textContent = v; }
   const card = cd.closest('.nye-card');
   card?.classList.toggle('final', left < 60000);
-}, 1000);
+}
 function applyTheme() {
   syncSeason();
   const t = LS.get('theme', 'auto');

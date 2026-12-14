@@ -2625,3 +2625,6 @@ html.pal-silvester[data-theme="dark"] .backdrop::before { opacity: .3; }
 .pin-set-btns { padding-left: 38px; align-items: center; }
 .pin-set-btns .btn { margin: 0; }
 .pin-set-btns .btn.danger-soft { background: color-mix(in srgb, var(--danger) 13%, transparent); }
+
+/* Wetter-Himmel außerhalb des Bildes: Animationen anhalten */
+.sky-fx.fx-off i, .sky-fx.fx-off span { animation-play-state: paused !important; }
