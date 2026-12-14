@@ -6569,7 +6569,7 @@ const ACTIONS = {
   'member-new': () => memberSheet(null),
   'member-edit': (d) => memberSheet(d.id),
   theme: (d) => { LS.set('theme', d.v); applyTheme(); renderNow(false); },
-  palette: (d) => { if (PALETTES[d.v] && !paletteAvailable(PALETTES[d.v])) return; LS.set('palette', d.v); applyPalette(); haptic(8); renderNow(false); },
+  palette: (d) => { const pal = PALETTES[d.v]; if (pal && !paletteAvailable(pal)) { if (paletteSoon(pal)) { haptic(8); toast(`🎆 ${pal.name} ist ab ${fmtFrom(pal.from)} verfügbar`); } return; } LS.set('palette', d.v); applyPalette(); haptic(8); renderNow(false); },
   cloud: () => cloudSheet(),
   'copy-invite': async () => {
     try { await navigator.clipboard.writeText(inviteLink()); toast('🔗 Einladungslink kopiert'); } catch { prompt('Einladungslink:', inviteLink()); }
@@ -6636,6 +6636,9 @@ const PALETTES = {
 };
 /** Ist ein Farbschema heute verfügbar? (zeitlich begrenzte verschwinden ab ihrem Enddatum) */
 const paletteAvailable = (p) => !!p && (!p.from || today() >= p.from) && (!p.until || today() < p.until);
+/** Erscheint bald: schon sichtbar (ausgegraut), aber noch nicht wählbar */
+const paletteSoon = (p) => !!p?.from && today() < p.from;
+const fmtFrom = (d) => `${+d.slice(8, 10)}.${+d.slice(5, 7)}.`;
 /** Relative Leuchtdichte (WCAG) einer Hex-Farbe */
 function luminance(hex) {
   const m = String(hex).replace('#', '').match(/^([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i);
@@ -6765,10 +6768,11 @@ function applyTheme() {
 function paletteHtml() {
   const cur = LS.get('palette', 'indigo');
   const d = isDark() ? 1 : 0;
-  return `<div class="palettes">${Object.entries(PALETTES).filter(([, p]) => paletteAvailable(p)).map(([k, p]) => `
-    <button class="palette ${cur === k ? 'on' : ''} ${p.until ? 'limited' : ''}" data-act="palette" data-v="${k}" aria-label="Farbschema ${p.name}${p.until ? ` (nur ${p.badge})` : ''}">${p.badge ? `<b class="pal-badge" style="${p.badgeBg ? `background:${p.badgeBg}` : ''}">${p.badge}</b>` : ''}
+  // Kommende Farbschemata schon zeigen, aber erst ab ihrem Startdatum auswählbar
+  return `<div class="palettes">${Object.entries(PALETTES).filter(([, p]) => paletteAvailable(p) || paletteSoon(p)).map(([k, p]) => { const soon = !paletteAvailable(p), badge = soon ? `ab ${fmtFrom(p.from)}` : p.badge; return `
+    <button class="palette ${cur === k ? 'on' : ''} ${p.until ? 'limited' : ''} ${soon ? 'soon' : ''}" data-act="palette" data-v="${k}" ${soon ? 'aria-disabled="true"' : ''} aria-label="Farbschema ${p.name}${soon ? ` (ab ${fmtFrom(p.from)} verfügbar)` : p.until ? ` (nur ${p.badge})` : ''}">${badge ? `<b class="pal-badge" style="${p.badgeBg ? `background:${p.badgeBg}` : ''}">${badge}</b>` : ''}
       <span class="pal-swatch" style="background:linear-gradient(135deg, ${p[d ? 'dark' : 'light'][0]}, ${p[d ? 'dark' : 'light'][1]} 55%, ${p[d ? 'dark' : 'light'][2]})"><i style="background:${p.accent[d]}"></i></span>
-      <span>${p.name}</span></button>`).join('')}
+      <span>${p.name}</span></button>`; }).join('')}
   </div>`;
 }
 
