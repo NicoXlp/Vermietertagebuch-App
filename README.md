@@ -23,8 +23,8 @@ Die gleiche Übersicht gibt es auch in der App unter **Haus → Über die App �
 - Begrüßung, Kennzahlen (für dich offen, heute fällig, überfällig) und „Neues“ zur App
 - Hinweise oben, wenn es etwas Besonderes gibt: Geburtstag heute/morgen, Mitteilungen auf diesem Gerät noch nicht aktiv
 - **🌤️ Wetter** mit freundlichen Hinweisen (siehe unten)
-- **Nächste Abholung**, **deine Aufgaben**, **📅 nächste Termine**, **📦 Pakete im Haus**, **Einkaufsliste** (plus private Listen), **🔁 Verliehen**, **🔧 offene Mängel**, „Wer hat was zu tun?“
-- **📊 Wochenrückblick**, **🏆 Wochen-Champion**, **🎂 Geburtstage mit Countdown**, Wünsche & Anregungen (Beiträge und Umfragen stehen nur im Social Hub)
+- **Nächste Abholung**, **deine Aufgaben**, **📅 nächste Termine**, **📦 Pakete im Haus**, **Einkaufsliste** (plus private Listen), **🔁 Verliehen**, „Wer hat was zu tun?“
+- **📊 Wochenrückblick**, **🏆 Wochen-Champion**, **🎂 Geburtstage mit Countdown**, **🔧 Mängelmelder**, Wünsche & Anregungen (Beiträge und Umfragen stehen nur im Social Hub)
 - Auf iPad, Tablet und PC zweispaltig
 
 ### ✅ Aufgaben
@@ -104,7 +104,7 @@ Im Privatchat über **＋ → 🎮 Minispiel** starten. Ihr spielt abwechselnd g
 - Kaputtes im Haus melden über **＋ → Mangel melden** oder **Haus → Gemeinsam → Mängelmelder**: was, wo, Beschreibung und **Foto**
 - Alle Meldungen werden für das ganze Haus gesammelt; **jede:r kann den Status aktualisieren**: 🆕 Gemeldet → 🛠️ In Arbeit → ✅ Erledigt (mit Angabe, wer zuletzt aktualisiert hat)
 - Bei einer neuen Meldung bekommen alle im Haus eine Mitteilung, die meldende Person zusätzlich bei jeder Statusänderung
-- Offene Mängel stehen auf der Startseite, die komplette Liste (auch erledigte) unter Haus
+- **Kachel auf der Startseite** direkt über „Wünsche & Anregungen“: Knopf „Mangel melden“ und die offenen Mängel; die komplette Liste (auch erledigte) über „Alle“ oder unter Haus
 
 ### 🌤️ Wetter
 - Auf der Startseite: aktuelle Temperatur, Wetterlage, Höchst- und Tiefstwert; antippen für die nächsten Stunden und die **Vorhersage für die nächsten 7 Tage**

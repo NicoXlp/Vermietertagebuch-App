@@ -9,7 +9,7 @@ export const NEWS = [
     date: '2026-12-14',
     label: '✨ Neue Funktionen',
     items: [
-      { icon: '🔧', title: 'Mängelmelder', text: 'Etwas ist kaputt? Über ＋ → „Mangel melden“ mit Foto und Ort melden. Du siehst jederzeit den Stand (gemeldet, in Arbeit, erledigt) und bekommst Bescheid, sobald sich etwas tut.', act: 'defects', btn: 'Zum Mängelmelder' },
+      { icon: '🔧', title: 'Mängelmelder', text: 'Etwas ist kaputt? Über ＋ → „Mangel melden“ mit Foto und Ort melden. Du siehst jederzeit den Stand (gemeldet, in Arbeit, erledigt) und bekommst Bescheid, sobald sich etwas tut. Den Mängelmelder findest du auch als Kachel auf der Startseite über „Wünsche & Anregungen“.', act: 'defects', btn: 'Zum Mängelmelder' },
       { icon: '🌤️', title: 'Wetter fürs Haus', text: 'Auf der Startseite steht jetzt das Wetter, mit Vorhersage für die nächsten 7 Tage. Dazu gibt es freundliche Hinweise, zum Beispiel ob Schnee geschoben, gestreut oder Eis an der Haustür entfernt werden muss, ob du einen Schirm brauchst oder die Tonnen bei Sturm gesichert werden sollten.', act: 'weather', btn: 'Zum Wetter' },
       { icon: '🔴', title: '4 Gewinnt', text: 'Neues Minispiel im Privatchat: abwechselnd Steine einwerfen, vier in einer Reihe gewinnt.' },
       { icon: '🚢', title: 'Schiffe versenken', text: 'Flotte aufstellen, dann abwechselnd aufs Meer der anderen Person schießen. Bei einem Treffer darfst du nochmal!' },
