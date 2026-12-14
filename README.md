@@ -9,7 +9,7 @@ In einem Haus mit mehreren Parteien oder einer WG gehen Absprachen schnell unter
 - 🤝 **Faires Miteinander:** Alle sehen, was ansteht und wer sich kümmert. Das vermeidet Missverständnisse und Streit.
 - ✅ **Nichts bleibt liegen:** Aufgaben werden verteilt, wiederholen sich automatisch und lassen sich abhaken.
 - 🗑️ **Nie wieder die Tonne vergessen:** Die App kennt die Abholtermine, weiß, wer dran ist, und erinnert rechtzeitig.
-- 💬 **Gemeinschaft stärken:** Neuigkeiten, Fotos, Umfragen und Ereignisse teilen, vom Grillabend bis zur Hausversammlung.
+- 💬 **Gemeinschaft stärken:** Neuigkeiten, Fotos und Umfragen teilen, Termine vom Grillabend bis zur Hausversammlung gemeinsam planen.
 - 🔔 **Immer informiert:** Push-Mitteilungen, auch wenn die App geschlossen ist. Jede:r stellt selbst ein, was ankommt.
 - 🛒 **Alltag leichter machen:** gemeinsame Einkaufsliste fürs Haus, private Einkaufslisten, Verleih-Liste, Paket-Hinweise und Abwesenheiten für den Urlaub.
 - 🎉 **Gute Stimmung:** Geburtstage mit Konfetti, Wochen-Champion und ein Wochenrückblick am Sonntag.
@@ -22,7 +22,7 @@ Die gleiche Übersicht gibt es auch in der App unter **Haus → Über die App �
 ### 🏠 Startseite auf einen Blick
 - Begrüßung, Kennzahlen (für dich offen, heute fällig, überfällig) und „Neues“ zur App
 - Hinweise oben, wenn es etwas Besonderes gibt: Geburtstag heute/morgen, Mitteilungen auf diesem Gerät noch nicht aktiv
-- **Nächste Abholung**, **deine Aufgaben**, **📅 nächste Termine**, **🎉 Ereignisse** (Feiern), **📦 Pakete im Haus**, **Einkaufsliste** (plus private Listen), **🔁 Verliehen**, „Wer hat was zu tun?“
+- **Nächste Abholung**, **deine Aufgaben**, **📅 nächste Termine**, **📦 Pakete im Haus**, **Einkaufsliste** (plus private Listen), **🔁 Verliehen**, „Wer hat was zu tun?“
 - **📊 Wochenrückblick**, **🏆 Wochen-Champion**, **🎂 Geburtstage mit Countdown**, Wünsche & Anregungen (Beiträge und Umfragen stehen nur im Social Hub)
 - Auf iPad, Tablet und PC zweispaltig
 
@@ -45,11 +45,12 @@ Die gleiche Übersicht gibt es auch in der App unter **Haus → Über die App �
 - Liste nach Heute, Morgen, Nächste 7 Tage, Später und Vergangen, Filter Alle / Gemeinsam / Persönlich
 - Ganztägig oder mit Beginn und Ende, Ort und Notizen; Export in den Handykalender (.ics)
 - Mitteilung an alle bei neuen gemeinsamen Terminen, **Erinnerung** 15 Min. oder 1 Std. vorher oder am Vortag um 18 Uhr
-- Ereignisse aus dem Social Hub bleiben im Social Hub
+- **Zu- und Absagen** (✅ Dabei, 🤔 Vielleicht, ❌ Nicht dabei) bei gemeinsamen Terminen, z. B. für Feiern
+- Die früheren **Ereignisse** aus dem Social Hub sind in „Termine“ aufgegangen; bestehende Ereignisse stehen dort mit ihren Zusagen und Kommentaren
 
 ### 📌 Social Hub
 - Beiträge mit Text, **Fotos, Videos (bis 1 Minute) und GIFs**
-- **Umfragen** (auch Mehrfachauswahl) und **Ereignisse** mit Zu-/Absage und Kalender-Export
+- **Umfragen** (auch Mehrfachauswahl)
 - **Sprachnachrichten** als Beitrag
 - Likes, Emoji-Reaktionen und **Kommentare** mit Antworten, Likes, Reaktionen, **Stickern und GIFs**
 - **@Name** markiert eine Person, **@everyone** alle im Haus

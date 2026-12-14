@@ -480,7 +480,8 @@ const SANITIZE = {
     ? { ...x, members: sArr(x.members), createdAt: sNum(x.createdAt) }
     : { ...x, text: sStr(x.text).trim() || 'Ohne Namen', done: !!x.done, createdAt: sNum(x.createdAt), doneAt: sNum(x.doneAt) }),
   appointments: (x) => ({ ...x, title: sStr(x.title).trim() || 'Termin', date: sDay(x.date) || '', time: sStr(x.time), endTime: sStr(x.endTime),
-    location: sStr(x.location), notes: sStr(x.notes), shared: !!x.shared, members: sArr(x.members), createdAt: sNum(x.createdAt) }),
+    location: sStr(x.location), notes: sStr(x.notes), shared: !!x.shared, members: sArr(x.members), createdAt: sNum(x.createdAt),
+    rsvp: Object.fromEntries(Object.entries(x.rsvp && typeof x.rsvp === 'object' ? x.rsvp : {}).filter(([, v]) => ['yes', 'maybe', 'no'].includes(v))) }),
   parcels: (x) => ({ ...x, pickedUp: !!x.pickedUp, createdAt: sNum(x.createdAt), pickedAt: sNum(x.pickedAt) }),
   loans: (x) => ({ ...x, item: sStr(x.item).trim() || 'Etwas', returned: !!x.returned, createdAt: sNum(x.createdAt), returnedAt: sNum(x.returnedAt) }),
   feedback: (x) => ({ ...x, title: sStr(x.title) || 'Ohne Titel', text: sStr(x.text), kind: x.kind === 'bug' ? 'bug' : 'wish', votes: sArr(x.votes), createdAt: sNum(x.createdAt) }),
@@ -1221,7 +1222,7 @@ function onFab() {
       <button data-new="photo">${I.photo}<span>Foto / Video<span class="desc">Bilder und Clips mit allen teilen</span></span></button>
       <button data-new="voice">${I.mic}<span>Sprachnachricht<span class="desc">Einfach draufsprechen</span></span></button>
       <button data-new="poll">${I.chart}<span>Umfrage<span class="desc">Alle abstimmen lassen</span></span></button>
-      <button data-new="event">${I.cal}<span>Ereignis<span class="desc">Feiern wie Geburtstags- oder Weihnachtsfeier</span></span></button>
+      <button data-new="appt">${I.cal}<span>Termin<span class="desc">Gemeinsam oder persönlich, auch Feiern mit Zu- und Absagen</span></span></button>
     </div>`,
     onMount: (api) => api.body.addEventListener('click', (e) => {
       const b = e.target.closest('[data-new]');
@@ -1230,7 +1231,7 @@ function onFab() {
       const t = b.dataset.new;
       // Foto-Auswahl direkt im Tipp öffnen (iOS erlaubt den Dateidialog nur dort)
       if (t === 'photo') composeSheet('photo');
-      else setTimeout(() => (t === 'task' ? taskSheet() : composeSheet(t)), 120);
+      else setTimeout(() => (t === 'task' ? taskSheet() : t === 'appt' ? apptSheet() : composeSheet(t)), 120);
     }),
   });
 }
@@ -1558,13 +1559,11 @@ function binWhoHtml(p, { size = 18, short = false } = {}) {
 
 /* ─── Social Hub-Logik ─────────────────────────────────────────────────────── */
 const feedSorted = () => [...state.feed].sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || (b.createdAt || 0) - (a.createdAt || 0));
-const upcomingEvents = () => state.feed.filter((p) => p.type === 'event' && p.event?.date >= today())
-  .sort((a, b) => (a.event.date + (a.event.time || '')).localeCompare(b.event.date + (b.event.time || '')));
 const openPollsForMe = () => state.feed.filter((p) => p.type === 'poll' && !p.poll?.closed && !(p.poll?.options || []).some((o) => (o.votes || []).includes(state.me)));
 
 function postLabel(p) {
   if (p.type === 'poll') return `deine Umfrage „${snippet(p.poll?.question, 50)}“`;
-  if (p.type === 'event') return `dein Ereignis „${snippet(p.event?.title, 50)}“`;
+  if (p.type === 'event') return `deinen Termin „${snippet(p.event?.title, 50)}“`;
   if (p.type === 'voice') return 'deine Sprachnachricht';
   return p.text ? `deinen Beitrag „${snippet(p.text, 50)}“` : 'deinen Beitrag';
 }
@@ -1621,7 +1620,7 @@ function postCard(p, compact = false) {
   const liked = likes.includes(state.me);
   const comments = p.comments || [];
   const reactions = Object.entries(p.reactions || {}).filter(([, v]) => v.length).sort((a, b) => b[1].length - a[1].length);
-  const tag = p.type === 'poll' ? '<span class="type-tag poll">Umfrage</span>' : p.type === 'event' ? '<span class="type-tag event">Ereignis</span>' : p.type === 'voice' ? '<span class="type-tag voice">Sprachnachricht</span>' : '';
+  const tag = p.type === 'poll' ? '<span class="type-tag poll">Umfrage</span>' : p.type === 'event' ? '<span class="type-tag event">Termin</span>' : p.type === 'voice' ? '<span class="type-tag voice">Sprachnachricht</span>' : '';
   const past = p.type === 'event' && p.event?.date < today();
   let body = '';
   if (p.type === 'poll') body = pollBody(p);
@@ -2186,7 +2185,6 @@ const VIEWS = {
     const nextDate = next.find((p) => !p.done)?.date;
     const nextGroup = nextDate ? next.filter((p) => p.date === nextDate) : [];
     const soon = nextDate && daysBetween(today(), nextDate) <= 1;
-    const events = upcomingEvents().slice(0, 3);
     const people = membersSorted();
     const maxLoad = Math.max(1, ...people.map((p) => openTasks().filter((t) => t.assignee === p.id).length));
 
@@ -2219,16 +2217,6 @@ const VIEWS = {
         : `<div class="card empty"><div class="big">🎉</div>Alles erledigt – gönn dir was!</div>`}
 
       ${apptHomeCard()}
-
-      <h2 class="section-title">🎉 Ereignisse <button class="link" data-act="goto-feed" data-v="event">Alle</button></h2>
-      <p class="small muted home-ev-hint">Für Feiern im Haus wie Geburtstagsfeier oder Weihnachtsfeier, mit Zu- und Absagen. Normale Termine gehören zu „Termine“.</p>
-      ${events.length ? `<div class="list card tight">${events.map((p) => `
-        <button class="list-item" data-act="goto-feed" data-v="event">
-          <div class="date-block" style="width:46px"><div class="m">${fmt(p.event.date, { month: 'short' }).replace('.', '')}</div><div class="d" style="font-size:19px;padding-bottom:4px">${parseISO(p.event.date).getDate()}</div></div>
-          <div class="main"><div class="title">${esc(p.event.title)}</div><div class="sub">${esc(fmtDay(p.event.date))}${p.event.time ? `, ${esc(p.event.time)} Uhr` : ''}${p.event.location ? ` · ${esc(p.event.location)}` : ''}</div></div>
-          <span class="av-stack">${Object.keys(p.event.rsvp || {}).filter((k) => p.event.rsvp[k] === 'yes').slice(0, 3).map((id) => avatar(id, 22)).join('')}</span>
-        </button>`).join('')}</div>`
-        : `<div class="card empty"><div class="big">🎉</div>Keine Feier geplant. <button class="link" style="color:var(--accent);font-weight:650" data-act="compose" data-v="event">Ereignis erstellen</button></div>`}
 
       ${parcelsCard()}
 
@@ -2376,13 +2364,14 @@ const VIEWS = {
   },
 
   board() {
-    let list = feedSorted();
+    if (state.feedFilter === 'event') state.feedFilter = 'all';
+    let list = feedSorted().filter((p) => p.type !== 'event'); // Ereignisse leben jetzt unter „Termine“
     if (state.feedFilter !== 'all') list = list.filter((p) => p.type === state.feedFilter || (state.feedFilter === 'post' && p.type === 'voice'));
     return `${header(state.house?.name || 'Hausgemeinschaft', 'Social Hub')}
-      ${segmented([['all', 'Alle'], ['post', 'Beiträge'], ['poll', 'Umfragen'], ['event', 'Ereignisse']], state.feedFilter, 'feed-filter')}
+      ${segmented([['all', 'Alle'], ['post', 'Beiträge'], ['poll', 'Umfragen']], state.feedFilter, 'feed-filter')}
       <div class="card compose-prompt" style="margin-bottom:12px">
         ${avatar(state.me, 36)}
-        <button class="fake-input" data-act="compose" data-v="${state.feedFilter === 'all' ? 'post' : state.feedFilter}">${state.feedFilter === 'poll' ? 'Neue Umfrage starten …' : state.feedFilter === 'event' ? 'Neues Ereignis planen …' : 'Was gibt\'s Neues im Haus?'}</button>
+        <button class="fake-input" data-act="compose" data-v="${state.feedFilter === 'all' ? 'post' : state.feedFilter}">${state.feedFilter === 'poll' ? 'Neue Umfrage starten …' : 'Was gibt\'s Neues im Haus?'}</button>
         <button class="mic-btn" data-act="compose" data-v="photo" aria-label="Foto oder Video posten">${I.photo}</button>
         <button class="mic-btn" data-act="compose" data-v="voice" aria-label="Sprachnachricht aufnehmen">${I.mic}</button>
       </div>
@@ -4499,7 +4488,7 @@ function composeSheet(type = 'post', existing = null, preset = {}) {
     title: p ? 'Bearbeiten' : 'Neu im Social Hub',
     onClose: () => recorder?.cleanup(),
     html: `<form id="f">
-      ${p ? '' : segmented([['post', '💬 Text'], ['voice', '🎤 Sprache'], ['poll', '📊 Umfrage'], ['event', '📅 Termin']], kind, 'noop')}
+      ${p ? '' : segmented([['post', '💬 Text'], ['voice', '🎤 Sprache'], ['poll', '📊 Umfrage']], kind, 'noop')}
       <div data-k="voice" ${kind === 'voice' ? '' : 'hidden'}>
         ${p ? '<p class="small muted">Die Aufnahme selbst kann nicht geändert werden – nur der Text dazu.</p>' : `
         <div class="recorder card">
@@ -4864,7 +4853,7 @@ function commentsSheet(id) {
     if (!p) return '<p class="muted">Beitrag wurde gelöscht.</p>';
     const cs = p.comments || [];
     // Oben immer der Original-Beitrag, auf den sich die Kommentare beziehen
-    const tag = p.type === 'poll' ? '<span class="type-tag poll">Umfrage</span>' : p.type === 'event' ? '<span class="type-tag event">Ereignis</span>' : p.type === 'voice' ? '<span class="type-tag voice">Sprachnachricht</span>' : '';
+    const tag = p.type === 'poll' ? '<span class="type-tag poll">Umfrage</span>' : p.type === 'event' ? '<span class="type-tag event">Termin</span>' : p.type === 'voice' ? '<span class="type-tag voice">Sprachnachricht</span>' : '';
     const body = p.type === 'poll' ? pollBody(p) : p.type === 'event' ? eventBody(p) : p.type === 'voice' ? voiceBody(p)
       : `${p.text ? longText(`p-${p.id}`, p.text) : ''}${mediaGrid(p)}`;
     const origin = `<div class="c-origin">
@@ -5403,13 +5392,18 @@ function championCard() {
 /* ═══════════════════════════════════════════════════════════════════════════
    Termine: gemeinsame und persönliche Termine (eigener Reiter)
    Eintrag: { title, date, time?, endTime?, location?, notes?, shared, by, members?, remind?, createdAt }
-   Ereignisse aus dem Social Hub bleiben im Social Hub und erscheinen hier nicht.
+   Frühere Ereignisse aus dem Social Hub (Feed-Typ „event“) erscheinen hier als gemeinsame Termine.
+   Gemeinsame Termine haben Zu- und Absagen (rsvp: { uid: 'yes' | 'maybe' | 'no' }).
    ═══════════════════════════════════════════════════════════════════════════ */
 const REMIND = [['', 'Keine Erinnerung'], ['15m', '15 Minuten vorher'], ['1h', '1 Stunde vorher'], ['1d', 'Am Vortag um 18 Uhr']];
 const apptVisible = (a) => a.shared || (a.members?.length ? a.members : [a.by]).includes(state.me);
 /** Alle sichtbaren Termine als einheitliche Einträge */
 function calItems() {
-  const appts = state.appointments.filter((a) => a.date && apptVisible(a)).map((a) => ({ kind: 'appt', id: a.id, a, title: a.title, date: a.date, time: a.time || '', endTime: a.endTime || '', location: a.location || '', shared: !!a.shared }));
+  const appts = state.appointments.filter((a) => a.date && apptVisible(a)).map((a) => ({ kind: 'appt', id: a.id, a, title: a.title, date: a.date, time: a.time || '', endTime: a.endTime || '', location: a.location || '', shared: !!a.shared, rsvp: a.shared ? a.rsvp || {} : null }));
+  for (const p of state.feed) {
+    const e = p.type === 'event' && p.event;
+    if (e?.date) appts.push({ kind: 'event', id: p.id, title: e.title, date: e.date, time: e.time || '', endTime: e.endTime || '', location: e.location || '', shared: true, rsvp: e.rsvp || {} });
+  }
   const f = state.apptFilter || 'all';
   return appts.filter((x) => f === 'all' || (f === 'shared' ? x.shared : !x.shared))
     .sort((a, b) => (a.date + (a.time || '00:00')).localeCompare(b.date + (b.time || '00:00')));
@@ -5418,9 +5412,11 @@ const apptTag = (x) => (x.shared ? '<span class="appt-tag sh">👥 Gemeinsam</sp
 const apptWhen = (x) => `${x.time ? `${x.time}${x.endTime ? `–${x.endTime}` : ''} Uhr` : 'Ganztägig'}${x.location ? ` · ${x.location}` : ''}`;
 function apptRow(x) {
   const d = parseISO(x.date);
-  return `<button class="list-item appt-item ${x.shared ? '' : 'mine'}" data-act="appt-open" data-id="${x.id}">
+  const yes = Object.keys(x.rsvp || {}).filter((k) => x.rsvp[k] === 'yes');
+  return `<button class="list-item appt-item ${x.shared ? '' : 'mine'}" data-act="${x.kind === 'event' ? 'appt-ev' : 'appt-open'}" data-id="${x.id}">
     <div class="date-block appt-date"><div class="m">${esc(fmt(x.date, { month: 'short' }).replace('.', ''))}</div><div class="d">${d.getDate()}</div></div>
     <div class="main"><div class="title">${esc(x.title)}</div><div class="sub">${esc(fmt(x.date, { weekday: 'short' }))} · ${esc(apptWhen(x))}</div>${apptTag(x)}</div>
+    ${yes.length ? `<span class="av-stack">${yes.slice(0, 3).map((id) => avatar(id, 22)).join('')}</span>` : ''}
     <span class="chev">${I.chev}</span></button>`;
 }
 /** Startseite: nächste Termine (gemeinsame + eigene), immer sichtbar */
@@ -5474,7 +5470,24 @@ function termineView() {
     ${past.length ? `<div class="group-label" style="margin-top:18px">Vergangen · ${past.length}</div><div class="list card tight appt-past">${showPart('appt-past', past, 3).map(apptRow).join('')}</div>${moreLess('appt-past', past.length, 3)}` : ''}`;
 }
 
-/** Termin anlegen oder bearbeiten (fremde gemeinsame Termine: nur ansehen) */
+/** Zu- und Absagen für einen gemeinsamen Termin */
+function apptRsvpHtml(a) {
+  const r = a.rsvp || {};
+  const btn = (v, label, emoji) => {
+    const list = Object.keys(r).filter((k) => r[k] === v);
+    return `<button type="button" class="${v} ${r[state.me] === v ? 'on' : ''}" data-act="appt-rsvp" data-id="${a.id}" data-v="${v}"><span>${emoji} ${label}</span>${list.length ? `<span class="av-stack">${list.slice(0, 4).map((id) => avatar(id, 20)).join('')}</span>` : '<span class="small muted">–</span>'}</button>`;
+  };
+  return `<div class="rsvp appt-rsvp">${btn('yes', 'Dabei', '✅')}${btn('maybe', 'Vielleicht', '🤔')}${btn('no', 'Nicht dabei', '❌')}</div>`;
+}
+function apptRsvp(id, v) {
+  haptic(10);
+  mutate('appointments', id, (a) => {
+    const r = { ...(a.rsvp || {}) };
+    if (r[state.me] === v) delete r[state.me]; else r[state.me] = v;
+    return { ...a, rsvp: r };
+  });
+}
+/** Termin anlegen oder bearbeiten (fremde gemeinsame Termine: ansehen und zu- oder absagen) */
 function apptSheet(id = null, preset = {}) {
   const a = id ? state.appointments.find((x) => x.id === id) : null;
   if (id && !a) return toast('Diesen Termin gibt es nicht mehr');
@@ -5487,16 +5500,19 @@ function apptSheet(id = null, preset = {}) {
         <p><b>${esc(fmtLong(a.date))}</b><br>${esc(apptWhen({ ...a, time: a.time || '', endTime: a.endTime || '' }))}</p>
         ${a.notes ? `<p class="small" style="white-space:pre-wrap">${esc(a.notes)}</p>` : ''}
         <p class="small muted">${a.shared ? '👥 Gemeinsamer Termin' : '🔒 Persönlicher Termin'} · eingetragen von ${esc(nameOf(a.by))}</p>
+        ${a.shared ? `<div id="ap-rsvp">${apptRsvpHtml(a)}</div>` : ''}
         <div class="sheet-actions"><button class="btn" data-ics>${I.cal}Zu meinem Kalender</button></div></div>`,
+      refresh: (api) => { const n = state.appointments.find((x) => x.id === a.id), el = $('#ap-rsvp', api.el); if (n && el) el.innerHTML = apptRsvpHtml(n); },
       onMount: (api) => { $('[data-ics]', api.el).onclick = () => apptIcs(a); },
     });
   }
   openSheet({
     title: a ? 'Termin bearbeiten' : '📅 Neuer Termin',
     html: `<form id="af2">
-      <div class="field"><label for="ap-t">Titel</label><input id="ap-t" maxlength="100" required placeholder="z. B. Hausversammlung, Zahnarzt, Handwerker" value="${esc(v.title)}"></div>
+      ${a?.shared ? `<div id="ap-rsvp" style="margin:-4px 0 14px">${apptRsvpHtml(a)}</div>` : ''}
+      <div class="field"><label for="ap-t">Titel</label><input id="ap-t" maxlength="100" required placeholder="z. B. Grillabend, Hausversammlung, Zahnarzt" value="${esc(v.title)}"></div>
       <div class="field"><span class="label">Für wen?</span>${segmented([['shared', '👥 Gemeinsam'], ['mine', '🔒 Persönlich']], v.shared ? 'shared' : 'mine', 'noop')}
-        <p class="small muted ap-hint" style="margin:6px 4px 0">${v.shared ? 'Alle im Haus sehen den Termin und bekommen Bescheid.' : 'Nur du siehst diesen Termin.'}</p></div>
+        <p class="small muted ap-hint" style="margin:6px 4px 0">${v.shared ? 'Alle im Haus sehen den Termin, bekommen Bescheid und können zu- oder absagen.' : 'Nur du siehst diesen Termin.'}</p></div>
       <div class="field"><label for="ap-d">Datum</label><input id="ap-d" type="date" required value="${esc(v.date)}"></div>
       ${toggle('ap-all', 'Ganztägig', !v.time)}
       <div class="grid-2" id="ap-times" ${v.time ? '' : 'hidden'}>
@@ -5508,6 +5524,7 @@ function apptSheet(id = null, preset = {}) {
       <div class="field"><label for="ap-r">Erinnerung</label><select id="ap-r">${REMIND.map(([k, l]) => `<option value="${k}" ${(v.remind || '') === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
       <div class="sheet-actions">${a ? `<button type="button" class="btn danger-soft" id="ap-del">${I.trash}Löschen</button><button type="button" class="btn" id="ap-ics">${I.cal}Kalender</button>` : ''}<button class="btn primary" type="submit">Speichern</button></div>
     </form>`,
+    refresh: (api) => { const n = a && state.appointments.find((x) => x.id === a.id), el = $('#ap-rsvp', api.el); if (n && el) el.innerHTML = apptRsvpHtml(n); },
     onMount: (api) => {
       const f = $('#af2', api.el);
       let shared = !!v.shared;
@@ -5515,7 +5532,7 @@ function apptSheet(id = null, preset = {}) {
         const b = e.target.closest('.seg [data-v]');
         if (!b) return;
         shared = b.dataset.v === 'shared';
-        $('.ap-hint', f).textContent = shared ? 'Alle im Haus sehen den Termin und bekommen Bescheid.' : 'Nur du siehst diesen Termin.';
+        $('.ap-hint', f).textContent = shared ? 'Alle im Haus sehen den Termin, bekommen Bescheid und können zu- oder absagen.' : 'Nur du siehst diesen Termin.';
       });
       $('#ap-all', f).onchange = (e) => { $('#ap-times', f).hidden = e.target.checked; if (!e.target.checked && !$('#ap-s', f).value) $('#ap-s', f).value = '18:00'; };
       f.onsubmit = (e) => {
@@ -5527,7 +5544,7 @@ function apptSheet(id = null, preset = {}) {
         const data = { title, date, time, endTime, location: $('#ap-l', f).value.trim(), notes: $('#ap-n', f).value.trim(), shared, remind: $('#ap-r', f).value, reminded: false, members: shared ? [] : [state.me] };
         if (a) mutate('appointments', a.id, (x) => ({ ...x, ...data, editedAt: Date.now() }));
         else {
-          addDoc('appointments', { ...data, by: state.me, createdAt: Date.now() });
+          addDoc('appointments', { ...data, by: state.me, createdAt: Date.now(), ...(shared ? { rsvp: { [state.me]: 'yes' } } : {}) });
           if (shared) emit('appointment', { title: `📅 Neuer Termin: ${title}`, body: `${fmtDay(date)}${time ? `, ${time} Uhr` : ''}${data.location ? ` · ${data.location}` : ''}`, tab: 'termine', tag: `appt-${date}-${title}` });
         }
         toast(a ? 'Termin gespeichert' : `📅 ${title} eingetragen`);
@@ -5572,7 +5589,7 @@ function aboutSheet() {
       ${sec('✅', 'Aufgaben fair verteilen', 'Aufgaben anlegen, jemandem zuteilen, wiederholen lassen und abhaken. So bleibt nichts liegen und niemand macht alles allein.', ['Wiederkehrende Aufgaben, auch reihum', 'Fälligkeiten und Erinnerungen', 'Private Aufgaben direkt aus dem Chat'])}
       ${sec('🗑️', 'Nie wieder die Mülltonne vergessen', 'Die App weiß, wann welche Tonne abgeholt wird und wer dran ist, und erinnert rechtzeitig per Mitteilung.', ['Abholtermine, Reihenfolge und Abfallkalender der Stadt', 'Erinnerung am Vorabend oder am Abholtag', 'Reiter „Erledigt“ mit allen rausgestellten Tonnen'])}
       ${sec('🛒', 'Alltag leichter machen', 'Die kleinen Dinge im Haus einfach regeln.', ['Gemeinsame Einkaufsliste fürs Haus und private Einkaufslisten', '📦 Pakete im Haus: wer ein Paket angenommen hat und für wen', '🔁 Verleih-Liste mit Erinnerung ans Zurückgeben', '🏝️ Abwesenheit: im Urlaub übernehmen automatisch die anderen'])}
-      ${sec('💬', 'Social Hub für alle', 'Neuigkeiten teilen, Fotos, Videos und GIFs posten, Umfragen starten und Ereignisse planen, vom Grillabend bis zur Hausversammlung.', ['Kommentare mit Antworten, Likes, Reaktionen, Stickern und GIFs', 'Umfragen und Ereignisse mit Kalender-Export', 'Mit @Name oder @everyone jemanden markieren'])}
+      ${sec('💬', 'Social Hub für alle', 'Neuigkeiten teilen, Fotos, Videos und GIFs posten und Umfragen starten.', ['Kommentare mit Antworten, Likes, Reaktionen, Stickern und GIFs', 'Umfragen für alle im Haus', 'Mit @Name oder @everyone jemanden markieren'])}
       ${sec('🔒', 'Private Chats', 'Mit einzelnen Mitbewohner:innen direkt schreiben, Sprachnachrichten, Fotos, Videos, eigene Sticker und GIFs senden. Über den Plus-Knopf auch Aufgaben, private Einkaufslisten und Paket-Hinweise.')}
       ${sec('🎉', 'Gute Stimmung', 'Kleine Extras, die das Miteinander schöner machen.', ['🎂 Geburtstage mit Countdown, Erinnerung und Konfetti', '🏆 Wochen-Champion und 📊 Wochenrückblick', '👋 Anstupsen'])}
       ${sec('🔔', 'Immer informiert', 'Push-Mitteilungen zu allem, was im Haus passiert, auch wenn die App geschlossen ist. Jede:r stellt selbst ein, was ankommen soll.')}
@@ -6439,6 +6456,8 @@ const ACTIONS = {
   poke: (d) => poke(d.id),
   'appt-new': () => apptSheet(),
   'appt-open': (d) => apptSheet(d.id),
+  'appt-ev': (d) => commentsSheet(d.id),
+  'appt-rsvp': (d) => apptRsvp(d.id, d.v),
   'appt-day': (d) => apptDaySheet(d.v),
   'appt-filter': (d) => { state.apptFilter = d.v; renderNow(false); },
   'appt-move': (d) => { const cm = parseISO((state.apptMonth || today().slice(0, 7)) + '-01'); cm.setMonth(cm.getMonth() + +d.v); state.apptMonth = iso(cm).slice(0, 7); renderNow(false); },
@@ -6500,14 +6519,14 @@ const ACTIONS = {
       html: `<div id="cd">${body()}</div>
         <div class="menu-list" style="margin-top:12px">
           <button data-day-act="bin">${I.trash}<span>Tonne ab diesem Tag anlegen<span class="desc">z. B. Restmüll alle 2 Wochen ab ${esc(fmt(d.v, { day: 'numeric', month: 'long' }))}</span></span></button>
-          <button data-day-act="event">${I.cal}<span>Ereignis an diesem Tag<span class="desc">Grillabend, Handwerker, Geburtstag …</span></span></button>
+          <button data-day-act="appt">${I.cal}<span>Termin an diesem Tag<span class="desc">Grillabend, Handwerker, Geburtstag …</span></span></button>
         </div>`,
       refresh: (api) => { $('#cd', api.el).innerHTML = body(); },
       onMount: (api) => api.body.addEventListener('click', (e) => {
         const b = e.target.closest('[data-day-act]');
         if (!b) return;
         api.close();
-        setTimeout(() => (b.dataset.dayAct === 'bin' ? binSheet(null, { start: d.v }) : composeSheet('event', null, { date: d.v })), 150);
+        setTimeout(() => (b.dataset.dayAct === 'bin' ? binSheet(null, { start: d.v }) : apptSheet(null, { date: d.v })), 150);
       }),
     });
   },
@@ -6743,7 +6762,7 @@ function showWelcome() {
   $('#view').innerHTML = `<div class="welcome"><div class="card center">
     ${LOGO}
     <h1>Vermietertagebuch</h1>
-    <p class="muted" style="margin:0 0 22px">Aufgaben, Müllabfuhr, Social Hub, Umfragen & Ereignisse – für eure ganze Hausgemeinschaft.</p>
+    <p class="muted" style="margin:0 0 22px">Aufgaben, Müllabfuhr, Social Hub, Umfragen und Termine für eure ganze Hausgemeinschaft.</p>
     <form id="new" style="text-align:left">
       <div class="field"><label for="w-name">Wie heißt euer Haus?</label><input id="w-name" maxlength="40" placeholder="z. B. Villa Kunterbunt" required></div>
       <button class="btn primary block">${I.sparkle}Neues Haus anlegen</button>
