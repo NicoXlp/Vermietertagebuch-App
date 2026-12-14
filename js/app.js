@@ -6423,7 +6423,9 @@ function notifySheet() {
       <form id="nf">
         ${toggle('n-on', '🔔 Mitteilungen auf diesem Gerät', pr.enabled || !LS.get('notify'))}
         <div class="label" style="margin:16px 4px 8px">Neuigkeiten aus dem Haus</div>
-        ${EVENT_TYPES.map(([k, l]) => toggle(`n-ev-${k}`, l, pr.events?.[k] !== false)).join('')}
+        ${EVENT_TYPES.slice(0, 2).map(([k, l]) => toggle(`n-ev-${k}`, l, pr.events?.[k] !== false)).join('')}
+        <div id="n-ev-more" hidden>${EVENT_TYPES.slice(2).map(([k, l]) => toggle(`n-ev-${k}`, l, pr.events?.[k] !== false)).join('')}</div>
+        <div class="more-less"><button type="button" class="btn sm" id="n-ev-btn">Mehr anzeigen (${EVENT_TYPES.length - 2})</button></div>
         <p class="small muted" style="margin:0 4px 6px">Kommen nach etwa 5–15 Minuten an. Für eigene Aktionen bekommst du keine Mitteilung.</p>
         <div class="label" style="margin:18px 4px 8px">Müll-Erinnerungen</div>
         ${toggle('n-trash', '🗑️ An die Tonnen erinnern', pr.trash !== false)}
@@ -6455,6 +6457,13 @@ function notifySheet() {
         val[seg.parentElement.id === 'n-when' ? 'when' : 'mode'] = b.dataset.v;
       });
       $('#n-follow', f).onchange = (e) => { $('#n-fh-wrap', f).hidden = !e.target.checked; };
+      $('#n-ev-btn', f).onclick = (e) => {
+        const box = $('#n-ev-more', f), open = box.hidden;
+        box.hidden = !open;
+        e.currentTarget.classList.toggle('ghost', open);
+        e.currentTarget.textContent = open ? 'Weniger anzeigen' : `Mehr anzeigen (${EVENT_TYPES.length - 2})`;
+        if (!open) e.currentTarget.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      };
       pushDiagnose().then((h) => { const d = $('#n-diag', f); if (d) d.innerHTML = h; });
       $('#n-devs', f)?.addEventListener('toggle', (e) => { if (e.target.open) deviceOverview().then((h) => { const d = $('#n-devs-list', f); if (d) d.innerHTML = h; }); });
       $('#n-test', f).onclick = async () => {
