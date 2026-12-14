@@ -5798,6 +5798,19 @@ function wxSkyHead(d, loc, big = false) {
     </div>
     <div class="wx-strip ${big ? 'big' : ''}">${strip}</div>`;
 }
+/** Wenn es nichts zu tun gibt: ein ruhiger Gruß passend zu Tageszeit und Wetter (mit Ausblick auf den Morgen) */
+function wxCalm(d, now = Date.now()) {
+  const H = new Date(now).getHours(), cur = d.current || {};
+  const cond = wxCode(cur.weather_code, cur.is_day !== 0)[1];
+  const t = Math.round(cur.temperature_2m);
+  const morning = wxHours(d, now, 24).find((x) => hourOf(x.t) === 7 && x.t > now);
+  const outlook = morning ? ` ${H < 5 ? 'Heute früh' : 'Morgen früh'} ${Math.round(morning.temp)}° und ${wxCode(morning.code, true)[1].toLowerCase()}.` : '';
+  const ok = 'Nichts zu streuen, kein Schirm nötig.';
+  if (H >= 22 || H < 5) return ['🌙', 'Ruhige Nacht', `Draußen ${t}°, ${cond.toLowerCase()}. ${ok}${outlook} Schlaft gut!`, 'night'];
+  if (H >= 17) return ['🌆', 'Entspannter Abend', `Draußen ${t}°, ${cond.toLowerCase()}. ${ok}${outlook} Schönen Abend euch!`, 'eve'];
+  if (H < 11) return ['☕', 'Entspannter Morgen', `Draußen ${t}°, ${cond.toLowerCase()}. ${ok} Guten Start in den Tag!`, 'day'];
+  return ['😊', 'Alles entspannt', `Draußen ${t}°, ${cond.toLowerCase()}. ${ok} Schönen Tag euch!`, 'day'];
+}
 function weatherCard() {
   const loc = wxLoc();
   if (!loc) {
@@ -5826,7 +5839,7 @@ function weatherSheet() {
     const hints = wxHints(d);
     const dl = d.daily || {}, days = (dl.time || []).map((t, i) => ({ t, code: dl.weather_code[i], max: dl.temperature_2m_max[i], min: dl.temperature_2m_min[i], pp: dl.precipitation_probability_max?.[i] })).filter((x) => x.t >= today());
     return `<div class="wx-card wx-sheet-sky ${wxSkyCls(d.current.weather_code, d.current.is_day !== 0)}">${wxSkyHead(d, loc, true)}</div>
-      <div class="wx-hints sheet">${hints.length ? hints.map(([e, t, b, k]) => `<div class="wx-hint ${k}"><span>${e}</span><div><b>${esc(t)}</b><br>${esc(b)}</div></div>`).join('') : '<div class="wx-hint good"><span>😊</span><div><b>Keine besonderen Hinweise</b><br>Einen schönen Tag euch!</div></div>'}</div>
+      <div class="wx-hints sheet">${hints.length ? hints.map(([e, t, b, k]) => `<div class="wx-hint ${k}"><span>${e}</span><div><b>${esc(t)}</b><br>${esc(b)}</div></div>`).join('') : (([e, t, b, k]) => `<div class="wx-hint calm ${k}"><span>${e}</span><div><b>${esc(t)}</b><br>${esc(b)}</div></div>`)(wxCalm(d))}</div>
       <h3 class="wx-h">Die nächsten Tage</h3>
       <div class="list card tight">${days.map((x) => `<div class="list-item wx-day"><span class="wx-ico">${wxCode(x.code)[0]}</span><div class="main"><div class="title">${x.t === today() ? 'Heute' : esc(fmtDay(x.t))}</div><div class="sub">${wxCode(x.code)[1]}${x.pp >= 20 ? ` · 💧 ${x.pp}%` : ''}</div></div><b>${Math.round(x.max)}° <span class="muted">${Math.round(x.min)}°</span></b></div>`).join('')}</div>
       <details class="wx-change"><summary>Ort ändern</summary>${where}</details>
