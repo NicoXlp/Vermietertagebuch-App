@@ -5703,28 +5703,25 @@ function wxHints(d, now = Date.now()) {
   const cur = d.current || {}, tNow = cur.temperature_2m ?? hrs[0].temp, codeNow = cur.weather_code ?? hrs[0].code;
   const past12 = wxRange(d, now - 12 * 3600e3, now - 1);
   const next18 = hrs.slice(0, 18), day = hrs.filter((x) => x.t < now + 14 * 3600e3 && hourOf(x.t) >= 6 && hourOf(x.t) <= 22);
-  const evening = H >= 17, night = H >= 20 || H < 6;
+  const evening = H >= 17;
   // ❄️ Schnee: fällt gerade, liegt noch (in den letzten 12 h gefallen und kalt) oder kommt bald
   const snowNow = WX_SNOW.includes(codeNow);
   const fell = sum(past12.map((x) => x.snow)), lying = snowNow || (fell >= 0.5 && tNow <= 2);
   const soon = next18.filter((x) => x.snow > 0), soonCm = sum(soon.map((x) => x.snow));
   if (lying) {
     const cm = Math.round(fell);
-    hints.push(['❄️', 'Schnee schieben', night
-      ? `${snowNow ? 'Es schneit.' : `Es liegt Schnee${cm >= 1 ? ` (ca. ${cm} cm)` : ''}.`} Morgen früh bitte vor 7 Uhr die Einfahrt und den Gehweg freischieben und streuen.`
-      : snowNow ? 'Es schneit gerade. Sobald es nachlässt, bitte Einfahrt und Gehweg freischieben und danach streuen.'
-        : `Es liegt Schnee${cm >= 1 ? ` (ca. ${cm} cm)` : ''}. Bitte Einfahrt und Gehweg freischieben und streuen.`, 'warn']);
+    hints.push(['❄️', 'Schnee schieben', `${snowNow ? 'Es schneit.' : `Es liegt Schnee${cm >= 1 ? ` (ca. ${cm} cm)` : ''}.`} Einfahrt und Gehweg müssen freigeschoben und gestreut werden.`, 'warn']);
   } else if (soonCm >= 0.2) {
-    hints.push(['🌨️', 'Schnee im Anmarsch', `Ab ca. ${hourOf(soon[0].t)} Uhr soll es schneien${soonCm >= 1 ? ` (bis ${Math.round(soonCm)} cm)` : ''}. ${evening ? 'Morgen früh' : 'Danach'} Einfahrt und Gehweg freischieben, am besten den Schneeschieber schon bereitstellen.`, 'info']);
+    hints.push(['🌨️', 'Schnee im Anmarsch', `Es soll schneien${soonCm >= 1 ? ` (bis ${Math.round(soonCm)} cm)` : ''}. Einfahrt und Gehweg müssen dann freigeschoben werden, am besten den Schneeschieber schon bereitstellen.`, 'info']);
   }
   // 🧊 Eis: gefrierender Regen, oder es war nass und jetzt friert es
   const wetBefore = past12.some((x) => x.pr > 0.1 && !x.snow && x.temp > 0) || (fell > 0 && past12.some((x) => x.temp > 1));
   const iceNow = WX_FREEZE.includes(codeNow) || (tNow <= 0 && wetBefore);
   const slick = next18.filter((x) => x.temp <= 1 && (x.pr > 0 || WX_FREEZE.includes(x.code)) && !x.snow);
   const frost = next18.filter((x) => x.temp <= 0);
-  if (iceNow) hints.push(['🧊', 'Eis an der Haustür', 'Den Weg zur Haustür und die Stufen von Eis befreien und streuen, damit niemand ausrutscht.', 'warn']);
-  else if (slick.length) hints.push(['🧂', 'Glättegefahr', `${evening ? 'Am besten heute Abend schon' : 'Bitte'} Gehweg, Einfahrt und den Weg zur Haustür streuen, ab ca. ${hourOf(slick[0].t)} Uhr kann es glatt werden.`, 'warn']);
-  else if (frost.length && !lying) hints.push(['🥶', 'Frost', `Bis ${Math.round(Math.min(...frost.map((x) => x.temp)))} °C. ${evening ? 'Morgen früh' : 'Morgens'} kurz prüfen, ob der Weg zur Haustür vereist ist, und das Eis bei Bedarf entfernen.`, 'info']);
+  if (iceNow) hints.push(['🧊', 'Eis an der Haustür', 'Der Weg zur Haustür und die Stufen müssen von Eis befreit und gestreut werden, damit niemand ausrutscht.', 'warn']);
+  else if (slick.length) hints.push(['🧂', 'Glättegefahr', 'Es kann glatt werden. Gehweg, Einfahrt und der Weg zur Haustür müssen gestreut werden.', 'warn']);
+  else if (frost.length && !lying) hints.push(['🥶', 'Frost', `Bis ${Math.round(Math.min(...frost.map((x) => x.temp)))} °C. Kurz prüfen, ob der Weg zur Haustür vereist ist, und das Eis bei Bedarf entfernen.`, 'info']);
   const thunder = next18.slice(0, 6).find((x) => x.code >= 95);
   if (codeNow >= 95 || thunder) hints.push(['⛈️', 'Gewitter', codeNow >= 95 ? 'Gerade gewittert es: Fenster zu und lieber drinnen bleiben.' : `Ab ca. ${hourOf(thunder.t)} Uhr können Gewitter kommen. Fenster schließen und Sachen draußen reinholen.`, 'warn']);
   const gust = Math.max(...next18.map((x) => x.gust));
