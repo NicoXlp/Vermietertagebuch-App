@@ -139,7 +139,7 @@ async function dailyJobs(house) {
         const snow = idx.some((i) => h.snowfall[i] > 0);
         const slick = idx.some((i) => h.temperature_2m[i] <= 1 && (h.precipitation[i] > 0 || [56, 57, 66, 67].includes(h.weather_code[i])));
         const gust = Math.max(0, ...idx.map((i) => h.wind_gusts_10m[i] || 0));
-        if (snow || slick) ev(`wx-ice-${date}`, { pref: 'weather', title: snow ? '❄️ Heute Nacht soll es schneien' : '🧂 Heute Nacht wird es glatt', body: snow ? 'Denkt morgen früh ans Räumen und Streuen von Gehweg und Einfahrt.' : 'Am besten Gehweg und Einfahrt heute Abend schon streuen.', to: null });
+        if (snow || slick) ev(`wx-ice-${date}`, { pref: 'weather', title: snow ? '❄️ Heute Nacht soll es schneien' : '🧂 Heute Nacht wird es glatt', body: snow ? 'Morgen früh bitte Einfahrt und Gehweg freischieben und den Weg zur Haustür von Eis befreien und streuen.' : 'Am besten heute Abend schon Gehweg, Einfahrt und den Weg zur Haustür streuen.', to: null });
         if (gust >= 60) ev(`wx-storm-${date}`, { pref: 'weather', title: '🌬️ Sturm angesagt', body: `Böen bis ${Math.round(gust)} km/h: Mülltonnen und Sachen draußen sichern.`, to: null });
       } catch (e) { console.error('Wetter nicht erreichbar', e.message); }
     }

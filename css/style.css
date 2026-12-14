@@ -2501,31 +2501,101 @@ html.pal-silvester[data-theme="dark"] .backdrop::before { opacity: .3; }
 .defect-photo-btn { margin-top: 4px; }
 
 /* Wetter */
-.wx-card, .wx-setup { display: block; width: 100%; text-align: left; margin-bottom: 14px; }
-.wx-setup { display: flex; gap: 12px; align-items: flex-start; }
+.wx-setup { width: 100%; text-align: left; margin-bottom: 14px; display: flex; gap: 12px; align-items: flex-start; }
 .wx-setup-btns { display: flex; gap: 8px; margin-top: 10px; }
-.wx-top { display: flex; align-items: center; gap: 12px; }
-.wx-top .main { flex: 1; min-width: 0; }
 .wx-ico { font-size: 22px; line-height: 1; }
-.wx-ico.big { font-size: 38px; }
-.wx-ico.huge { font-size: 56px; }
-.wx-temp { font-size: 28px; font-weight: 800; letter-spacing: -.02em; line-height: 1.1; }
-.wx-temp.big { font-size: 40px; }
-.wx-place { align-self: flex-start; white-space: nowrap; max-width: 40%; overflow: hidden; text-overflow: ellipsis; }
 .wx-hints { display: grid; gap: 8px; margin-top: 12px; }
 .wx-hints.sheet { margin: 14px 0 6px; }
 .wx-hint { display: flex; gap: 10px; align-items: flex-start; padding: 9px 12px; border-radius: 14px; font-size: 13.5px; line-height: 1.35;
-  background: color-mix(in srgb, var(--accent) 11%, transparent); }
+  background: color-mix(in srgb, var(--accent) 11%, transparent); text-align: left; }
 .wx-hint > span { font-size: 18px; line-height: 1.2; }
 .wx-hint.warn { background: color-mix(in srgb, var(--warning) 20%, transparent); }
 .wx-hint.good { background: color-mix(in srgb, var(--success) 15%, transparent); }
-.wx-now { display: flex; gap: 16px; align-items: center; }
 .wx-h { font-size: 15px; margin: 18px 0 8px; }
-.wx-hours { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 6px; scrollbar-width: none; }
-.wx-hours > div { flex: none; min-width: 54px; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 4px; border-radius: 14px; background: color-mix(in srgb, var(--text) 6%, transparent); }
 .wx-pp { color: var(--accent); min-height: 1em; font-size: 11px; }
 .wx-day .wx-ico { width: 32px; text-align: center; }
 .wx-search { display: flex; gap: 8px; }
 .wx-search input { flex: 1; min-width: 0; }
 .wx-change { margin-top: 16px; }
 .wx-change summary { cursor: pointer; font-weight: 650; color: var(--accent); }
+
+/* Wetter-Kachel: Himmel wie in einer Wetter-App */
+.wx-card { position: relative; display: block; width: 100%; margin: 0 0 14px; padding: 16px 18px 14px; border: 0; border-radius: var(--r-lg, 22px);
+  overflow: hidden; isolation: isolate; color: #fff; text-align: left; font: inherit; cursor: pointer;
+  background: var(--sky); box-shadow: 0 10px 28px -12px rgba(10, 30, 60, .55), inset 0 0 0 .5px rgba(255, 255, 255, .25);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, .18); -webkit-tap-highlight-color: transparent; transition: transform .2s; }
+.wx-card:active { transform: scale(.985); }
+.wx-sheet-sky { cursor: default; margin-bottom: 6px; }
+.wx-sheet-sky:active { transform: none; }
+.sky-clear.day   { --sky: linear-gradient(180deg, #2a7fd9 0%, #4d9be6 45%, #7dbcf0 100%); }
+.sky-clear.night { --sky: linear-gradient(180deg, #070f26 0%, #15224a 55%, #2a3a6b 100%); }
+.sky-partly.day  { --sky: linear-gradient(180deg, #3b7fc0 0%, #6a9ccc 55%, #9dbcdb 100%); }
+.sky-partly.night{ --sky: linear-gradient(180deg, #0f1733 0%, #232f54 60%, #3a4669 100%); }
+.sky-cloudy.day  { --sky: linear-gradient(180deg, #5f7488 0%, #7f92a3 55%, #a5b3bf 100%); }
+.sky-cloudy.night{ --sky: linear-gradient(180deg, #1c232f 0%, #2d3644 60%, #434d5c 100%); }
+.sky-fog.day     { --sky: linear-gradient(180deg, #8a949d 0%, #a7afb6 55%, #c3c9ce 100%); }
+.sky-fog.night   { --sky: linear-gradient(180deg, #2a2f36 0%, #3b4048 60%, #50565e 100%); }
+.sky-rain.day    { --sky: linear-gradient(180deg, #45546a 0%, #5f6f84 55%, #7f8da0 100%); }
+.sky-rain.night  { --sky: linear-gradient(180deg, #121925 0%, #1f2939 60%, #313c4e 100%); }
+.sky-snow.day    { --sky: linear-gradient(180deg, #7c91a8 0%, #9fb1c4 55%, #c4d1de 100%); }
+.sky-snow.night  { --sky: linear-gradient(180deg, #1e2738 0%, #33405a 60%, #4c5a73 100%); }
+.sky-storm.day   { --sky: linear-gradient(180deg, #2a303d 0%, #3e4554 55%, #5a6272 100%); }
+.sky-storm.night { --sky: linear-gradient(180deg, #0c0f16 0%, #1a1e28 60%, #2a2f3b 100%); }
+
+.sky-fx { position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
+.sky-fx i, .sky-fx span { position: absolute; display: block; }
+.fx-sun { top: -70px; right: -60px; width: 220px; height: 220px; border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 249, 220, 1) 0 9%, rgba(255, 236, 160, .75) 14%, rgba(255, 220, 120, .28) 32%, transparent 62%);
+  animation: fx-glow 6s ease-in-out infinite alternate; }
+.sky-partly .fx-sun { opacity: .85; }
+@keyframes fx-glow { from { transform: scale(1); opacity: .9; } to { transform: scale(1.08); opacity: 1; } }
+.fx-moon { top: 16px; right: 26px; width: 30px; height: 30px; border-radius: 50%; background: radial-gradient(circle at 38% 38%, #fffdf2, #e9e4cf 70%);
+  box-shadow: 0 0 18px 4px rgba(255, 250, 225, .35), 0 0 60px 18px rgba(200, 210, 255, .12); }
+.fx-stars { inset: 0; }
+.fx-stars i { width: var(--s); height: var(--s); border-radius: 50%; background: #fff; box-shadow: 0 0 4px rgba(255, 255, 255, .8); animation: fx-twinkle 4s ease-in-out infinite; }
+@keyframes fx-twinkle { 0%, 100% { opacity: .25; } 50% { opacity: 1; } }
+.fx-cloud { left: 0; width: var(--w); height: calc(var(--w) * .34); opacity: var(--o); border-radius: 999px; background: rgba(255, 255, 255, .9); filter: blur(9px);
+  animation: fx-drift linear infinite; }
+.fx-cloud::before, .fx-cloud::after { content: ""; position: absolute; border-radius: 50%; background: inherit; }
+.fx-cloud::before { width: 52%; height: 150%; left: 14%; top: -62%; }
+.fx-cloud::after { width: 38%; height: 120%; right: 14%; top: -40%; }
+.sky-rain .fx-cloud, .sky-storm .fx-cloud { background: rgba(170, 182, 198, .95); }
+.night .fx-cloud { background: rgba(140, 152, 172, .8); }
+.sky-storm.night .fx-cloud, .sky-rain.night .fx-cloud { background: rgba(90, 100, 118, .9); }
+@keyframes fx-drift { from { transform: translateX(-110%); } to { transform: translateX(calc(100vw + 20%)); } }
+.fx-fog { left: -20%; right: -20%; height: 46%; top: 30%; border-radius: 50%; background: rgba(255, 255, 255, .32); filter: blur(18px); animation: fx-fog 18s ease-in-out infinite alternate; }
+.fx-fog.b { top: 62%; animation-duration: 24s; animation-direction: alternate-reverse; opacity: .8; }
+@keyframes fx-fog { from { transform: translateX(-8%); } to { transform: translateX(8%); } }
+.fx-rain, .fx-snow { inset: 0; }
+.fx-rain i { top: 0; width: 1.4px; height: var(--l); border-radius: 1px; background: linear-gradient(to bottom, rgba(255, 255, 255, 0), rgba(220, 235, 255, .95));
+  transform: translateY(-40px) rotate(12deg); animation: fx-rain linear infinite; }
+@keyframes fx-rain { from { transform: translate(0, -40px) rotate(12deg); } to { transform: translate(-60px, 300px) rotate(12deg); } }
+.fx-snow i { top: 0; width: var(--s); height: var(--s); border-radius: 50%; background: #fff; box-shadow: 0 0 3px rgba(255, 255, 255, .7); animation: fx-snow linear infinite; }
+@keyframes fx-snow {
+  0% { transform: translate(0, -12px); } 25% { transform: translate(calc(var(--x) * .6), 70px); }
+  50% { transform: translate(calc(var(--x) * -.4), 145px); } 75% { transform: translate(var(--x), 220px); } 100% { transform: translate(0, 300px); } }
+.fx-flash { inset: 0; background: #fff; opacity: 0; animation: fx-flash 9s infinite; }
+@keyframes fx-flash { 0%, 89%, 92%, 95%, 100% { opacity: 0; } 90% { opacity: .55; } 93% { opacity: .3; } }
+
+.wx-head { display: flex; justify-content: space-between; gap: 12px; }
+.wx-hl-r { text-align: right; align-self: flex-end; padding-bottom: 8px; min-width: 0; }
+.wx-loc { font-size: 15px; font-weight: 650; display: flex; align-items: center; gap: 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wx-big { font-size: 56px; font-weight: 250; line-height: 1; letter-spacing: -.03em; margin-top: 2px; }
+.wx-cond { font-size: 14.5px; font-weight: 600; }
+.wx-hlt { font-size: 13.5px; font-weight: 550; opacity: .92; margin-top: 2px; white-space: nowrap; }
+.wx-strip { display: flex; justify-content: space-between; margin-top: 12px; padding-top: 10px; border-top: .5px solid rgba(255, 255, 255, .32); }
+.wx-strip > div { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 38px; font-size: 13px; font-weight: 600; }
+.wx-strip > div > span:first-child { opacity: .9; }
+.wx-si { font-size: 20px; line-height: 1.1; text-shadow: none; }
+.wx-spp { font-size: 10.5px; font-weight: 700; color: #a8dcff; margin-top: -4px; }
+.wx-strip.big { overflow-x: auto; justify-content: flex-start; gap: 10px; scrollbar-width: none; }
+.wx-strip.big::-webkit-scrollbar { display: none; }
+.wx-sky .wx-hints { margin-top: 12px; gap: 7px; }
+.wx-sky .wx-hint { background: rgba(255, 255, 255, .17); box-shadow: inset 0 0 0 .5px rgba(255, 255, 255, .22); color: #fff; }
+.wx-sky .wx-hint.warn { background: rgba(255, 190, 90, .28); }
+.wx-sky .wx-hint.good { background: rgba(120, 230, 170, .22); }
+.wx-more { font-size: 12.5px; font-weight: 600; opacity: .85; padding-left: 4px; }
+.wx-sheet-sky .wx-big { font-size: 68px; }
+@media (prefers-reduced-motion: reduce) { .sky-fx i, .sky-fx span i { animation: none !important; } }
+.sky-snow .fx-cloud, .sky-fog .fx-cloud { opacity: calc(var(--o) * .55); }
+.wx-card .wx-head { text-shadow: 0 1px 3px rgba(0, 0, 0, .22); }

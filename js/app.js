@@ -5654,11 +5654,11 @@ async function wxLoad(force = false) {
   if (!loc || wxBusy) return;
   const c = LS.get('wx.data');
   const key = `${(+loc.lat).toFixed(2)},${(+loc.lon).toFixed(2)}`;
-  if (!force && c?.key === key && Date.now() - c.t < 30 * 60e3) return;
+  if (!force && c?.key === key && Date.now() - c.t < 10 * 60e3) return; // höchstens 10 Minuten alt, damit immer das echte Wetter zu sehen ist
   if (!navigator.onLine) return;
   wxBusy = true;
   try {
-    const q = new URLSearchParams({ latitude: loc.lat, longitude: loc.lon, timezone: 'Europe/Berlin', forecast_days: '3',
+    const q = new URLSearchParams({ latitude: loc.lat, longitude: loc.lon, timezone: 'Europe/Berlin', forecast_days: '3', past_days: '1',
       current: 'temperature_2m,apparent_temperature,weather_code,is_day,wind_speed_10m',
       hourly: 'temperature_2m,precipitation_probability,precipitation,snowfall,weather_code,wind_gusts_10m,is_day',
       daily: 'weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,wind_gusts_10m_max,uv_index_max' });
@@ -5681,19 +5681,52 @@ function wxHours(d, from = Date.now(), n = 24) {
   return out;
 }
 const hourOf = (t) => new Date(t).getHours();
-/** Freundliche Hinweise aus der Vorhersage (das Wichtigste zuerst) */
+/** Stunden zwischen zwei Zeitpunkten (auch zurückliegende, dank past_days) */
+function wxRange(d, from, to) {
+  const h = d?.hourly;
+  if (!h?.time) return [];
+  const out = [];
+  for (let i = 0; i < h.time.length; i++) {
+    const t = +new Date(h.time[i]);
+    if (t + 3600e3 <= from || t > to) continue;
+    out.push({ t, temp: h.temperature_2m[i], pp: h.precipitation_probability?.[i] ?? 0, pr: h.precipitation?.[i] ?? 0, snow: h.snowfall?.[i] ?? 0, code: h.weather_code[i], gust: h.wind_gusts_10m?.[i] ?? 0, day: h.is_day?.[i] !== 0 });
+  }
+  return out;
+}
+const WX_SNOW = [71, 73, 75, 77, 85, 86], WX_FREEZE = [56, 57, 66, 67];
+const sum = (a) => a.reduce((x, y) => x + y, 0);
+/** Freundliche Hinweise aus dem aktuellen Wetter, den letzten 12 Stunden und der Vorhersage (das Wichtigste zuerst) */
 function wxHints(d, now = Date.now()) {
   const hrs = wxHours(d, now, 24), hints = [];
   if (!hrs.length) return hints;
   const H = new Date(now).getHours();
+  const cur = d.current || {}, tNow = cur.temperature_2m ?? hrs[0].temp, codeNow = cur.weather_code ?? hrs[0].code;
+  const past12 = wxRange(d, now - 12 * 3600e3, now - 1);
   const next18 = hrs.slice(0, 18), day = hrs.filter((x) => x.t < now + 14 * 3600e3 && hourOf(x.t) >= 6 && hourOf(x.t) <= 22);
-  const snowing = next18.filter((x) => x.snow > 0);
-  const slick = next18.filter((x) => x.temp <= 1 && (x.pr > 0 || x.snow > 0 || [56, 57, 66, 67].includes(x.code)));
+  const evening = H >= 17, night = H >= 20 || H < 6;
+  // ❄️ Schnee: fällt gerade, liegt noch (in den letzten 12 h gefallen und kalt) oder kommt bald
+  const snowNow = WX_SNOW.includes(codeNow);
+  const fell = sum(past12.map((x) => x.snow)), lying = snowNow || (fell >= 0.5 && tNow <= 2);
+  const soon = next18.filter((x) => x.snow > 0), soonCm = sum(soon.map((x) => x.snow));
+  if (lying) {
+    const cm = Math.round(fell);
+    hints.push(['❄️', 'Schnee schieben', night
+      ? `${snowNow ? 'Es schneit.' : `Es liegt Schnee${cm >= 1 ? ` (ca. ${cm} cm)` : ''}.`} Morgen früh bitte vor 7 Uhr die Einfahrt und den Gehweg freischieben und streuen.`
+      : snowNow ? 'Es schneit gerade. Sobald es nachlässt, bitte Einfahrt und Gehweg freischieben und danach streuen.'
+        : `Es liegt Schnee${cm >= 1 ? ` (ca. ${cm} cm)` : ''}. Bitte Einfahrt und Gehweg freischieben und streuen.`, 'warn']);
+  } else if (soonCm >= 0.2) {
+    hints.push(['🌨️', 'Schnee im Anmarsch', `Ab ca. ${hourOf(soon[0].t)} Uhr soll es schneien${soonCm >= 1 ? ` (bis ${Math.round(soonCm)} cm)` : ''}. ${evening ? 'Morgen früh' : 'Danach'} Einfahrt und Gehweg freischieben, am besten den Schneeschieber schon bereitstellen.`, 'info']);
+  }
+  // 🧊 Eis: gefrierender Regen, oder es war nass und jetzt friert es
+  const wetBefore = past12.some((x) => x.pr > 0.1 && !x.snow && x.temp > 0) || (fell > 0 && past12.some((x) => x.temp > 1));
+  const iceNow = WX_FREEZE.includes(codeNow) || (tNow <= 0 && wetBefore);
+  const slick = next18.filter((x) => x.temp <= 1 && (x.pr > 0 || WX_FREEZE.includes(x.code)) && !x.snow);
   const frost = next18.filter((x) => x.temp <= 0);
-  const evening = H >= 17;
-  if (snowing.length) hints.push(['🧂', 'Schnee erwartet', `${evening ? 'Morgen früh' : 'Heute'} bitte Gehweg und Einfahrt räumen und streuen. ❄️`, 'warn']);
-  else if (slick.length) hints.push(['🧂', 'Glättegefahr', `${evening ? 'Am besten heute Abend schon' : 'Bitte'} Gehweg und Einfahrt streuen, ab ca. ${hourOf(slick[0].t)} Uhr kann es glatt werden.`, 'warn']);
-  else if (frost.length) hints.push(['🥶', 'Frost', `Bis ${Math.round(Math.min(...frost.map((x) => x.temp)))} °C. ${evening ? 'Morgen früh' : 'Morgens'} kurz prüfen, ob Gehweg und Einfahrt glatt sind.`, 'info']);
+  if (iceNow) hints.push(['🧊', 'Eis an der Haustür', 'Den Weg zur Haustür und die Stufen von Eis befreien und streuen, damit niemand ausrutscht.', 'warn']);
+  else if (slick.length) hints.push(['🧂', 'Glättegefahr', `${evening ? 'Am besten heute Abend schon' : 'Bitte'} Gehweg, Einfahrt und den Weg zur Haustür streuen, ab ca. ${hourOf(slick[0].t)} Uhr kann es glatt werden.`, 'warn']);
+  else if (frost.length && !lying) hints.push(['🥶', 'Frost', `Bis ${Math.round(Math.min(...frost.map((x) => x.temp)))} °C. ${evening ? 'Morgen früh' : 'Morgens'} kurz prüfen, ob der Weg zur Haustür vereist ist, und das Eis bei Bedarf entfernen.`, 'info']);
+  const thunder = next18.slice(0, 6).find((x) => x.code >= 95);
+  if (codeNow >= 95 || thunder) hints.push(['⛈️', 'Gewitter', codeNow >= 95 ? 'Gerade gewittert es: Fenster zu und lieber drinnen bleiben.' : `Ab ca. ${hourOf(thunder.t)} Uhr können Gewitter kommen. Fenster schließen und Sachen draußen reinholen.`, 'warn']);
   const gust = Math.max(...next18.map((x) => x.gust));
   if (gust >= 60) hints.push(['🌬️', 'Sturmböen', `Bis ${Math.round(gust)} km/h: Mülltonnen, Fahrräder und Gartenmöbel sichern, Fenster zu.`, 'warn']);
   else if (gust >= 45) hints.push(['💨', 'Windig', 'Leichte Sachen draußen lieber reinholen.', 'info']);
@@ -5712,23 +5745,73 @@ function wxHints(d, now = Date.now()) {
   if (!hints.length && !evening && tmax != null && tmax >= 15 && day.every((x) => x.pp < 25)) hints.push(['🧺', 'Schönes Wetter', 'Perfekt zum Lüften oder Wäsche draußen trocknen.', 'good']);
   return hints;
 }
+/* Himmel wie in einer Wetter-App: Farbverlauf nach Wetterlage und Tageszeit, dazu bewegte Sonne, Sterne,
+   Wolken, Regen, Schnee, Nebel oder Blitze. Die Animationen laufen über die Uhrzeit weiter (negative
+   Verzögerung), damit beim Neuzeichnen der Startseite nichts springt. */
+function wxKind(code) {
+  if ([0, 1].includes(code)) return 'clear';
+  if (code === 2) return 'partly';
+  if (code === 3) return 'cloudy';
+  if ([45, 48].includes(code)) return 'fog';
+  if (WX_SNOW.includes(code)) return 'snow';
+  if (code >= 95) return 'storm';
+  if (code >= 51) return 'rain';
+  return 'cloudy';
+}
+const rnd01 = (i, k) => { const x = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return x - Math.floor(x); };
+const fxDelay = (dur, i) => `${-(((Date.now() / 1000) + rnd01(i, 9) * dur) % dur).toFixed(2)}s`;
+function wxFx(kind, night, heavy) {
+  let h = '';
+  if (kind === 'clear' || kind === 'partly') {
+    if (night) {
+      h += `<span class="fx-stars">${Array.from({ length: 26 }, (_, i) => `<i style="left:${(rnd01(i, 1) * 100).toFixed(1)}%;top:${(rnd01(i, 2) * 70).toFixed(1)}%;--s:${(1 + rnd01(i, 3) * 1.6).toFixed(1)}px;animation-delay:${fxDelay(4, i)}"></i>`).join('')}</span><i class="fx-moon"></i>`;
+    } else h += '<i class="fx-sun"></i>';
+  }
+  const clouds = { partly: 2, cloudy: 4, rain: 4, snow: 3, storm: 4, fog: 2 }[kind] || 0;
+  for (let i = 0; i < clouds; i++) {
+    const dur = 70 + rnd01(i, 4) * 60;
+    h += `<i class="fx-cloud" style="top:${(-14 + rnd01(i, 5) * 46).toFixed(0)}%;--w:${(150 + rnd01(i, 6) * 140).toFixed(0)}px;--o:${(0.35 + rnd01(i, 7) * 0.4).toFixed(2)};animation-duration:${dur.toFixed(0)}s;animation-delay:${fxDelay(dur, i)}"></i>`;
+  }
+  if (kind === 'fog') h += '<i class="fx-fog"></i><i class="fx-fog b"></i>';
+  if (kind === 'rain' || kind === 'storm') {
+    const n = heavy || kind === 'storm' ? 46 : 26;
+    h += `<span class="fx-rain">${Array.from({ length: n }, (_, i) => { const dur = 0.55 + rnd01(i, 8) * 0.35; return `<i style="left:${(rnd01(i, 1) * 104 - 2).toFixed(1)}%;--l:${(12 + rnd01(i, 2) * 14).toFixed(0)}px;opacity:${(0.35 + rnd01(i, 3) * 0.5).toFixed(2)};animation-duration:${dur.toFixed(2)}s;animation-delay:${fxDelay(dur, i)}"></i>`; }).join('')}</span>`;
+  }
+  if (kind === 'snow') {
+    const n = heavy ? 48 : 30;
+    h += `<span class="fx-snow">${Array.from({ length: n }, (_, i) => { const dur = 6 + rnd01(i, 8) * 6; return `<i style="left:${(rnd01(i, 1) * 100).toFixed(1)}%;--s:${(2.5 + rnd01(i, 2) * 4).toFixed(1)}px;--x:${(rnd01(i, 3) * 40 - 20).toFixed(0)}px;opacity:${(0.55 + rnd01(i, 4) * 0.45).toFixed(2)};animation-duration:${dur.toFixed(1)}s;animation-delay:${fxDelay(dur, i)}"></i>`; }).join('')}</span>`;
+  }
+  if (kind === 'storm') h += '<i class="fx-flash"></i>';
+  return `<span class="sky-fx" aria-hidden="true">${h}</span>`;
+}
+const wxSkyCls = (code, isDay) => `wx-sky sky-${wxKind(code)} ${isDay ? 'day' : 'night'}`;
+function wxSkyHead(d, loc, big = false) {
+  const cur = d.current, isDay = cur.is_day !== 0, [, txt] = wxCode(cur.weather_code, isDay);
+  const i0 = d.daily?.time?.indexOf(today()) ?? -1;
+  const hl = i0 >= 0 ? `H:${Math.round(d.daily.temperature_2m_max[i0])}° T:${Math.round(d.daily.temperature_2m_min[i0])}°` : '';
+  const hrs = wxHours(d, Date.now(), big ? 12 : 6);
+  const strip = hrs.map((x, i) => `<div><span>${i === 0 ? 'Jetzt' : String(hourOf(x.t)).padStart(2, '0')}</span><span class="wx-si">${wxCode(i === 0 ? cur.weather_code : x.code, i === 0 ? isDay : x.day)[0]}</span>${x.pp >= 30 && i ? `<span class="wx-spp">${Math.round(x.pp / 10) * 10}%</span>` : ''}<b>${Math.round(i === 0 ? cur.temperature_2m : x.temp)}°</b></div>`).join('');
+  return `${wxFx(wxKind(cur.weather_code), !isDay, [65, 67, 75, 82, 86].includes(cur.weather_code))}
+    <div class="wx-head">
+      <div class="wx-hl-l"><div class="wx-loc">${esc(loc.name)} <svg viewBox="0 0 24 24" width="11" height="11" fill="currentColor" aria-hidden="true"><path d="M21 3 3 10.5l7.5 3 3 7.5z"/></svg></div><div class="wx-big">${Math.round(cur.temperature_2m)}°</div></div>
+      <div class="wx-hl-r"><div class="wx-cond">${txt}</div><div class="wx-hlt">${big ? `Gefühlt ${Math.round(cur.apparent_temperature)}° · ` : ''}${hl}</div></div>
+    </div>
+    <div class="wx-strip ${big ? 'big' : ''}">${strip}</div>`;
+}
 function weatherCard() {
   const loc = wxLoc();
   if (!loc) {
     if (LS.get('wx.skip')) return '';
-    return `<div class="card wx-setup"><span class="wx-ico">🌤️</span><div class="main"><b>Wetter für euer Haus</b><div class="small muted">Mit Hinweisen, wann gestreut werden sollte oder ein Schirm nötig ist.</div>
+    return `<div class="card wx-setup"><span class="wx-ico">🌤️</span><div class="main"><b>Wetter für euer Haus</b><div class="small muted">Mit Hinweisen, wann Schnee geschoben, gestreut oder ein Schirm gebraucht wird.</div>
       <div class="wx-setup-btns"><button class="btn sm primary" data-act="weather">Ort festlegen</button><button class="btn sm ghost" data-wx-skip>Nein danke</button></div></div></div>`;
   }
   wxLoad();
-  const c = LS.get('wx.data'), d = c?.d;
-  if (!d?.current) return `<button class="card wx-card" data-act="weather"><span class="wx-ico">🌤️</span><div class="main"><b>${esc(loc.name)}</b><div class="small muted">Wetter wird geladen …</div></div></button>`;
-  const cur = d.current, [ico, txt] = wxCode(cur.weather_code, cur.is_day !== 0);
-  const i0 = d.daily?.time?.indexOf(today()) ?? -1;
+  const d = LS.get('wx.data')?.d;
+  if (!d?.current) return `<button class="wx-card wx-sky sky-partly day" data-act="weather">${wxFx('partly', false)}<div class="wx-head"><div class="wx-hl-l"><div class="wx-loc">${esc(loc.name)}</div><div class="wx-big">--°</div></div><div class="wx-hl-r"><div class="wx-cond">Wetter wird geladen …</div></div></div></button>`;
   const hints = wxHints(d);
-  return `<button class="card wx-card" data-act="weather">
-    <div class="wx-top"><span class="wx-ico big">${ico}</span><div class="main"><div class="wx-temp">${Math.round(cur.temperature_2m)}°</div><div class="small muted">${txt}${i0 >= 0 ? ` · ↑${Math.round(d.daily.temperature_2m_max[i0])}° ↓${Math.round(d.daily.temperature_2m_min[i0])}°` : ''}</div></div>
-    <span class="wx-place small muted">📍 ${esc(loc.name)}</span></div>
-    ${hints.length ? `<div class="wx-hints">${hints.slice(0, 2).map(([e, t, b, k]) => `<div class="wx-hint ${k}"><span>${e}</span><div><b>${esc(t)}</b> ${esc(b)}</div></div>`).join('')}</div>` : ''}
+  return `<button class="wx-card ${wxSkyCls(d.current.weather_code, d.current.is_day !== 0)}" data-act="weather" aria-label="Wetter in ${esc(loc.name)}">
+    ${wxSkyHead(d, loc)}
+    ${hints.length ? `<div class="wx-hints">${hints.slice(0, 2).map(([e, t, b, k]) => `<div class="wx-hint ${k}"><span>${e}</span><div><b>${esc(t)}</b> ${esc(b)}</div></div>`).join('')}${hints.length > 2 ? `<div class="wx-more">+ ${plural(hints.length - 2, 'weiterer Hinweis', 'weitere Hinweise')}</div>` : ''}</div>` : ''}
   </button>`;
 }
 function weatherSheet() {
@@ -5740,13 +5823,10 @@ function weatherSheet() {
       <button class="btn sm ghost" data-wx-geo style="margin-top:8px">📍 Meinen Standort verwenden</button></div>`;
     if (!loc) return `<p class="small muted" style="margin:0 0 10px">Wo steht euer Haus? Der Ort gilt dann für alle im Haus.</p>${where}`;
     if (!d?.current) return `<p>📍 <b>${esc(loc.name)}</b></p><p class="muted">Wetter wird geladen …</p>${where}`;
-    const hints = wxHints(d), hrs = wxHours(d, Date.now(), 24).filter((_, i) => i % 2 === 0).slice(0, 12);
-    const days = (d.daily?.time || []).map((t, i) => ({ t, code: d.daily.weather_code[i], max: d.daily.temperature_2m_max[i], min: d.daily.temperature_2m_min[i], pp: d.daily.precipitation_probability_max?.[i] }));
-    const cur = d.current, [ico, txt] = wxCode(cur.weather_code, cur.is_day !== 0);
-    return `<div class="wx-now"><span class="wx-ico huge">${ico}</span><div><div class="wx-temp big">${Math.round(cur.temperature_2m)}°</div><div class="muted">${txt} · gefühlt ${Math.round(cur.apparent_temperature)}°</div><div class="small muted">📍 ${esc(loc.name)}</div></div></div>
+    const hints = wxHints(d);
+    const dl = d.daily || {}, days = (dl.time || []).map((t, i) => ({ t, code: dl.weather_code[i], max: dl.temperature_2m_max[i], min: dl.temperature_2m_min[i], pp: dl.precipitation_probability_max?.[i] })).filter((x) => x.t >= today());
+    return `<div class="wx-card wx-sheet-sky ${wxSkyCls(d.current.weather_code, d.current.is_day !== 0)}">${wxSkyHead(d, loc, true)}</div>
       <div class="wx-hints sheet">${hints.length ? hints.map(([e, t, b, k]) => `<div class="wx-hint ${k}"><span>${e}</span><div><b>${esc(t)}</b><br>${esc(b)}</div></div>`).join('') : '<div class="wx-hint good"><span>😊</span><div><b>Keine besonderen Hinweise</b><br>Einen schönen Tag euch!</div></div>'}</div>
-      <h3 class="wx-h">Nächste Stunden</h3>
-      <div class="wx-hours">${hrs.map((x) => `<div><span class="small muted">${hourOf(x.t)} Uhr</span><span class="wx-ico">${wxCode(x.code, x.day)[0]}</span><b>${Math.round(x.temp)}°</b><span class="small wx-pp">${x.pp >= 20 ? `💧${x.pp}%` : ''}</span></div>`).join('')}</div>
       <h3 class="wx-h">Die nächsten Tage</h3>
       <div class="list card tight">${days.map((x) => `<div class="list-item wx-day"><span class="wx-ico">${wxCode(x.code)[0]}</span><div class="main"><div class="title">${x.t === today() ? 'Heute' : esc(fmtDay(x.t))}</div><div class="sub">${wxCode(x.code)[1]}${x.pp >= 20 ? ` · 💧 ${x.pp}%` : ''}</div></div><b>${Math.round(x.max)}° <span class="muted">${Math.round(x.min)}°</span></b></div>`).join('')}</div>
       <details class="wx-change"><summary>Ort ändern</summary>${where}</details>
@@ -5793,7 +5873,8 @@ function weatherSheet() {
   });
 }
 document.addEventListener('click', (e) => { if (e.target.closest('[data-wx-skip]')) { e.stopPropagation(); LS.set('wx.skip', 1); render(); } }, true);
-setInterval(() => { if (document.visibilityState === 'visible' && state.tab === 'home') wxLoad(); }, 10 * 60e3);
+setInterval(() => { if (document.visibilityState === 'visible' && state.tab === 'home') wxLoad(); }, 5 * 60e3);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) wxLoad(); });
 
 function loansCard() {
   const open = loansOpen();
