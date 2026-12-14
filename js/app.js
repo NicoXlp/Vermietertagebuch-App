@@ -5470,6 +5470,19 @@ function termineView() {
     ${past.length ? `<div class="group-label" style="margin-top:18px">Vergangen · ${past.length}</div><div class="list card tight appt-past">${showPart('appt-past', past, 3).map(apptRow).join('')}</div>${moreLess('appt-past', past.length, 3)}` : ''}`;
 }
 
+/** Frühere Ereignisse aus dem Social Hub einmalig in echte gemeinsame Termine umwandeln.
+    Feste id „ev-…“, damit mehrere Geräte gleichzeitig keine Doppelten anlegen. */
+const migratedEvents = new Set();
+function migrateEvents(list) {
+  for (const p of list) {
+    const e = p.type === 'event' && p.event;
+    if (!e?.date || migratedEvents.has(p.id)) continue;
+    migratedEvents.add(p.id);
+    addDoc('appointments', { id: `ev-${p.id}`, title: e.title || 'Termin', date: e.date, time: e.time || '', endTime: e.endTime || '', location: e.location || '',
+      notes: e.desc || p.text || '', shared: true, members: [], by: p.by, createdAt: p.createdAt || Date.now(), rsvp: e.rsvp || {}, remind: '', reminded: true });
+    removeDoc('feed', p.id);
+  }
+}
 /** Zu- und Absagen für einen gemeinsamen Termin */
 function apptRsvpHtml(a) {
   const r = a.rsvp || {};
@@ -7068,6 +7081,7 @@ async function connect(hid, { create } = {}) {
       state.loaded.add(col);
       if (!meta?.fromCache) state.synced.add(col);
       if (col === 'trash') removeExampleBins();
+      if (col === 'feed' && !meta?.fromCache) migrateEvents(list);
       if (col === 'members') seedFloors();
       if (col === 'members' && state.ready && (!state.me || !member(state.me)) && !sheets.some((s) => s.el.querySelector('#mf'))) whoAreYou();
       render();
