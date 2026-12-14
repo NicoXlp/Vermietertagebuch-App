@@ -107,7 +107,7 @@ Im Privatchat über **＋ → 🎮 Minispiel** starten. Ihr spielt abwechselnd g
 - Offene Mängel stehen auf der Startseite, die komplette Liste (auch erledigte) unter Haus
 
 ### 🌤️ Wetter
-- Auf der Startseite: aktuelle Temperatur, Wetterlage, Höchst- und Tiefstwert; antippen für die nächsten Stunden und Tage
+- Auf der Startseite: aktuelle Temperatur, Wetterlage, Höchst- und Tiefstwert; antippen für die nächsten Stunden und die **Vorhersage für die nächsten 7 Tage**
 - **Freundliche Hinweise:** 🧂 Glätte oder Schnee → Gehweg und Einfahrt streuen, 🥶 Frost, ☂️ Regenschirm mitnehmen, 🌬️ Sturm → Tonnen und Sachen draußen sichern, 🥵 Hitze → trinken, 🧴 starke Sonne, 🧺 schönes Wetter zum Wäschetrocknen
 - **Mitteilung am Vorabend** (ab 18 Uhr), wenn es nachts glatt wird, schneit oder stürmt
 - Ort einmal festlegen (Stadt suchen oder eigener Standort), er gilt dann für das ganze Haus
