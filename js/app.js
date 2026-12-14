@@ -5470,6 +5470,11 @@ function termineView() {
     ${past.length ? `<div class="group-label" style="margin-top:18px">Vergangen · ${past.length}</div><div class="list card tight appt-past">${showPart('appt-past', past, 3).map(apptRow).join('')}</div>${moreLess('appt-past', past.length, 3)}` : ''}`;
 }
 
+/** Einmalig: alle Pakete, die bis zum 14.12.2026 angenommen wurden, sind abgeholt (still, ohne Mitteilung) */
+const PARCELS_CLEARED_UNTIL = 1797208400000;
+function clearOldParcels(list) {
+  for (const x of list) if (!x.pickedUp && (x.createdAt || 0) <= PARCELS_CLEARED_UNTIL) mutate('parcels', x.id, (y) => ({ ...y, pickedUp: true, pickedAt: y.pickedAt || Date.now() }));
+}
 /** Frühere Ereignisse aus dem Social Hub einmalig in echte gemeinsame Termine umwandeln.
     Feste id „ev-…“, damit mehrere Geräte gleichzeitig keine Doppelten anlegen. */
 const migratedEvents = new Set();
@@ -7082,6 +7087,7 @@ async function connect(hid, { create } = {}) {
       if (!meta?.fromCache) state.synced.add(col);
       if (col === 'trash') removeExampleBins();
       if (col === 'feed' && !meta?.fromCache) migrateEvents(list);
+      if (col === 'parcels' && !meta?.fromCache) clearOldParcels(list);
       if (col === 'members') seedFloors();
       if (col === 'members' && state.ready && (!state.me || !member(state.me)) && !sheets.some((s) => s.el.querySelector('#mf'))) whoAreYou();
       render();
