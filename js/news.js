@@ -5,6 +5,14 @@
 // Bitte keine Browser-APIs hier verwenden.
 export const NEWS = [
   {
+    id: '2026-12-14-fixes',
+    date: '2026-12-14',
+    label: '🛠️ Bug-Fixes',
+    items: [
+      { icon: '📅', title: 'Ereignisse sind jetzt Termine', text: 'Ereignisse und Termine sind zusammengelegt. Alles steht im Reiter „Termine“, im Social Hub gibt es keine Ereignisse mehr. Bei gemeinsamen Terminen könnt ihr zu- oder absagen.', act: 'tab', v: 'termine', btn: 'Zu den Terminen' },
+    ],
+  },
+  {
     id: '2026-12-11-neu-silvester',
     date: '2026-12-11',
     label: '✨ Neue Funktionen',
