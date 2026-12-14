@@ -2605,3 +2605,12 @@ html.pal-silvester[data-theme="dark"] .backdrop::before { opacity: .3; }
 .wx-note { display: flex; gap: 12px; align-items: flex-start; }
 .wx-note-ico { font-size: 22px; line-height: 1.2; flex: none; }
 .wx-note b { display: block; margin-bottom: 2px; }
+
+/* Wetter-Kachel: Hinweise direkt in der Kachel (keine eigene Box), mit Trennlinie wie die Stundenleiste */
+.wx-sky .wx-hints { display: block; margin-top: 12px; padding-top: 10px; border-top: .5px solid rgba(255, 255, 255, .32); }
+.wx-tip { display: flex; gap: 10px; align-items: flex-start; line-height: 1.35; }
+.wx-tip + .wx-tip { margin-top: 10px; }
+.wx-tip-ico { font-size: 20px; line-height: 1.2; flex: none; text-shadow: none; }
+.wx-tip b { display: block; font-size: 15px; font-weight: 700; }
+.wx-tip-txt { font-size: 13.5px; opacity: .9; margin-top: 2px; }
+.wx-sky .wx-more { margin-top: 8px; padding-left: 30px; }
