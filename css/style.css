@@ -2600,10 +2600,8 @@ html.pal-silvester[data-theme="dark"] .backdrop::before { opacity: .3; }
 .sky-snow .fx-cloud, .sky-fog .fx-cloud { opacity: calc(var(--o) * .55); }
 .wx-card .wx-head { text-shadow: 0 1px 3px rgba(0, 0, 0, .22); }
 
-/* Wetter: ruhiger Gruß, wenn es keine Hinweise gibt */
-.wx-hint.calm { border: 0; padding: 12px 14px; color: var(--text); box-shadow: inset 0 0 0 .5px color-mix(in srgb, var(--text) 10%, transparent); }
-.wx-hint.calm.day { background: linear-gradient(135deg, color-mix(in srgb, #4d9be6 20%, transparent), color-mix(in srgb, #7dbcf0 12%, transparent)); }
-.wx-hint.calm.eve { background: linear-gradient(135deg, color-mix(in srgb, #f29b6b 22%, transparent), color-mix(in srgb, #8a6fd1 16%, transparent)); }
-.wx-hint.calm.night { background: linear-gradient(135deg, color-mix(in srgb, #2a3a6b 45%, transparent), color-mix(in srgb, #5b4fa8 22%, transparent)); }
-.wx-hint.calm > div { font-size: 14px; }
-.wx-hint.calm b { font-size: 15px; }
+/* Wetter: Hinweise im Wetter-Fenster als ganz normale Kacheln */
+.wx-notes { margin: 14px 0 6px; }
+.wx-note { display: flex; gap: 12px; align-items: flex-start; }
+.wx-note-ico { font-size: 22px; line-height: 1.2; flex: none; }
+.wx-note b { display: block; margin-bottom: 2px; }
