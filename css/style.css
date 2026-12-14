@@ -2424,3 +2424,9 @@ html.splashing #fw { z-index: 1001; bottom: 0; right: 0; -webkit-mask-image: non
 
 /* Silvester-Farbschema: bunte Countdown-Kachel */
 html.pal-silvester .nye-card { background: linear-gradient(120deg, color-mix(in srgb, #ff4d8d 22%, transparent), color-mix(in srgb, #ffd23f 20%, transparent) 35%, color-mix(in srgb, #3ee0c9 20%, transparent) 65%, color-mix(in srgb, #7c5cff 24%, transparent)); }
+
+/* Pakete: Anzahl wählen */
+.parcel-count { display: flex; align-items: center; justify-content: center; gap: 22px; }
+.parcel-count .icon-btn { width: 48px; height: 48px; font-size: 26px; font-weight: 600; }
+.parcel-count output { min-width: 56px; text-align: center; font-size: 40px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.parcel-n { display: inline-block; margin-left: 4px; padding: 1px 8px; border-radius: 10px; font-size: 12px; font-weight: 700; background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); vertical-align: 1px; }
