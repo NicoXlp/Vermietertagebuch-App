@@ -2615,6 +2615,8 @@ html.pal-silvester[data-theme="dark"] .backdrop::before { opacity: .3; }
 .wx-tip-txt { font-size: 13.5px; opacity: .9; margin-top: 2px; }
 .wx-sky .wx-more { margin-top: 8px; padding-left: 30px; }
 
-/* iPhone: Glas-Unschärfe in seitlich scrollbaren Zeilen (Filter-Chips) erzeugt auf iOS einen dunklen Streifen
-   mit harter Kante quer über den Hintergrund → dort ohne Unschärfe, nur mit der Glasfarbe */
-.chips .chip-glass, .chips .glass { -webkit-backdrop-filter: none; backdrop-filter: none; }
+/* Filterzeile: Die wischbare Zeile schneidet alles ab, was über ihren Rand ragt. Der große Glas-Schatten der Chips
+   (bis ~50 px nach unten) wurde dort hart abgeschnitten → dunkler Streifen mit Kante. Daher hier ein kleiner Schatten,
+   der vollständig in die Zeile passt (oben/unten etwas mehr Innenabstand, außen gleich viel weniger Abstand). */
+.chips { padding-top: 8px; padding-bottom: 14px; margin-top: -6px; margin-bottom: 2px; }
+.chips .chip-glass { box-shadow: 0 2px 7px rgba(0, 0, 0, .14), var(--glass-inner); }
