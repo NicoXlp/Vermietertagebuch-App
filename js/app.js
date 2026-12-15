@@ -7744,8 +7744,25 @@ function hideSplash(now = false) {
   setTimeout(() => {
     document.documentElement.classList.remove('splashing'); // App darunter wieder zeichnen, dann ausblenden
     requestAnimationFrame(() => el.classList.add('out'));
-    setTimeout(() => el.remove(), 560);
+    setTimeout(() => { el.remove(); setTimeout(checkSnowSmooth, 1500); }, 560);
   }, now ? 0 : Math.max(0, min - performance.now()));
+}
+/** Chrome: Schafft das Gerät den fallenden Schnee nicht flüssig (Bilder kommen deutlich seltener als 60× pro Sekunde),
+ *  wird der Schnee ausgeblendet. Gemessen wird in Ruhe nach dem Start; Safari bleibt unverändert. */
+function checkSnowSmooth(tries = 0) {
+  const root = document.documentElement;
+  if (!root.classList.contains('lite-glass') || !document.getElementById('snow') || root.classList.contains('snow-lite')) return;
+  if (document.hidden || root.classList.contains('sheet-open')) { if (tries < 20) setTimeout(() => checkSnowSmooth(tries + 1), 3000); return; }
+  const ts = [];
+  const f = (t) => {
+    ts.push(t);
+    if (ts.length < 46) return requestAnimationFrame(f);
+    if (document.hidden) return setTimeout(() => checkSnowSmooth(tries + 1), 3000);
+    const d = ts.slice(1).map((x, i) => x - ts[i]).sort((a, b) => a - b);
+    const median = d[d.length >> 1];
+    if (median > 21) root.classList.add('snow-lite');
+  };
+  requestAnimationFrame(f);
 }
 document.getElementById('splash')?.addEventListener('click', () => hideSplash(true));
 setTimeout(() => hideSplash(true), 7000); // Sicherheitsnetz

@@ -2632,7 +2632,7 @@ html.pal-silvester[data-theme="dark"] .backdrop::before { opacity: .3; }
 /* Chrome: Der Weichzeichner hinter jeder einzelnen Kachel muss beim Scrollen in jedem Bild neu berechnet werden
    und lässt Chrome ruckeln. Hinter den Kacheln liegen nur die weichen Farbflächen – dort ist der Weichzeichner
    ohnehin kaum zu sehen. Daher nur die Farbverstärkung behalten. Leiste, Kopf und Fenster bleiben unverändert. */
-html.lite-glass #view .card, html.lite-glass #view .glass, html.lite-glass #view .chip-glass, html.lite-glass #view .seg,
+html.lite-glass #view .card, html.lite-glass #view .glass, html.lite-glass #view .chip-glass, html.lite-glass #view .seg, html.lite-glass #view .add-btn,
 html.lite-glass .sheet-body .card, html.lite-glass .sheet-body .chip-glass, html.lite-glass .sheet-body .seg {
   -webkit-backdrop-filter: none; backdrop-filter: none;
 }
@@ -2641,3 +2641,9 @@ html.lite-glass .sheet-body .card, html.lite-glass .sheet-body .chip-glass, html
    ohne Maske bis ganz unten (hinter die Leiste): die weiche Ausblend-Maske kostet Chrome in jedem Bild einen
    zusätzlichen Durchgang über den ganzen Bildschirm. */
 html.lite-glass #snow { bottom: 0; right: 0; -webkit-mask-image: none; mask-image: none; }
+
+/* Chrome ohne flüssige Grafik (z. B. PC ohne Grafikbeschleunigung): Der fallende Schnee zwingt Chrome, in jedem Bild
+   den ganzen Bildschirm neu zusammenzusetzen. Misst die App beim Start, dass das Gerät das nicht schafft,
+   blendet sie den Schnee sanft aus und hält ihn an (html.snow-lite, nur Chrome). */
+html.snow-lite #snow { opacity: 0; }
+html.snow-lite #snow .sn, html.snow-lite #snow .sn-sway { animation-play-state: paused; }
