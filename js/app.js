@@ -4,8 +4,10 @@ import { parseICS, buildICS } from './ics.js';
 import { NEWS } from './news.js';
 import {
   GAMES, tttNew, tttMove, farbenNew, farbenPlay, farbenDraw, farbenPass, canPlay, colorOf, valueOf, topCard, activeColor, COLORS,
-  RPS, rpsNew, rpsPick, emojiNew, emojiGuess, emojiPattern, EMOJI_TRIES, waitingFor,
+  RPS, rpsNew, rpsPick, emojiNew, emojiGuess, emojiPattern, emojiMatch, EMOJI_TRIES, waitingFor,
   VIER_W, vierNew, vierMove, vierDrop, SHIPS_N, FLEET, shipsNew, shipsShuffle, shipsReady, shipsShoot, shipsSunk, shipsCellsOf,
+  WORT_LEN, WORT_TRIES, wortNew, wortSetSecret, wortGuess, wortScore, wortDone, wortSolved, wortClean, wortValid,
+  MEM_PAIRS, memoryNew, memoryFlip,
 } from './games.js';
 import * as CONFIG from './config.js';
 // Als Namensraum importiert: fehlt ein Eintrag (z. B. ältere config.js im Zwischenspeicher), gilt er als „nicht gesetzt“
@@ -460,7 +462,8 @@ const SANITIZE = {
   trash: (x) => ({ ...x, name: sStr(x.name) || 'Tonne', color: sStr(x.color) || '#8e8e93', dates: sArr(x.dates).filter(sDay),
     ...(x.mode === 'interval' || x.start != null ? { start: sDay(x.start) || today() } : {}) }),
   feed: (x) => {
-    const type = ['post', 'poll', 'event', 'voice'].includes(x.type) && (x.type !== 'voice' || (x.voice && typeof x.voice === 'object')) ? x.type : 'post';
+    const type = ['post', 'poll', 'event', 'voice', 'draw'].includes(x.type) && (x.type !== 'voice' || (x.voice && typeof x.voice === 'object'))
+      && (x.type !== 'draw' || (x.draw && typeof x.draw === 'object')) ? x.type : 'post';
     const y = { ...x, type, text: sStr(x.text), createdAt: sNum(x.createdAt), likes: sArr(x.likes), media: sMedia(x.media),
       comments: sObjs(x.comments).filter((c) => c.id).map((c) => {
         const z = { ...c, text: sStr(c.text), at: sNum(c.at ?? c.createdAt) };
@@ -470,6 +473,7 @@ const SANITIZE = {
       }) };
     if (type === 'poll') y.poll = { ...(x.poll || {}), question: sStr(x.poll?.question), options: sObjs(x.poll?.options).map((o) => ({ ...o, text: sStr(o.text), votes: sArr(o.votes) })) };
     if (type === 'event') y.event = { ...(x.event || {}), title: sStr(x.event?.title) || 'Ereignis', date: sDay(x.event?.date) || '' };
+    if (type === 'draw') y.draw = { ...x.draw, word: sStr(x.draw.word) || '?', strokes: sObjs(x.draw.strokes), guesses: sObjs(x.draw.guesses).map((g) => ({ ...g, text: sStr(g.text) })) };
     return y;
   },
   messages: (x) => {
@@ -1224,6 +1228,7 @@ function onFab() {
       <button data-new="photo">${I.photo}<span>Foto / Video<span class="desc">Bilder und Clips mit allen teilen</span></span></button>
       <button data-new="voice">${I.mic}<span>Sprachnachricht<span class="desc">Einfach draufsprechen</span></span></button>
       <button data-new="poll">${I.chart}<span>Umfrage<span class="desc">Alle abstimmen lassen</span></span></button>
+      <button data-new="draw"><span class="mi-emo" aria-hidden="true">🎨</span><span>Montagsmaler<span class="desc">Etwas malen, alle anderen raten</span></span></button>
       <button data-new="defect"><span class="mi-emo" aria-hidden="true">🔧</span><span>Mangel melden<span class="desc">Etwas ist kaputt? Mit Foto melden</span></span></button>
       <button data-new="appt">${I.cal}<span>Termin<span class="desc">Gemeinsam oder persönlich, auch Feiern mit Zu- und Absagen</span></span></button>
     </div>`,
@@ -1234,7 +1239,7 @@ function onFab() {
       const t = b.dataset.new;
       // Foto-Auswahl direkt im Tipp öffnen (iOS erlaubt den Dateidialog nur dort)
       if (t === 'photo') composeSheet('photo');
-      else setTimeout(() => (t === 'task' ? taskSheet() : t === 'appt' ? apptSheet() : t === 'defect' ? defectSheet() : composeSheet(t)), 120);
+      else setTimeout(() => (t === 'task' ? taskSheet() : t === 'appt' ? apptSheet() : t === 'defect' ? defectSheet() : t === 'draw' ? mmDrawSheet() : composeSheet(t)), 120);
     }),
   });
 }
@@ -1596,6 +1601,7 @@ function postLabel(p) {
   if (p.type === 'poll') return `deine Umfrage „${snippet(p.poll?.question, 50)}“`;
   if (p.type === 'event') return `deinen Termin „${snippet(p.event?.title, 50)}“`;
   if (p.type === 'voice') return 'deine Sprachnachricht';
+  if (p.type === 'draw') return 'dein Montagsmaler-Bild';
   return p.text ? `deinen Beitrag „${snippet(p.text, 50)}“` : 'deinen Beitrag';
 }
 function toggleLike(id) {
@@ -1646,15 +1652,184 @@ function rsvp(id, v) {
   });
 }
 
+const postTag = (p) => (p.type === 'poll' ? '<span class="type-tag poll">Umfrage</span>' : p.type === 'event' ? '<span class="type-tag event">Termin</span>'
+  : p.type === 'voice' ? '<span class="type-tag voice">Sprachnachricht</span>' : p.type === 'draw' ? '<span class="type-tag draw">🎨 Montagsmaler</span>' : '');
+
+/* ─── Montagsmaler (Gemeinschaftsspiel im Social Hub) ─────────────────────────
+   Jemand malt einen Begriff, alle anderen raten direkt am Beitrag. Wer es zuerst errät, gewinnt die Runde.
+   draw: { word, strokes: [{ c: Farbe, w: Stärke, p: "x,y x,y …" }] (Fläche 600×600), guesses: [{ id, by, text, at, ok }], solvedBy, solvedAt, revealed } */
+const MM_SIZE = 600;
+const MM_COLORS = ['#1c1c1e', '#e5484d', '#ff8b1f', '#f5c400', '#30a46c', '#0090ff', '#8e4ec6', '#8d5a3b'];
+const MM_WORDS = ['Mülltonne', 'Briefkasten', 'Treppenhaus', 'Schneemann', 'Weihnachtsbaum', 'Geschenk', 'Kerze', 'Lebkuchen', 'Rentier', 'Schlitten',
+  'Fahrrad', 'Regenschirm', 'Schlüssel', 'Waschmaschine', 'Staubsauger', 'Kühlschrank', 'Badewanne', 'Zahnbürste', 'Sofa', 'Fernseher',
+  'Pizza', 'Kaffee', 'Bratwurst', 'Brezel', 'Eis', 'Banane', 'Erdbeere', 'Kuchen', 'Spiegelei', 'Popcorn',
+  'Katze', 'Hund', 'Pinguin', 'Giraffe', 'Schnecke', 'Elefant', 'Igel', 'Fisch', 'Eule', 'Spinne',
+  'Sonne', 'Regenbogen', 'Gewitter', 'Schneeflocke', 'Mond', 'Vulkan', 'Insel', 'Leuchtturm', 'Berg', 'Baum',
+  'Auto', 'Flugzeug', 'Rakete', 'Schiff', 'Zug', 'Ampel', 'Paket', 'Brille', 'Krone', 'Gitarre',
+  'Fußball', 'Zelt', 'Lagerfeuer', 'Burg', 'Drache', 'Roboter', 'Gespenst', 'Pirat', 'Zauberer', 'Meerjungfrau',
+  'Handy', 'Wecker', 'Glühbirne', 'Hammer', 'Leiter', 'Blumentopf', 'Gießkanne', 'Kaktus', 'Sonnenbrille', 'Socke'];
+const mmColor = (c) => (/^#[0-9a-f]{6}$/i.test(c) ? c : '#1c1c1e');
+const mmPath = (pts) => {
+  const xy = String(pts || '').split(' ').map((q) => q.split(',').map(Number)).filter(([x, y]) => Number.isFinite(x) && Number.isFinite(y));
+  if (!xy.length) return '';
+  return xy.length === 1 ? `M${xy[0][0]} ${xy[0][1]}l0.1 0` : `M${xy.map(([x, y]) => `${x} ${y}`).join('L')}`;
+};
+const drawSvg = (d, cls = '') => `<svg class="mm-pic ${cls}" viewBox="0 0 ${MM_SIZE} ${MM_SIZE}" role="img" aria-label="Montagsmaler-Bild">${(d.strokes || []).map((st) =>
+  `<path d="${mmPath(st.p)}" stroke="${mmColor(st.c)}" stroke-width="${Math.max(2, Math.min(48, +st.w || 8))}"/>`).join('')}</svg>`;
+const mmOpen = (d) => !d.solvedBy && !d.revealed;
+function mmGuessList(d, n = 8) {
+  const wrong = (d.guesses || []).filter((g) => !g.ok);
+  if (!wrong.length) return '';
+  return `<div class="mm-guesses">${wrong.slice(-n).map((g) => `<span>❌ ${esc(g.text)} <small>${esc(dn(g.by))}</small></span>`).join('')}${wrong.length > n ? `<span class="muted">+${wrong.length - n}</span>` : ''}</div>`;
+}
+function drawBody(p) {
+  const d = p.draw, mine = p.author === state.me, n = (d.guesses || []).length;
+  let st;
+  if (d.solvedBy) st = `<div class="mm-st won">🏆 ${d.solvedBy === state.me ? 'Du hast' : `<b>${esc(dn(d.solvedBy))}</b> hat`} „${esc(d.word)}“ erraten!</div>`;
+  else if (d.revealed) st = `<div class="mm-st">Aufgelöst: <b>„${esc(d.word)}“</b>${n ? ` · ${plural(n, 'Tipp', 'Tipps')}, niemand kam drauf` : ''}</div>`;
+  else if (mine) st = `<div class="mm-st">Dein Begriff: <b>„${esc(d.word)}“</b> · ${n ? plural(n, 'Tipp', 'Tipps') : 'noch keine Tipps'}</div>
+    <div class="mm-acts"><button class="btn sm ghost" data-act="mm-reveal" data-id="${p.id}">Auflösen</button></div>`;
+  else st = `<div class="mm-st">Was ist das? ${n ? `· ${plural(n, 'Tipp', 'Tipps')} bisher` : 'Sei die erste Person, die es errät!'}</div>
+    <div class="mm-acts"><button class="btn sm primary" data-act="mm-guess" data-id="${p.id}">🎨 Raten</button></div>`;
+  return `<button class="mm-frame" data-act="${mmOpen(d) && !mine ? 'mm-guess' : 'mm-view'}" data-id="${p.id}" aria-label="Bild ansehen">${drawSvg(d)}</button>${st}${mmGuessList(d)}`;
+}
+function mmGuessSheet(id) {
+  const p0 = state.feed.find((x) => x.id === id);
+  if (!p0) return;
+  const canGuess = () => { const p = state.feed.find((x) => x.id === id); return p && p.author !== state.me && mmOpen(p.draw); };
+  let lastKey = '';
+  const paint = (api) => {
+    const p = state.feed.find((x) => x.id === id);
+    if (!p) return api.close();
+    const key = JSON.stringify(p.draw.guesses) + p.draw.solvedBy + p.draw.revealed;
+    if (key === lastKey) return;
+    lastKey = key;
+    $('#mm-info', api.el).innerHTML = (p.draw.solvedBy || p.draw.revealed ? drawBody(p).replace(/^<button[\s\S]*?<\/button>/, '') : mmGuessList(p.draw, 30));
+    $('#mm-gf', api.el).hidden = !canGuess();
+  };
+  openSheet({
+    title: '🎨 Montagsmaler',
+    html: `<p class="small muted" style="margin:0 0 10px">Gemalt von ${nameHtml(p0.author, dn(p0.author))}${p0.author === state.me || !mmOpen(p0.draw) ? '' : '. Wer es zuerst errät, gewinnt die Runde!'}</p>
+      <div class="mm-frame big">${drawSvg(p0.draw)}</div>
+      <form class="emo-form" id="mm-gf" ${canGuess() ? '' : 'hidden'}><input id="mm-in" maxlength="30" placeholder="Was ist das?" autocomplete="off" required><button class="btn primary" type="submit">Raten</button></form>
+      <div id="mm-info"></div>`,
+    refresh: paint,
+    onMount: (api) => {
+      paint(api);
+      $('#mm-gf', api.el).addEventListener('submit', (e) => {
+        e.preventDefault();
+        const inp = $('#mm-in', api.el), text = inp.value.trim().slice(0, 30);
+        const p = state.feed.find((x) => x.id === id);
+        if (!text || !p || !canGuess()) return;
+        const ok = emojiMatch(text, p.draw.word), at = Date.now();
+        mutate('feed', id, (x) => {
+          if (!x.draw || x.draw.solvedBy || x.draw.revealed) return x;
+          const g = { id: newId(), by: state.me, text, at, ok };
+          return { ...x, draw: { ...x.draw, guesses: [...(x.draw.guesses || []), g], ...(ok ? { solvedBy: state.me, solvedAt: at } : {}) } };
+        }, { verify: true });
+        inp.value = '';
+        if (ok) {
+          haptic([10, 30, 10]); gameConfetti(); toast(`🎉 Richtig, es ist „${p.draw.word}“!`, 3500);
+          emit('game', { title: `🎨 ${myName()} hat es erraten!`, body: `„${p.draw.word}“ · gemalt von ${p.author === state.me ? myName() : dn(p.author)}`, to: null, tab: 'board', tag: `mm-${id}` });
+          setTimeout(() => api.close(), 900);
+        } else { haptic([10, 40, 10]); toast('❌ Leider nicht. Versuch\'s nochmal!'); paint(api); }
+      });
+    },
+  });
+}
+function mmReveal(id) {
+  const p = state.feed.find((x) => x.id === id);
+  if (!p || p.author !== state.me || !mmOpen(p.draw)) return;
+  mutate('feed', id, (x) => (x.draw && mmOpen(x.draw) ? { ...x, draw: { ...x.draw, revealed: true } } : x));
+  toast(`Aufgelöst: „${p.draw.word}“`);
+}
+const mmPick = (n = 3) => { const a = [...MM_WORDS]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a.slice(0, n); };
+function mmDrawSheet() {
+  let word = '', words = mmPick(), color = MM_COLORS[0], size = 8, erase = false;
+  const strokes = [];
+  let cur = null, pts = 0;
+  const chips = () => words.map((w) => `<button type="button" class="chip chip-glass no-av ${w === word ? 'on' : ''}" data-mm-w="${esc(w)}">${esc(w)}</button>`).join('');
+  openSheet({
+    title: '🎨 Montagsmaler',
+    html: `<p class="small muted" style="margin:0 0 10px">Such dir einen Begriff aus und mal ihn. Alle anderen raten im Social Hub, wer es zuerst errät, gewinnt. Buchstaben und Zahlen malen gilt nicht! 😉</p>
+      <div class="mm-words" id="mm-ws">${chips()}<button type="button" class="chip chip-glass no-av" data-mm-more aria-label="Andere Vorschläge">🔀</button></div>
+      <div class="field" style="margin:10px 0 12px"><input id="mm-own" maxlength="30" placeholder="… oder eigener Begriff" autocomplete="off"></div>
+      <div class="mm-canvas"><canvas id="mm-cv" width="${MM_SIZE}" height="${MM_SIZE}" aria-label="Malfläche"></canvas></div>
+      <div class="mm-tools">
+        ${MM_COLORS.map((c, i) => `<button type="button" class="mm-col ${i ? '' : 'on'}" data-mm-c="${c}" style="--c:${c}" aria-label="Farbe"></button>`).join('')}
+        <button type="button" class="mm-tool" data-mm-erase aria-label="Radierer" title="Radierer">🧽</button>
+      </div>
+      <div class="mm-tools">
+        <button type="button" class="mm-tool on" data-mm-s="8">Dünn</button><button type="button" class="mm-tool" data-mm-s="20">Dick</button>
+        <span class="spacer"></span>
+        <button type="button" class="mm-tool" data-mm-undo>↩️ Zurück</button><button type="button" class="mm-tool" data-mm-clear>🗑️ Neu</button>
+      </div>
+      <div class="sheet-actions"><button class="btn primary block" type="button" id="mm-post">Posten</button></div>`,
+    onMount: (api) => {
+      const cv = $('#mm-cv', api.el), cx = cv.getContext('2d'), own = $('#mm-own', api.el);
+      const paintStroke = (st) => {
+        const xy = st.pts; cx.strokeStyle = st.c; cx.lineWidth = st.w; cx.lineCap = 'round'; cx.lineJoin = 'round';
+        cx.beginPath(); cx.moveTo(xy[0][0], xy[0][1]);
+        if (xy.length === 1) cx.lineTo(xy[0][0] + 0.1, xy[0][1]); else for (let i = 1; i < xy.length; i++) cx.lineTo(xy[i][0], xy[i][1]);
+        cx.stroke();
+      };
+      const redraw = () => { cx.fillStyle = '#fff'; cx.fillRect(0, 0, MM_SIZE, MM_SIZE); strokes.forEach(paintStroke); };
+      redraw();
+      const at = (e) => { const r = cv.getBoundingClientRect(); return [Math.round(((e.clientX - r.left) / r.width) * MM_SIZE), Math.round(((e.clientY - r.top) / r.height) * MM_SIZE)]; };
+      cv.addEventListener('pointerdown', (e) => {
+        if (pts > 8000) return toast('Das Bild ist voll 😅');
+        e.preventDefault(); cv.setPointerCapture?.(e.pointerId);
+        cur = { c: erase ? '#ffffff' : color, w: erase ? 34 : size, pts: [at(e)] };
+        strokes.push(cur); paintStroke(cur);
+      });
+      cv.addEventListener('pointermove', (e) => {
+        if (!cur) return;
+        const [x, y] = at(e), [lx, ly] = cur.pts[cur.pts.length - 1];
+        if (Math.abs(x - lx) + Math.abs(y - ly) < 3) return;
+        cur.pts.push([x, y]); pts++;
+        cx.strokeStyle = cur.c; cx.lineWidth = cur.w; cx.lineCap = 'round'; cx.beginPath(); cx.moveTo(lx, ly); cx.lineTo(x, y); cx.stroke();
+      });
+      const up = () => { cur = null; };
+      cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+      const ws = $('#mm-ws', api.el);
+      const setWord = (w) => { word = w; ws.innerHTML = `${chips()}<button type="button" class="chip chip-glass no-av" data-mm-more aria-label="Andere Vorschläge">🔀</button>`; };
+      own.addEventListener('input', () => { if (own.value.trim()) setWord(''); });
+      api.body.addEventListener('click', (e) => {
+        const t = (q) => e.target.closest(q);
+        let b;
+        if ((b = t('[data-mm-w]'))) { own.value = ''; setWord(b.dataset.mmW); haptic(6); }
+        else if (t('[data-mm-more]')) { words = mmPick(); setWord(words.includes(word) ? word : ''); }
+        else if ((b = t('[data-mm-c]'))) { color = b.dataset.mmC; erase = false; $$('[data-mm-c],[data-mm-erase]', api.el).forEach((x) => x.classList.toggle('on', x === b)); }
+        else if ((b = t('[data-mm-erase]'))) { erase = true; $$('[data-mm-c],[data-mm-erase]', api.el).forEach((x) => x.classList.toggle('on', x === b)); }
+        else if ((b = t('[data-mm-s]'))) { size = +b.dataset.mmS; $$('[data-mm-s]', api.el).forEach((x) => x.classList.toggle('on', x === b)); }
+        else if (t('[data-mm-undo]')) { strokes.pop(); redraw(); }
+        else if (t('[data-mm-clear]')) { if (strokes.length) { strokes.length = 0; pts = 0; redraw(); } }
+        else if (t('#mm-post')) {
+          const w = (own.value.trim() || word).slice(0, 30);
+          if (!w) return toast('Such dir zuerst einen Begriff aus');
+          const ink = strokes.filter((x) => x.c !== '#ffffff');
+          if (!ink.length) return toast('Mal zuerst etwas 🎨');
+          const draw = { word: w, strokes: strokes.map((x) => ({ c: x.c, w: x.w, p: x.pts.map(([a, b2]) => `${a},${b2}`).join(' ') })), guesses: [] };
+          addDoc('feed', { type: 'draw', author: state.me, createdAt: Date.now(), likes: [], reactions: {}, comments: [], text: '', draw });
+          emit('game', { title: `🎨 ${myName()} hat etwas gemalt`, body: 'Montagsmaler: Errätst du, was es ist?', to: null, tab: 'board' });
+          haptic(12); api.close(); toast('🎨 Gepostet! Mal sehen, wer es errät.');
+          if (state.tab !== 'board') { state.feedFilter = 'all'; switchTab('board'); }
+        }
+      });
+    },
+  });
+}
+
 function postCard(p, compact = false) {
   const likes = p.likes || [];
   const liked = likes.includes(state.me);
   const comments = p.comments || [];
   const reactions = Object.entries(p.reactions || {}).filter(([, v]) => v.length).sort((a, b) => b[1].length - a[1].length);
-  const tag = p.type === 'poll' ? '<span class="type-tag poll">Umfrage</span>' : p.type === 'event' ? '<span class="type-tag event">Termin</span>' : p.type === 'voice' ? '<span class="type-tag voice">Sprachnachricht</span>' : '';
+  const tag = postTag(p);
   const past = p.type === 'event' && p.event?.date < today();
   let body = '';
-  if (p.type === 'poll') body = pollBody(p);
+  if (p.type === 'draw') body = drawBody(p);
+  else if (p.type === 'poll') body = pollBody(p);
   else if (p.type === 'event') body = eventBody(p);
   else if (p.type === 'voice') body = voiceBody(p);
   else body = `${p.text ? longText(`p-${p.id}`, p.text) : ''}${mediaGrid(p)}`;
@@ -2402,14 +2577,14 @@ const VIEWS = {
     let list = feedSorted().filter((p) => p.type !== 'event'); // Ereignisse leben jetzt unter „Termine“
     if (state.feedFilter !== 'all') list = list.filter((p) => p.type === state.feedFilter || (state.feedFilter === 'post' && p.type === 'voice'));
     return `${header(state.house?.name || 'Hausgemeinschaft', 'Social Hub')}
-      ${segmented([['all', 'Alle'], ['post', 'Beiträge'], ['poll', 'Umfragen']], state.feedFilter, 'feed-filter')}
+      ${segmented([['all', 'Alle'], ['post', 'Beiträge'], ['poll', 'Umfragen'], ['draw', 'Malen']], state.feedFilter, 'feed-filter')}
       <div class="card compose-prompt" style="margin-bottom:12px">
         ${avatar(state.me, 36)}
-        <button class="fake-input" data-act="compose" data-v="${state.feedFilter === 'all' ? 'post' : state.feedFilter}">${state.feedFilter === 'poll' ? 'Neue Umfrage starten …' : 'Was gibt\'s Neues im Haus?'}</button>
+        <button class="fake-input" data-act="compose" data-v="${state.feedFilter === 'all' ? 'post' : state.feedFilter}">${state.feedFilter === 'poll' ? 'Neue Umfrage starten …' : state.feedFilter === 'draw' ? 'Etwas malen, alle raten …' : 'Was gibt\'s Neues im Haus?'}</button>
         <button class="mic-btn" data-act="compose" data-v="photo" aria-label="Foto oder Video posten">${I.photo}</button>
         <button class="mic-btn" data-act="compose" data-v="voice" aria-label="Sprachnachricht aufnehmen">${I.mic}</button>
       </div>
-      <div class="stack">${list.length ? showPart(`feed-${state.feedFilter}`, list, 25).map((p) => postCard(p)).join('') : `<div class="card empty"><div class="big">📌</div>Hier ist noch nichts. Mach den Anfang!</div>`}</div>
+      <div class="stack">${list.length ? showPart(`feed-${state.feedFilter}`, list, 25).map((p) => postCard(p)).join('') : state.feedFilter === 'draw' ? `<div class="card empty"><div class="big">🎨</div>Montagsmaler: Mal etwas, und alle anderen raten, was es ist. Wer es zuerst errät, gewinnt die Runde!<div style="margin-top:12px"><button class="btn primary" data-act="compose" data-v="draw">Jetzt malen</button></div></div>` : `<div class="card empty"><div class="big">📌</div>Hier ist noch nichts. Mach den Anfang!</div>`}</div>
       ${moreLess(`feed-${state.feedFilter}`, list.length, 25, { more: 'Ältere Beiträge anzeigen' })}`;
   },
 
@@ -2666,6 +2841,8 @@ function gameStatus(g) {
   }
   const wait = waitingFor(g);
   if (g.kind === 'ships' && g.phase === 'setup') return wait.includes(state.me) ? { text: '⚓ Stell deine Flotte auf', cls: 'turn' } : { text: `⏳ ${on} stellt noch auf`, cls: '' };
+  if (g.kind === 'wort' && g.phase === 'setup') return wait.includes(state.me) ? { text: '🔤 Denk dir ein Wort aus', cls: 'turn' } : { text: `⏳ ${on} denkt sich ein Wort aus`, cls: '' };
+  if (g.kind === 'wort') return wait.includes(state.me) ? { text: '🤔 Du rätst!', cls: 'turn' } : { text: `⏳ ${on} rät noch`, cls: '' };
   if (wait.includes(state.me)) return { text: g.kind === 'emoji' ? '🤔 Du rätst!' : '👉 Du bist dran!', cls: 'turn' };
   return { text: `⏳ ${on} ist dran`, cls: '' };
 }
@@ -2676,6 +2853,8 @@ function dmGameCard(m) {
   else if (g.kind === 'emoji') mini = `<div class="emo-mini">${esc(g.emojis)}</div>`;
   else if (g.kind === 'vier') mini = `<div class="vier-mini">${g.board.map((c, i) => `<i class="${c === 'R' ? 'r' : c === 'G' ? 'g' : ''} ${g.line?.includes(i) ? 'win' : ''}"></i>`).join('')}</div>`;
   else if (g.kind === 'ships') mini = `<div class="rps-mini">🚢 Versenkt: Du <b>${shipsSunk(g, state.me).length} : ${shipsSunk(g, oppOf(g)).length}</b> ${esc(dn(oppOf(g)))}<small>von ${FLEET.length} Schiffen</small></div>`;
+  else if (g.kind === 'wort') mini = `<div class="rps-mini">🔤 Versuche: Du <b>${(g.guesses[state.me] || []).length}</b> · ${esc(dn(oppOf(g)))} <b>${(g.guesses[oppOf(g)] || []).length}</b><small>höchstens ${WORT_TRIES} Versuche</small></div>`;
+  else if (g.kind === 'memory') mini = `<div class="rps-mini">🃏 Paare: Du <b>${g.score[state.me] || 0} : ${g.score[oppOf(g)] || 0}</b> ${esc(dn(oppOf(g)))}<small>von ${MEM_PAIRS} Paaren</small></div>`;
   else if (g.kind === 'rps') mini = `<div class="rps-mini">Du <b>${g.score[state.me] || 0} : ${g.score[oppOf(g)] || 0}</b> ${esc(dn(oppOf(g)))}${g.stake ? `<small>🎯 ${esc(g.stake)}</small>` : ''}</div>`;
   else if (g.kind === 'farben') mini = `<div class="fb-mini">${farbenCard(topCard(g), { small: true, wish: g.wish })}<span>Du: ${plural(g.hands[state.me]?.length || 0, 'Karte', 'Karten')} · ${esc(dn(oppOf(g)))}: ${g.hands[oppOf(g)]?.length || 0}</span></div>`;
   return `<button class="dm-game ${st.cls}" data-act="game-open" data-id="${m.id}">
@@ -2704,7 +2883,7 @@ function gamePicker(to) {
   });
 }
 /** Spiele ohne eigenes Startfenster */
-const simpleGame = (k, a, b) => ({ ttt: tttNew, vier: vierNew, ships: shipsNew }[k] || farbenNew)(a, b);
+const simpleGame = (k, a, b) => ({ ttt: tttNew, vier: vierNew, ships: shipsNew, wort: wortNew, memory: memoryNew }[k] || farbenNew)(a, b);
 function startGame(to, game) {
   const g = { ...game, by: state.me, startedAt: Date.now() };
   const mid = newId();
@@ -2834,6 +3013,16 @@ function gameSheet(mid) {
       // Solange das Spiel offen ist: regelmäßig den echten Stand holen (falls die Live-Verbindung hängt)
       resyncDoc('messages', mid);
       const poll = setInterval(() => { if (api.closed) return clearInterval(poll); if (!document.hidden && !gameMsg(mid)?.game?.winner) resyncDoc('messages', mid); }, 15000);
+      // Wortduell: am PC auch mit der echten Tastatur tippen
+      if (gameMsg(mid)?.game.kind === 'wort') {
+        const onKey = (e) => {
+          if (api.closed) return document.removeEventListener('keydown', onKey);
+          if (e.metaKey || e.ctrlKey || e.altKey || sheets[sheets.length - 1] !== api) return;
+          const k = e.key === 'Enter' ? 'enter' : e.key === 'Backspace' ? 'back' : /^[a-zäöüß]$/i.test(e.key) ? e.key : null;
+          if (k) { e.preventDefault(); wortKey(mid, k, api); }
+        };
+        document.addEventListener('keydown', onKey);
+      }
       api.body.addEventListener('submit', (e) => {
         e.preventDefault();
         const inp = $('#eg-in', api.el);
@@ -2848,6 +3037,8 @@ function gameSheet(mid) {
         else if (t('[data-sh-mix]')) gameMove(mid, (g) => shipsShuffle(g, state.me));
         else if (t('[data-sh-ready]')) gameMove(mid, (g) => shipsReady(g, state.me));
         else if ((b = t('[data-rps]'))) gameMove(mid, (g) => rpsPick(g, state.me, b.dataset.rps));
+        else if ((b = t('[data-wk]'))) wortKey(mid, b.dataset.wk, api);
+        else if ((b = t('[data-mem]'))) { if (!gameMove(mid, (g) => memoryFlip(g, state.me, +b.dataset.mem))) { const g = gameMsg(mid)?.game; if (g && !g.winner && g.turn !== state.me) toast(`${dn(oppOf(g))} ist gerade dran`); } }
         else if ((b = t('[data-card]'))) farbenTap(mid, b.dataset.card, api);
         else if ((b = t('[data-color]'))) { const c = ui.pick; ui.pick = null; gameMove(mid, (g) => farbenPlay(g, state.me, c, { color: b.dataset.color })); paint(api); }
         else if (t('[data-fb-cancel]')) { ui.pick = null; ui.gift = false; paint(api); }
@@ -2860,6 +3051,46 @@ function gameSheet(mid) {
     onClose: () => { delete gameUi[mid]; },
   });
 }
+/* ─── Wortduell: Bildschirm-Tastatur ─── */
+const WK_ROWS = ['QWERTZUIOPÜ', 'ASDFGHJKLÖÄ', '<YXCVBNM>'];
+function wortKey(mid, k, api) {
+  const ui = gameUi[mid], g = gameMsg(mid)?.game;
+  if (!ui || !g || g.winner) return;
+  const setup = g.phase === 'setup';
+  if (setup ? g.secret[state.me] : wortDone(g, state.me)) return;
+  const d = ui.draft || '';
+  if (k === 'back') ui.draft = d.slice(0, -1);
+  else if (k === 'enter') {
+    if (d.length < WORT_LEN) { haptic([10, 40, 10]); return toast(`Das Wort braucht ${WORT_LEN} Buchstaben`); }
+    if (gameMove(mid, (x) => (setup ? wortSetSecret(x, state.me, d) : wortGuess(x, state.me, d)))) ui.draft = '';
+  } else {
+    const ch = wortClean(k);
+    if (ch.length === 1 && d.length < WORT_LEN) { ui.draft = d + ch; haptic(4); }
+  }
+  api.refresh?.(api);
+}
+const WT_CLS = { g: 'ok', y: 'near', '-': 'no' };
+function wortRow(word, answer, { hide = false, draft = false } = {}) {
+  const sc = word && answer && !draft ? wortScore(word, answer) : '';
+  return `<div class="wt-row">${Array.from({ length: WORT_LEN }, (_, i) => {
+    const ch = word?.[i] || '';
+    return `<i class="${sc ? WT_CLS[sc[i]] : ch ? 'typed' : ''}">${hide ? '' : esc(ch)}</i>`;
+  }).join('')}</div>`;
+}
+function wortBoard(guesses, answer, { draft = null, hide = false, small = false } = {}) {
+  const rows = guesses.map((w) => wortRow(w, answer, { hide }));
+  if (draft != null && rows.length < WORT_TRIES) rows.push(wortRow(draft, null, { draft: true }));
+  while (rows.length < WORT_TRIES) rows.push(wortRow('', null));
+  return `<div class="wt-board ${small ? 'small' : ''}">${rows.join('')}</div>`;
+}
+function wortKeyboard(guesses, answer, label) {
+  const st = {};
+  for (const w of guesses) { const sc = wortScore(w, answer); [...w].forEach((ch, i) => { const v = sc[i]; if (v === 'g' || (v === 'y' && st[ch] !== 'g') || (v === '-' && !st[ch])) st[ch] = v; }); }
+  return `<div class="wt-kb">${WK_ROWS.map((r) => `<div>${[...r].map((ch) => (ch === '<' ? `<button class="wide" data-wk="enter">${label}</button>`
+    : ch === '>' ? '<button class="wide" data-wk="back" aria-label="Löschen">⌫</button>'
+      : `<button class="${st[ch] ? WT_CLS[st[ch]] : ''}" data-wk="${ch}">${ch}</button>`)).join('')}</div>`).join('')}</div>`;
+}
+
 function farbenTap(mid, card, api) {
   const ui = gameUi[mid], g = gameMsg(mid)?.game;
   if (!g || g.winner) return;
@@ -2923,6 +3154,41 @@ function gameBody(m) {
         return `<i class="${sunkMine.has(i) ? 'sunk' : hit ? 'hit' : myCells.has(i) ? 'ship' : shot ? 'miss' : ''} ${g.lastShot === i && g.lastBy === opp ? 'last' : ''}">${hit ? '✕' : shot ? '•' : ''}</i>`;
       }).join('')}</div>
       <p class="small muted center">Treffer: du darfst nochmal schießen · Wasser: ${esc(dn(opp))} ist dran</p>${end}`;
+  }
+  if (g.kind === 'wort') {
+    const ui = gameUi[m.id] || {}, draft = ui.draft || '';
+    const mineG = g.guesses[state.me] || [], oppG = g.guesses[opp] || [];
+    if (g.phase === 'setup') {
+      if (g.secret[state.me]) return `${head}<p class="center">Dein Wort für ${esc(dn(opp))}: <b class="wt-secret">${esc(g.secret[state.me])}</b></p>
+        <p class="small muted center">Sobald sich ${esc(dn(opp))} auch ein Wort ausgedacht hat, geht's los. Ihr ratet gleichzeitig.</p>`;
+      return `${head}<p class="small muted center" style="margin:0">Denk dir ein Wort mit ${WORT_LEN} Buchstaben aus. ${esc(dn(opp))} muss es erraten, du rätst das Wort von ${esc(dn(opp))}.</p>
+        ${wortRow(draft, null, { draft: true })}${wortKeyboard([], '', 'Festlegen')}`;
+    }
+    const myAns = g.secret[opp], done = wortDone(g, state.me);
+    const oppLine = g.winner
+      ? `<div class="sea-label">${esc(dn(opp))} hat dein Wort <b>${esc(g.secret[state.me])}</b> ${wortSolved(g, opp) ? `in ${plural(oppG.length, 'Versuch', 'Versuchen')} erraten` : 'nicht erraten'}</div>${wortBoard(oppG, g.secret[state.me], { small: true })}`
+      : `<div class="sea-label">${esc(dn(opp))} rät dein Wort <b>${esc(g.secret[state.me])}</b> · ${oppG.length} von ${WORT_TRIES}${wortSolved(g, opp) ? ' · gelöst ✓' : ''}</div>${wortBoard(oppG, g.secret[state.me], { hide: true, small: true })}`;
+    const mineInfo = done ? `<p class="center">${wortSolved(g, state.me) ? `🎉 Gelöst in ${plural(mineG.length, 'Versuch', 'Versuchen')}!` : `Das Wort war <b>${esc(myAns)}</b>`}</p>` : '';
+    return `${head}<div class="sea-label">🔤 Wort von ${esc(dn(opp))} · Versuch ${Math.min(mineG.length + (done ? 0 : 1), WORT_TRIES)} von ${WORT_TRIES}</div>
+      ${wortBoard(mineG, myAns, { draft: done || g.winner ? null : draft })}${mineInfo}
+      ${!done && !g.winner ? wortKeyboard(mineG, myAns, 'Raten') : ''}
+      ${oppLine}
+      <p class="small muted center">Grün: richtige Stelle · Gelb: kommt im Wort vor · Wer weniger Versuche braucht, gewinnt</p>${end}`;
+  }
+  if (g.kind === 'memory') {
+    const myTurn = g.turn === state.me && !g.winner;
+    const shown = new Set([...g.open, ...g.last]);
+    const lastTxt = g.winner || g.last.length !== 2 ? '' : g.lastBy === state.me
+      ? (g.lastMatch ? '🎉 Paar gefunden! Du darfst nochmal.' : `Kein Paar. ${esc(dn(opp))} ist dran.`)
+      : (g.lastMatch ? `${esc(dn(opp))} hat ein Paar gefunden.` : `${esc(dn(opp))} hat ${esc(g.cards[g.last[0]])} und ${esc(g.cards[g.last[1]])} aufgedeckt. Merk sie dir!`);
+    return `${head}<div class="rps-score"><div><b>${g.score[state.me] || 0}</b><span>Du</span></div><i>:</i><div><b>${g.score[opp] || 0}</b><span>${esc(dn(opp))}</span></div></div>
+      ${lastTxt ? `<p class="center sea-last">${lastTxt}</p>` : ''}
+      <div class="mem ${myTurn ? 'turn' : ''}">${g.cards.map((c, i) => {
+        const own = g.owner[i], up = own || shown.has(i);
+        const cls = own ? (own === state.me ? 'up mine' : 'up theirs') : up ? `up ${g.open.includes(i) ? 'open' : g.lastMatch ? '' : 'miss'}` : '';
+        return own || !myTurn || g.open.includes(i) ? `<i class="${cls}">${up ? esc(c) : ''}</i>` : `<button class="${cls}" data-mem="${i}" aria-label="Karte ${i + 1}">${up ? esc(c) : ''}</button>`;
+      }).join('')}</div>
+      <p class="small muted center">${myTurn ? (g.open.length ? 'Jetzt die zweite Karte aufdecken' : 'Deck zwei Karten auf') : 'Paar: behalten und nochmal · kein Paar: die andere Person ist dran'}</p>${end}`;
   }
   if (g.kind === 'rps') {
     const cur = g.rounds[g.rounds.length - 1] || {};
@@ -5044,8 +5310,8 @@ function commentsSheet(id) {
     if (!p) return '<p class="muted">Beitrag wurde gelöscht.</p>';
     const cs = p.comments || [];
     // Oben immer der Original-Beitrag, auf den sich die Kommentare beziehen
-    const tag = p.type === 'poll' ? '<span class="type-tag poll">Umfrage</span>' : p.type === 'event' ? '<span class="type-tag event">Termin</span>' : p.type === 'voice' ? '<span class="type-tag voice">Sprachnachricht</span>' : '';
-    const body = p.type === 'poll' ? pollBody(p) : p.type === 'event' ? eventBody(p) : p.type === 'voice' ? voiceBody(p)
+    const tag = postTag(p);
+    const body = p.type === 'draw' ? drawBody(p) : p.type === 'poll' ? pollBody(p) : p.type === 'event' ? eventBody(p) : p.type === 'voice' ? voiceBody(p)
       : `${p.text ? longText(`p-${p.id}`, p.text) : ''}${mediaGrid(p)}`;
     const origin = `<div class="c-origin">
         <div class="post-head">${avatar(p.author, 36)}<div style="flex:1;min-width:0">
@@ -6248,7 +6514,7 @@ function postMenu(id) {
       <button data-m="pin">${I.pinned}<span>${p.pinned ? 'Nicht mehr anheften' : 'Oben anheften'}</span></button>
       ${p.type === 'event' ? `<button data-m="cal">${I.cal}<span>Zu meinem Kalender hinzufügen</span></button>` : ''}
       ${mine && p.type === 'poll' ? `<button data-m="close">${I.chart}<span>${p.poll.closed ? 'Umfrage wieder öffnen' : 'Umfrage beenden'}</span></button>` : ''}
-      ${mine ? `<button data-m="edit">${I.pen}<span>Bearbeiten</span></button>` : ''}
+      ${mine && p.type !== 'draw' ? `<button data-m="edit">${I.pen}<span>Bearbeiten</span></button>` : ''}
       ${mine ? `<button data-m="del" class="danger">${I.trash}<span>Löschen</span></button>` : ''}
     </div>`,
     onMount: (api) => api.body.addEventListener('click', async (e) => {
@@ -7190,7 +7456,10 @@ const ACTIONS = {
     if (top != null) requestAnimationFrame(() => { const b = document.querySelector(`[data-act="show-more"][data-k="${CSS.escape(d.k)}"]`); b?.scrollIntoView({ block: 'center' }); });
   },
   'text-toggle': (d) => { OPEN_TEXT.has(d.k) ? OPEN_TEXT.delete(d.k) : OPEN_TEXT.add(d.k); renderNow(false); },
-  compose: (d) => composeSheet(d.v),
+  compose: (d) => (d.v === 'draw' ? mmDrawSheet() : composeSheet(d.v)),
+  'mm-guess': (d) => mmGuessSheet(d.id),
+  'mm-view': (d) => mmGuessSheet(d.id),
+  'mm-reveal': (d) => mmReveal(d.id),
   like: (d) => toggleLike(d.id),
   react: (d) => react(d.id, d.e),
   'react-pick': (d) => reactSheet(d.id),

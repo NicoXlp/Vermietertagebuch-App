@@ -5,6 +5,16 @@
 // Bitte keine Browser-APIs hier verwenden.
 export const NEWS = [
   {
+    id: '2026-12-15-neu-spiele-2',
+    date: '2026-12-15',
+    label: '✨ Neue Funktionen',
+    items: [
+      { icon: '🎨', title: 'Montagsmaler', text: 'Neues Spiel für das ganze Haus: Über ＋ → „Montagsmaler“ einen Begriff malen. Das Bild erscheint im Social Hub (Reiter „Malen“), und alle raten mit. Wer es zuerst errät, gewinnt!' },
+      { icon: '🔤', title: 'Wortduell', text: 'Neues Minispiel im Privatchat: Beide denken sich ein Wort mit 5 Buchstaben aus und raten das Wort der anderen Person. Grün und Gelb helfen dabei, wer weniger Versuche braucht, gewinnt.' },
+      { icon: '🃏', title: 'Memory', text: 'Neues Minispiel im Privatchat: abwechselnd zwei Karten aufdecken und Paare sammeln. Wer mehr Paare findet, gewinnt.' },
+    ],
+  },
+  {
     id: '2026-12-15-neu-erinnern',
     date: '2026-12-15',
     label: '✨ Neue Funktionen',

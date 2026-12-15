@@ -2653,3 +2653,72 @@ html.snow-lite #snow .sn, html.snow-lite #snow .sn-sway { animation-play-state: 
 .nudge-btn:active { transform: rotate(-14deg) scale(1.1); transition: transform .12s; }
 .nudge-box { margin-top: 14px; }
 .nudge-box p { margin: 6px 4px 0; }
+
+/* ─── Wortduell ─────────────────────────────────────────────────────────── */
+.wt-board { display: grid; gap: 5px; width: min(100%, 236px); margin: 2px auto 0; }
+.wt-board.small { width: min(70%, 190px); gap: 4px; }
+.wt-row { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; width: min(100%, 236px); margin: 0 auto; }
+.wt-board.small .wt-row { gap: 4px; }
+.wt-row i {
+  aspect-ratio: 1; display: grid; place-items: center; border-radius: 10px; font-style: normal; font-weight: 800; font-size: 21px;
+  border: 2px solid color-mix(in srgb, var(--text) 16%, transparent); text-transform: uppercase;
+}
+.wt-board.small .wt-row i { border-radius: 8px; font-size: 14px; border-width: 1.5px; }
+.wt-row i.typed { border-color: color-mix(in srgb, var(--text) 45%, transparent); }
+.wt-row i.ok, .wt-kb .ok { background: #2fa84f; border-color: #2fa84f; color: #fff; }
+.wt-row i.near, .wt-kb .near { background: #d9a21b; border-color: #d9a21b; color: #fff; }
+.wt-row i.no { background: color-mix(in srgb, var(--text) 22%, transparent); border-color: transparent; color: var(--text); }
+.wt-kb .no { opacity: .38; }
+.wt-kb { display: grid; gap: 6px; margin-top: 6px; }
+.wt-kb > div { display: flex; justify-content: center; gap: 4px; }
+.wt-kb button {
+  flex: 1 1 0; max-width: 36px; min-width: 0; height: 44px; border-radius: 9px; font-weight: 700; font-size: 15px;
+  background: color-mix(in srgb, var(--text) 10%, transparent); transition: transform .1s;
+}
+.wt-kb button.wide { flex: 1.7 1 0; max-width: 64px; font-size: 13px; }
+.wt-kb button:active { transform: scale(.9); }
+.wt-secret { letter-spacing: .12em; }
+
+/* ─── Memory ────────────────────────────────────────────────────────────── */
+.mem { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; width: min(100%, 264px); margin: 4px auto 0; }
+.mem > * {
+  aspect-ratio: 1; display: grid; place-items: center; border-radius: 12px; font-size: 27px; font-style: normal; line-height: 1;
+  background: linear-gradient(145deg, var(--accent), color-mix(in srgb, var(--accent) 55%, #6d28d9));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .25), 0 2px 6px rgba(0, 0, 0, .15);
+  transition: transform .15s;
+}
+.mem > button:active { transform: scale(.92); }
+.mem > .up { background: var(--glass-bg-strong, #fff); box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--text) 12%, transparent); }
+.mem > .up.open, .mem > .up.miss { animation: memFlip .28s ease-out; }
+.mem > .up.open { box-shadow: inset 0 0 0 2.5px var(--accent); }
+.mem > .up.miss { box-shadow: inset 0 0 0 2.5px #d9a21b; }
+.mem > .up.mine { box-shadow: inset 0 0 0 2.5px #2fa84f; opacity: .7; }
+.mem > .up.theirs { opacity: .38; }
+.mem:not(.turn) > * { cursor: default; }
+@keyframes memFlip { from { transform: rotateY(90deg); } }
+@media (prefers-reduced-motion: reduce) { .mem > .up.open, .mem > .up.miss { animation: none; } }
+
+/* ─── Montagsmaler ──────────────────────────────────────────────────────── */
+.type-tag.draw { background: color-mix(in srgb, #8e4ec6 16%, transparent); color: #a06ad9; }
+.mm-frame { display: block; width: 100%; max-width: 360px; margin: 10px auto 0; padding: 0; border-radius: 18px; overflow: hidden; background: #fff;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .08), 0 2px 8px rgba(0, 0, 0, .12); }
+.mm-frame.big { max-width: 420px; margin: 0 auto 12px; }
+.mm-pic { display: block; width: 100%; height: auto; aspect-ratio: 1; }
+.mm-pic path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.mm-st { margin-top: 10px; text-align: center; font-size: 15px; }
+.mm-st.won { font-weight: 750; color: var(--success); }
+.mm-acts { display: flex; justify-content: center; margin-top: 8px; }
+.mm-guesses { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 10px; }
+.mm-guesses span { font-size: 13px; padding: 4px 10px; border-radius: 999px; background: color-mix(in srgb, var(--text) 8%, transparent); }
+.mm-guesses small { opacity: .6; }
+.mm-words { display: flex; flex-wrap: wrap; gap: 8px; }
+.mm-words .chip.on { background: var(--accent); color: #fff; }
+.mm-canvas { width: 100%; max-width: 420px; margin: 0 auto; border-radius: 18px; overflow: hidden; background: #fff; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .1); }
+.mm-canvas canvas { display: block; width: 100%; height: auto; aspect-ratio: 1; touch-action: none; cursor: crosshair; }
+.mm-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 7px; margin-top: 12px; }
+.mm-tools .spacer { flex: 1; }
+.mm-col { width: 27px; height: 27px; border-radius: 50%; background: var(--c); box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .5); transition: transform .15s; }
+.mm-col.on { transform: scale(1.18); box-shadow: 0 0 0 3px var(--bg), 0 0 0 5px var(--c); }
+.mm-tools .mm-tool[data-mm-erase] { padding: 4px 8px; font-size: 15px; }
+.mm-tool { padding: 7px 12px; border-radius: 999px; font-size: 13px; font-weight: 650; background: color-mix(in srgb, var(--text) 8%, transparent); }
+.mm-tool.on { background: var(--accent); color: #fff; }

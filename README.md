@@ -9,7 +9,7 @@ In einem Haus mit mehreren Parteien oder einer WG gehen Absprachen schnell unter
 - 🤝 **Faires Miteinander:** Alle sehen, was ansteht und wer sich kümmert. Das vermeidet Missverständnisse und Streit.
 - ✅ **Nichts bleibt liegen:** Aufgaben werden verteilt, wiederholen sich automatisch und lassen sich abhaken.
 - 🗑️ **Nie wieder die Tonne vergessen:** Die App kennt die Abholtermine, weiß, wer dran ist, und erinnert rechtzeitig.
-- 💬 **Gemeinschaft stärken:** Neuigkeiten, Fotos und Umfragen teilen, Termine vom Grillabend bis zur Hausversammlung gemeinsam planen.
+- 💬 **Gemeinschaft stärken:** Neuigkeiten, Fotos und Umfragen teilen, Montagsmaler spielen, Termine vom Grillabend bis zur Hausversammlung gemeinsam planen.
 - 🔔 **Immer informiert:** Push-Mitteilungen, auch wenn die App geschlossen ist. Jede:r stellt selbst ein, was ankommt.
 - 🛒 **Alltag leichter machen:** gemeinsame Einkaufsliste fürs Haus, private Einkaufslisten, Verleih-Liste, Paket-Hinweise und Abwesenheiten für den Urlaub.
 - 🎉 **Gute Stimmung:** Geburtstage mit Konfetti, Wochen-Champion und ein Wochenrückblick am Sonntag.
@@ -54,6 +54,7 @@ Die gleiche Übersicht gibt es auch in der App unter **Haus → Über die App �
 - Beiträge mit Text, **Fotos, Videos (bis 1 Minute) und GIFs**
 - **Umfragen** (auch Mehrfachauswahl)
 - **Sprachnachrichten** als Beitrag
+- **🎨 Montagsmaler** (Gemeinschaftsspiel): über **＋ → Montagsmaler** oder den Reiter **„Malen“** einen Begriff wählen (Vorschläge oder eigener Begriff) und mit 8 Farben, dünn/dick, Radierer und Zurück malen. Das Bild erscheint im Social Hub, alle anderen tippen auf **„Raten“**; falsche Tipps sieht jede:r, wer es zuerst errät, gewinnt die Runde (Mitteilung an alle). Wer gemalt hat, kann jederzeit auflösen
 - Likes, Emoji-Reaktionen und **Kommentare** mit Antworten, Likes, Reaktionen, **Stickern und GIFs**
 - **@Name** markiert eine Person, **@everyone** alle im Haus
 - Beiträge oben anheften
@@ -79,6 +80,8 @@ Im Privatchat über **＋ → 🎮 Minispiel** starten. Ihr spielt abwechselnd g
 - **✊ Schnick-Schnack-Duell**: Schere, Stein, Papier, wer zuerst 2 Runden gewinnt. Auf Wunsch mit Einsatz (z. B. „Verlierer bringt den Müll raus“)
 - **🔴 4 Gewinnt**: abwechselnd Steine einwerfen, vier in einer Reihe (waagerecht, senkrecht oder schräg) gewinnt
 - **🚢 Schiffe versenken**: Flotte (5 Schiffe auf 8×8 Feldern) mischen und „Bereit“ tippen, dann abwechselnd schießen. Bei einem Treffer darfst du nochmal, wer zuerst alle Schiffe versenkt, gewinnt
+- **🔤 Wortduell**: Beide denken sich ein Wort mit 5 Buchstaben aus und raten gleichzeitig das Wort der anderen Person, mit 6 Versuchen und Farben wie bei Wordle (grün: richtige Stelle, gelb: kommt vor). Eigene Bildschirm-Tastatur mit Ä, Ö, Ü, am PC geht auch die echte Tastatur. Wer weniger Versuche braucht, gewinnt
+- **🃏 Memory**: 10 Paare mit Haus-Motiven. Abwechselnd zwei Karten aufdecken, bei einem Paar darfst du nochmal. Die zuletzt aufgedeckten Karten der anderen Person bleiben zum Merken sichtbar, wer mehr Paare findet, gewinnt
 - Nach dem Spiel direkt eine **Revanche** starten
 
 ### 🎞️ GIFs
@@ -250,7 +253,7 @@ Der Schlüssel liegt damit nur beim Cloudflare Worker (Endpunkt `GET /gifs?q=…
 | `js/news.js` | Meldungen für „Neues“ (neue Meldung = Push an alle) |
 | `js/store.js` | Datenschicht: lokal (localStorage) oder Firebase Firestore |
 | `js/trash-logic.js` | Abholtermine, Rotation (mit Abwesenheit), Erinnerungslogik, Wochenpunkte (App **und** Server) |
-| `js/games.js` | Spiellogik der Minispiele (Tic-Tac-Toe, 4 Farben, Emoji-Rätsel, Duell) |
+| `js/games.js` | Spiellogik der Minispiele (Tic-Tac-Toe, 4 Farben, Emoji-Rätsel, Duell, 4 Gewinnt, Schiffe versenken, Wortduell, Memory) |
 | `js/ics.js` | iCalendar Import/Export |
 | `js/media.js` | Fotos verkleinern, Videos verkleinern/kürzen, GIFs, stückweise speichern & laden |
 | `scripts/send-reminders.mjs` | Push-Versand alle 5 Min., Müll-Erinnerungen, Geburtstage, Verleih-Erinnerungen, Wochenrückblick, Aufräumen alter Fotos/Videos (GitHub Action) |

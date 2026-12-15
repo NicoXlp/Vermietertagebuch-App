@@ -10,6 +10,8 @@ export const GAMES = {
   rps: { name: 'Schnick-Schnack-Duell', icon: '✊', desc: 'Wer zuerst 2 Runden gewinnt, mit Einsatz' },
   vier: { name: '4 Gewinnt', icon: '🔴', desc: 'Steine einwerfen, vier in einer Reihe gewinnt' },
   ships: { name: 'Schiffe versenken', icon: '🚢', desc: 'Finde und versenke die Flotte der anderen Person' },
+  wort: { name: 'Wortduell', icon: '🔤', desc: 'Errate das Wort mit 5 Buchstaben der anderen Person, wer weniger Versuche braucht, gewinnt' },
+  memory: { name: 'Memory', icon: '🃏', desc: 'Abwechselnd zwei Karten aufdecken, wer mehr Paare findet, gewinnt' },
 };
 
 export const other = (g, id) => g.players.find((p) => p !== id);
@@ -290,10 +292,75 @@ export function shipsShoot(g, me, i) {
   return { ...n, winner: won ? me : null, turn: won ? null : hit ? me : opp };
 }
 
+/* ─── Wortduell ──────────────────────────────────────────────────────────────
+   Beide denken sich ein Wort mit 5 Buchstaben aus und raten dann gleichzeitig das Wort der anderen Person
+   (6 Versuche, Farben wie bei Wordle). Wer weniger Versuche braucht, gewinnt; gleich viele = unentschieden.
+   secret: { [Spieler]: 'HAUSE' } · guesses: { [Spieler]: ['…'] } (Tipps auf das Wort der anderen Person) */
+export const WORT_LEN = 5, WORT_TRIES = 6;
+export const wortClean = (s) => String(s || '').toUpperCase().replace(/ß/g, 'SS').replace(/[^A-ZÄÖÜ]/g, '');
+export const wortValid = (w) => new RegExp(`^[A-ZÄÖÜ]{${WORT_LEN}}$`).test(w);
+/** Bewertung je Buchstabe: 'g' richtig an der richtigen Stelle, 'y' kommt vor, '-' kommt nicht (mehr) vor */
+export function wortScore(guess, answer) {
+  const g = [...guess], a = [...answer], res = Array(g.length).fill('-'), rest = {};
+  g.forEach((ch, i) => { if (ch === a[i]) res[i] = 'g'; else rest[a[i]] = (rest[a[i]] || 0) + 1; });
+  g.forEach((ch, i) => { if (res[i] !== 'g' && rest[ch] > 0) { res[i] = 'y'; rest[ch] -= 1; } });
+  return res.join('');
+}
+export function wortNew(a, b) { return { kind: 'wort', players: [a, b], phase: 'setup', secret: { [a]: '', [b]: '' }, guesses: { [a]: [], [b]: [] }, turn: null, winner: null }; }
+export const wortSolved = (g, id) => g.phase === 'play' && (g.guesses[id] || []).includes(g.secret[other(g, id)]);
+export const wortDone = (g, id) => g.phase === 'play' && (wortSolved(g, id) || (g.guesses[id] || []).length >= WORT_TRIES);
+export function wortSetSecret(g, me, word) {
+  const w = wortClean(word);
+  if (g.phase !== 'setup' || !g.players.includes(me) || g.secret[me] || !wortValid(w)) return null;
+  const secret = { ...g.secret, [me]: w };
+  return { ...g, secret, phase: g.players.every((p) => secret[p]) ? 'play' : 'setup' };
+}
+/** Punkte = benötigte Versuche (nicht gelöst = 7). Steht der Sieg schon fest, wird sofort entschieden. */
+function wortDecide(g) {
+  const [a, b] = g.players;
+  const score = (id) => (wortSolved(g, id) ? g.guesses[id].length : WORT_TRIES + 1);
+  const best = (id) => (wortDone(g, id) ? score(id) : (g.guesses[id] || []).length + 1);
+  const da = wortDone(g, a), db = wortDone(g, b);
+  if (da && db) return score(a) === score(b) ? 'draw' : score(a) < score(b) ? a : b;
+  if (da && score(a) < best(b)) return a;
+  if (db && score(b) < best(a)) return b;
+  return null;
+}
+export function wortGuess(g, me, word) {
+  const w = wortClean(word);
+  if (g.winner || g.phase !== 'play' || !g.players.includes(me) || wortDone(g, me) || !wortValid(w)) return null;
+  const n = { ...g, guesses: { ...g.guesses, [me]: [...(g.guesses[me] || []), w] } };
+  return { ...n, winner: wortDecide(n) };
+}
+
+/* ─── Memory ─────────────────────────────────────────────────────────────────
+   20 Karten (10 Paare). Wer dran ist, deckt zwei Karten auf: Paar → behalten und nochmal, sonst ist die
+   andere Person dran. Die zuletzt aufgedeckten Karten bleiben für beide sichtbar, bis der nächste Zug beginnt.
+   owner: je Karte '' oder Spieler-ID · open: erste aufgedeckte Karte des laufenden Zugs · last: zuletzt aufgedecktes Paar */
+export const MEM_FACES = ['🏠', '🔑', '🗑️', '📦', '🛒', '🎄', '☕', '🍕', '🐱', '🌻', '🚲', '🎮', '🧦', '🍪', '⭐', '🎁', '🐶', '🍋'];
+export const MEM_PAIRS = 10;
+export function memoryNew(a, b, rnd = Math.random) {
+  const faces = shuffle(MEM_FACES, rnd).slice(0, MEM_PAIRS);
+  return { kind: 'memory', players: [a, b], turn: a, cards: shuffle([...faces, ...faces], rnd), owner: Array(MEM_PAIRS * 2).fill(''),
+    open: [], last: [], lastBy: null, lastMatch: false, score: { [a]: 0, [b]: 0 }, winner: null };
+}
+export function memoryFlip(g, me, i) {
+  if (g.winner || g.turn !== me || !(i >= 0 && i < g.cards.length) || g.owner[i] || g.open.includes(i)) return null;
+  if (!g.open.length) return { ...g, open: [i], last: [], lastBy: me, lastMatch: false };
+  const j = g.open[0];
+  if (g.cards[i] !== g.cards[j]) return { ...g, open: [], last: [j, i], lastBy: me, lastMatch: false, turn: other(g, me) };
+  const owner = [...g.owner]; owner[i] = me; owner[j] = me;
+  const score = { ...g.score, [me]: (g.score[me] || 0) + 1 };
+  let winner = null;
+  if (owner.every(Boolean)) { const o = other(g, me); winner = score[me] === score[o] ? 'draw' : score[me] > score[o] ? me : o; }
+  return { ...g, owner, score, open: [], last: [j, i], lastBy: me, lastMatch: true, winner, turn: winner ? null : me };
+}
+
 /** Wer ist gerade dran? (Duell: alle, die in der aktuellen Runde noch nicht gewählt haben) */
 export function waitingFor(g) {
   if (!g || g.winner) return [];
   if (g.kind === 'rps') { const cur = g.rounds[g.rounds.length - 1] || {}; return g.players.filter((p) => !cur[p]); }
   if (g.kind === 'ships' && g.phase === 'setup') return g.players.filter((p) => !g.ready?.[p]);
+  if (g.kind === 'wort') return g.phase === 'setup' ? g.players.filter((p) => !g.secret?.[p]) : g.players.filter((p) => !wortDone(g, p));
   return g.turn ? [g.turn] : [];
 }
