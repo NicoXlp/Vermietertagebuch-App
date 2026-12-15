@@ -16,10 +16,12 @@
     // Handys (iPhone, Android-Handys) erkennen: Navigationsleiste bleibt unten.
     // Android-Tablets schicken kein „Mobile“ mit und bekommen die Leiste rechts.
     if (/iPhone|iPod|Android.+Mobile|Mobile.+Android/i.test(navigator.userAgent)) document.documentElement.classList.add('phone-ua');
+    // Chrome (und andere Chromium-Browser, Chrome auf dem iPhone): Glas der Kacheln ohne Weichzeichner, sonst ruckelt das Scrollen
+    if (window.chrome || /CriOS|EdgiOS|SamsungBrowser/i.test(navigator.userAgent)) document.documentElement.classList.add('lite-glass');
   </script>
   <link rel="icon" href="icons/favicon-64.png?v=4" type="image/png">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=4">
-  <link rel="stylesheet" href="css/style.css?v=270">
+  <link rel="stylesheet" href="css/style.css?v=271">
 </head>
 <body>
   <!-- Startanimation: Kalender-Tagebuch (steht direkt im HTML, damit sie sofort erscheint) -->
@@ -240,6 +242,6 @@
 
   <div id="toasts" aria-live="polite"></div>
 
-  <script type="module" src="js/app.js?v=270"></script>
+  <script type="module" src="js/app.js?v=271"></script>
 </body>
 </html>

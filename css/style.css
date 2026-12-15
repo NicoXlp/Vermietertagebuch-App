@@ -2628,3 +2628,11 @@ html.pal-silvester[data-theme="dark"] .backdrop::before { opacity: .3; }
 
 /* Wetter-Himmel außerhalb des Bildes: Animationen anhalten */
 .sky-fx.fx-off i, .sky-fx.fx-off span { animation-play-state: paused !important; }
+
+/* Chrome: Der Weichzeichner hinter jeder einzelnen Kachel muss beim Scrollen in jedem Bild neu berechnet werden
+   und lässt Chrome ruckeln. Hinter den Kacheln liegen nur die weichen Farbflächen – dort ist der Weichzeichner
+   ohnehin kaum zu sehen. Daher nur die Farbverstärkung behalten. Leiste, Kopf und Fenster bleiben unverändert. */
+html.lite-glass #view .card, html.lite-glass #view .glass, html.lite-glass #view .chip-glass, html.lite-glass #view .seg,
+html.lite-glass .sheet-body .card, html.lite-glass .sheet-body .chip-glass, html.lite-glass .sheet-body .seg {
+  -webkit-backdrop-filter: saturate(185%); backdrop-filter: saturate(185%);
+}
