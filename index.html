@@ -21,7 +21,7 @@
   </script>
   <link rel="icon" href="icons/favicon-64.png?v=4" type="image/png">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=4">
-  <link rel="stylesheet" href="css/style.css?v=271">
+  <link rel="stylesheet" href="css/style.css?v=272">
 </head>
 <body>
   <!-- Startanimation: Kalender-Tagebuch (steht direkt im HTML, damit sie sofort erscheint) -->
@@ -71,7 +71,8 @@
       var W = 420, T = 520, dpr = Math.min(2, window.devicePixelRatio || 1);
       // Ebenen: fern (klein, blass, langsam) · mitte · nah (größer, schneller)
       var L = [[20, .9, 1.6, .22, .4, 24, 10], [14, 1.4, 2.3, .3, .5, 36, 16], [9, 2, 3, .38, .6, 52, 24]];
-      function tile(seed, n, r0, r1, a0, a1, col) {
+      // Kachel zeichnen und asynchron als Bild ablegen (toBlob blockiert den Start nicht – toDataURL hielt die Startanimation an)
+      function tile(seed, n, r0, r1, a0, a1, col, set) {
         var c = document.createElement('canvas'); c.width = W * dpr; c.height = T * dpr;
         var x = c.getContext('2d'); x.scale(dpr, dpr); x.fillStyle = col;
         var s = seed; function rnd() { s = (s * 16807) % 2147483647; return s / 2147483647; }
@@ -84,15 +85,19 @@
             x.beginPath(); x.arc(px + dx, py + dy, r, 0, 6.2832); x.fill();
           }
         }
-        return 'url(' + c.toDataURL('image/png') + ')';
+        if (c.toBlob) c.toBlob(function (bl) { set('url(' + URL.createObjectURL(bl) + ')'); }, 'image/png');
+        else set('url(' + c.toDataURL('image/png') + ')');
       }
+      var th = document.documentElement.dataset.theme, light = th ? th === 'light' : matchMedia('(prefers-color-scheme: light)').matches;
       el = document.createElement('div'); el.id = 'snow'; el.setAttribute('aria-hidden', 'true');
       L.forEach(function (l, i) {
         var sway = document.createElement('div'); sway.className = 'sn-sway';
         sway.style.animationDuration = (5 + i * 1.7) + 's'; sway.style.setProperty('--sw', l[6] + 'px');
         var f = document.createElement('div'); f.className = 'sn';
-        f.style.setProperty('--d', tile(7 + i * 31, l[0], l[1], l[2], l[3], l[4], '#ffffff'));
-        f.style.setProperty('--l', tile(7 + i * 31, l[0], l[1], l[2], l[3] + .1, l[4] + .15, '#9fb3d6'));
+        var dk = function () { tile(7 + i * 31, l[0], l[1], l[2], l[3], l[4], '#ffffff', function (u) { f.style.setProperty('--d', u); }); };
+        var lt = function () { tile(7 + i * 31, l[0], l[1], l[2], l[3] + .1, l[4] + .15, '#9fb3d6', function (u) { f.style.setProperty('--l', u); }); };
+        // Nur die gerade sichtbare Variante (hell/dunkel) sofort zeichnen, die andere erst nach dem Start
+        if (light) { lt(); setTimeout(dk, 4000); } else { dk(); setTimeout(lt, 4000); }
         f.style.setProperty('--t', T + 'px'); f.style.backgroundSize = W + 'px ' + T + 'px';
         f.style.animationDuration = (T / l[5]) + 's';
         sway.appendChild(f); el.appendChild(sway);
@@ -242,6 +247,6 @@
 
   <div id="toasts" aria-live="polite"></div>
 
-  <script type="module" src="js/app.js?v=271"></script>
+  <script type="module" src="js/app.js?v=272"></script>
 </body>
 </html>

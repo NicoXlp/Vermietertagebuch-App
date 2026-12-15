@@ -2634,5 +2634,10 @@ html.pal-silvester[data-theme="dark"] .backdrop::before { opacity: .3; }
    ohnehin kaum zu sehen. Daher nur die Farbverstärkung behalten. Leiste, Kopf und Fenster bleiben unverändert. */
 html.lite-glass #view .card, html.lite-glass #view .glass, html.lite-glass #view .chip-glass, html.lite-glass #view .seg,
 html.lite-glass .sheet-body .card, html.lite-glass .sheet-body .chip-glass, html.lite-glass .sheet-body .seg {
-  -webkit-backdrop-filter: saturate(185%); backdrop-filter: saturate(185%);
+  -webkit-backdrop-filter: none; backdrop-filter: none;
 }
+/* Chrome: Jede Glasfläche (auch nur mit Farbverstärkung) wird neu berechnet, sobald sich darüber etwas bewegt –
+   beim Schneefall also in jedem Bild. Deshalb oben gar kein Filter auf den Kacheln. Außerdem fällt der Schnee hier
+   ohne Maske bis ganz unten (hinter die Leiste): die weiche Ausblend-Maske kostet Chrome in jedem Bild einen
+   zusätzlichen Durchgang über den ganzen Bildschirm. */
+html.lite-glass #snow { bottom: 0; right: 0; -webkit-mask-image: none; mask-image: none; }
