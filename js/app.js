@@ -1168,8 +1168,8 @@ function buildTabbar() {
     if (e.key === 'Enter' || e.key === ' ') { const t = e.target.closest('.tab'); if (t) { e.preventDefault(); switchTab(t.dataset.tab); } }
   });
 
-  // Lichtbrechung nur dort, wo der Browser SVG-Filter als backdrop-filter kann (Chromium)
-  if (window.chrome && CSS.supports('backdrop-filter', 'url(#lg-refract)')) document.documentElement.classList.add('refract');
+  // Lichtbrechung per SVG-Filter (gab es nur in Chrome) ist abgeschaltet: Chrome rechnet sie beim Ziehen der Leiste
+  // in jedem Bild ohne Grafikchip – das ließ die Leiste ruckeln. Die Linse nutzt jetzt überall den normalen Weichzeichner.
 
   let placed = false;
   // Leiste ändert ihre Größe (Drehen, Fenster, Wechsel unten/rechts) → neu messen und Regler setzen
