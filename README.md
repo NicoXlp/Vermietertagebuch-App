@@ -31,6 +31,7 @@ Die gleiche Übersicht gibt es auch in der App unter **Haus → Über die App �
 - Aufgaben eintragen, zuweisen, wiederholen (täglich, wöchentlich, monatlich) und reihum weitergeben
 - **Aufgaben für alle:** beim Anlegen wählbar, ob **„👥 Alle ihren Teil“** (z. B. Haus wischen: erst erledigt, wenn alle ihren Teil abgehakt haben; Fortschritt „👥 2/5“, wer noch fehlt im Aufgabenfenster, Mitteilung an die Fehlenden und an alle, sobald alles erledigt ist; Abwesende zählen nicht mit, Punkte je erledigtem Teil) oder **„🙋 Eine:r für alle“** (erledigt, sobald eine Person abhakt)
 - Übersicht pro Person: überfällig, heute, demnächst
+- **🔔 An überfällige Aufgaben erinnern:** bei überfälligen Aufgaben anderer per 🔔 in der Liste oder im Aufgabenfenster; die Zuständigen (bei „Alle ihren Teil“ alle, die noch fehlen) bekommen eine Mitteilung, höchstens alle 6 Stunden je Aufgabe, mit Anzeige, wer zuletzt erinnert hat
 - Private Aufgaben direkt aus dem Privatchat zuteilen
 - Wer im Urlaub ist, wird beim Weitergeben reihum automatisch übersprungen
 
@@ -132,7 +133,7 @@ Im Privatchat über **＋ → 🎮 Minispiel** starten. Ihr spielt abwechselnd g
 - Die zuständige Person setzt den Status (Offen, In Arbeit, Erledigt), die meldende Person bekommt Bescheid
 
 ### 🔔 Mitteilungen
-- Push-Mitteilungen auch bei geschlossener App: Aufgaben, Müll, Beiträge, Kommentare & Reaktionen, Privatnachrichten, Markierungen, Anstupsen, Termine, Einkaufslisten, Verleih, Pakete, Mängel, Wetter (Glätte und Sturm), Erinnerungen an Nachrichten, Geburtstage, Wochenrückblick, Wünsche und „Neues“
+- Push-Mitteilungen auch bei geschlossener App: Aufgaben, Müll, Beiträge, Kommentare & Reaktionen, Privatnachrichten, Markierungen, Anstupsen, Erinnerungen an überfällige Aufgaben, Termine, Einkaufslisten, Verleih, Pakete, Mängel, Wetter (Glätte und Sturm), Erinnerungen an Nachrichten, Geburtstage, Wochenrückblick, Wünsche und „Neues“
 - **Standardmäßig an**; jede Art einzeln abschaltbar. Die Einstellungen werden je Profil gesichert und nach einer Neuinstallation übernommen
 - Ist ein Gerät nicht angemeldet, zeigt die Startseite „Mitteilungen auf diesem Gerät noch nicht aktiv · Jetzt aktivieren“
 - **Android/Samsung:** Anleitung unter Mitteilungen (Benachrichtigungen erlauben, Akku „Nicht eingeschränkt“, nicht in „Apps im Tiefschlaf“); alle Mitteilungen werden mit hoher Dringlichkeit verschickt

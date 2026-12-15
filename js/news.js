@@ -5,6 +5,14 @@
 // Bitte keine Browser-APIs hier verwenden.
 export const NEWS = [
   {
+    id: '2026-12-15-neu-erinnern',
+    date: '2026-12-15',
+    label: '✨ Neue Funktionen',
+    items: [
+      { icon: '🔔', title: 'An Aufgaben erinnern', text: 'Ist eine Aufgabe von jemand anderem überfällig, kannst du die Person mit 🔔 erinnern, direkt in der Liste oder im Aufgabenfenster. Sie bekommt eine Mitteilung. Pro Aufgabe geht höchstens alle 6 Stunden eine Erinnerung raus.' },
+    ],
+  },
+  {
     id: '2026-12-14-neu-maengel-wetter',
     date: '2026-12-14',
     label: '✨ Neue Funktionen',
