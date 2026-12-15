@@ -2647,3 +2647,9 @@ html.lite-glass #snow { bottom: 0; right: 0; -webkit-mask-image: none; mask-imag
    blendet sie den Schnee sanft aus und hält ihn an (html.snow-lite, nur Chrome). */
 html.snow-lite #snow { opacity: 0; }
 html.snow-lite #snow .sn, html.snow-lite #snow .sn-sway { animation-play-state: paused; }
+
+/* Erinnern an überfällige Aufgaben */
+.nudge-btn { font-size: 16px; width: 32px; height: 32px; }
+.nudge-btn:active { transform: rotate(-14deg) scale(1.1); transition: transform .12s; }
+.nudge-box { margin-top: 14px; }
+.nudge-box p { margin: 6px 4px 0; }

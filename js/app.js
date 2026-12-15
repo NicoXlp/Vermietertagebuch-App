@@ -1430,6 +1430,31 @@ function dueInfo(t) {
   return `<span class="pill ${cls}">${I.cal}${esc(label)}</span>`;
 }
 
+/* ─── An überfällige Aufgaben erinnern ──────────────────────────────────────
+   Bei überfälligen Aufgaben anderer gibt es einen 🔔-Knopf. Erinnert werden die Zuständigen
+   (bei „Alle ihren Teil“: alle, die ihren Teil noch nicht abgehakt haben). Höchstens alle 6 Stunden je Aufgabe. */
+const NUDGE_GAP = 6 * 3600e3;
+const isOverdue = (t) => !!t && !t.done && !!t.due && t.due < today();
+function nudgeTargets(t) {
+  if (!isOverdue(t)) return [];
+  if (t.assignee) return t.assignee !== state.me && member(t.assignee) ? [t.assignee] : [];
+  if (isPartTask(t)) return partNeeded(t).filter((id) => id !== state.me && !partsOf(t).includes(id));
+  return [];
+}
+const nudgeNames = (ids) => (ids.length > 2 ? `${ids.length} Personen` : ids.map((id) => dn(id)).join(' und '));
+function nudgeTask(id) {
+  const t = state.tasks.find((x) => x.id === id);
+  const to = nudgeTargets(t);
+  if (!to.length) return toast('Hier gibt es niemanden zu erinnern');
+  const last = t.nudge?.at || 0;
+  if (Date.now() - last < NUDGE_GAP) return toast(`⏳ ${t.nudge.by === state.me ? 'Du hast' : `${dn(t.nudge.by)} hat`} ${relTime(last)} schon erinnert`);
+  haptic([10, 40, 10]);
+  const at = Date.now();
+  mutate('tasks', id, (x) => ({ ...x, nudge: { by: state.me, at } }));
+  emit('task_nudge', { title: `🔔 ${myName()} erinnert dich an eine Aufgabe`, body: `„${snippet(t.title, 90)}“ war am ${fmt(t.due, { day: 'numeric', month: 'long' })} fällig.`, to, tab: 'tasks', tag: `nudge-${id}` });
+  toast(`🔔 ${nudgeNames(to)} ${to.length === 1 ? 'wurde' : 'wurden'} erinnert`);
+}
+
 /** Aufgabenzeile. home: auf der Startseite ohne Abhak-Knopf (wurde zu oft aus Versehen getroffen) */
 function taskRow(t, { home = false } = {}) {
   const part = isPartTask(t) && !t.done, myPart = part && partsOf(t).includes(state.me);
@@ -1442,6 +1467,7 @@ function taskRow(t, { home = false } = {}) {
         : `${partInfo(t)}${dueInfo(t)}${t.repeat && t.repeat !== 'none' ? `<span class="pill">${I.repeat}${REPEAT[t.repeat]}${t.rotate ? ' · reihum' : ''}</span>` : ''}${t.notes ? `<span>${esc(t.notes.slice(0, 60))}${t.notes.length > 60 ? '…' : ''}</span>` : ''}`}
       </div>
     </button>
+    ${!home && nudgeTargets(t).length ? `<button class="icon-btn nudge-btn" data-act="task-nudge" data-id="${t.id}" aria-label="An die Aufgabe erinnern" title="Erinnern">🔔</button>` : ''}
     ${avatar(t.assignee || 'all', 30)}
   </div>`;
 }
@@ -4371,6 +4397,8 @@ function taskSheet(id, preset = {}) {
       <div id="priv-wrap" ${v.assignee && v.assignee !== state.me ? '' : 'hidden'}>${toggle('t-priv', '🔒 Privat – nur ihr beide seht diese Aufgabe', t ? !!t.private : !!preset.private)}</div>
       ${t?.history?.length ? `<div class="label" style="margin:14px 0 6px">Zuletzt erledigt</div><div class="small muted">${t.history.slice(0, 5).map((h) => `${esc(nameOf(h.by))} · ${relTime(h.at)}`).join('<br>')}</div>` : ''}
       ${t ? `<p class="small muted" style="margin-top:10px">Erstellt von ${esc(nameOf(t.createdBy))} · ${relTime(t.createdAt)}</p>` : ''}
+      ${t && nudgeTargets(t).length ? `<div class="nudge-box"><button type="button" class="btn block" id="t-nudge">🔔 ${esc(nudgeNames(nudgeTargets(t)))} erinnern</button>
+        ${t.nudge?.at ? `<p class="small muted">Zuletzt erinnert von ${t.nudge.by === state.me ? 'dir' : esc(nameOf(t.nudge.by))} · ${relTime(t.nudge.at)}</p>` : ''}</div>` : ''}
       <div class="sheet-actions">
         ${t ? `<button type="button" class="btn danger" id="del">Löschen</button>` : ''}
         <button class="btn primary" type="submit">${t ? 'Speichern' : 'Hinzufügen'}</button>
@@ -4378,6 +4406,13 @@ function taskSheet(id, preset = {}) {
     </form>`,
     onMount: (api) => {
       const f = $('#f', api.el);
+      $('#t-nudge', api.el)?.addEventListener('click', () => {
+        nudgeTask(t.id);
+        const n = state.tasks.find((x) => x.id === t.id)?.nudge, box = $('.nudge-box', api.el);
+        if (!n || !box) return;
+        let info = $('p', box); if (!info) { info = document.createElement('p'); info.className = 'small muted'; box.appendChild(info); }
+        info.textContent = `Zuletzt erinnert von ${n.by === state.me ? 'dir' : nameOf(n.by)} · ${relTime(n.at)}`;
+      });
       let everyone = v.everyone !== false;
       $('#t-who', f).addEventListener('change', (e) => { $('#priv-wrap', f).hidden = !e.target.value || e.target.value === state.me; $('#ev-wrap', f).hidden = !!e.target.value; });
       $('#ev-wrap', f).addEventListener('click', (e) => {
@@ -7042,6 +7077,7 @@ const ACTIONS = {
   'fb-list': () => fbListSheet(),
   'task-toggle': (d) => toggleTask(d.id),
   'task-edit': (d) => taskSheet(d.id),
+  'task-nudge': (d) => nudgeTask(d.id),
   'task-new': () => taskSheet(),
   'task-view': (d) => { state.taskView = d.v; renderNow(false); },
   'task-person': (d) => { state.taskPerson = d.v; renderNow(false); },

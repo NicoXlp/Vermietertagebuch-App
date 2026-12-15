@@ -87,6 +87,7 @@ export const DEFAULT_PREFS = { enabled: true, trash: true, dayBefore: true, hour
 export const EVENT_TYPES = [
   ['dm', '💬 Privatnachrichten an mich'],
   ['task_assigned', '📋 Mir wurde eine Aufgabe zugeteilt'],
+  ['task_nudge', '🔔 Erinnerung an meine überfälligen Aufgaben'],
   ['task_new', '📝 Neue Aufgaben'],
   ['task_done', '✅ Erledigte Aufgaben'],
   ['post_new', '📌 Neue Beiträge im Social Hub'],
