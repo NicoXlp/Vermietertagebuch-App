@@ -6356,8 +6356,8 @@ function termineView() {
     ${past.length ? `<div class="group-label" style="margin-top:18px">Vergangen · ${past.length}</div><div class="list card tight appt-past">${showPart('appt-past', past, 3).map(apptRow).join('')}</div>${moreLess('appt-past', past.length, 3)}` : ''}`;
 }
 
-/** Einmalig: alle Pakete, die bis zum 14.12.2026 angenommen wurden, sind abgeholt (still, ohne Mitteilung) */
-const PARCELS_CLEARED_UNTIL = 1797208400000;
+/** Einmalig: alle Pakete, die bis zum 26.12.2026 angenommen wurden, sind abgeholt (still, ohne Mitteilung) */
+const PARCELS_CLEARED_UNTIL = 1798320755000;
 function clearOldParcels(list) {
   for (const x of list) if (!x.pickedUp && (x.createdAt || 0) <= PARCELS_CLEARED_UNTIL) mutate('parcels', x.id, (y) => ({ ...y, pickedUp: true, pickedAt: y.pickedAt || Date.now() }));
 }
