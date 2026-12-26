@@ -2396,17 +2396,19 @@ button.pick-row { width: 100%; background: none; border: 0; font: inherit; color
 .rps-stakes .chip { min-height: 38px; font-size: 14px; }
 
 /* ─── Silvester (27.12.2026 – 1.1.2027): Feuerwerk-Ebene wie der Schnee + Countdown ─── */
-#fw { position: fixed; inset: 0; z-index: 40; pointer-events: none; overflow: hidden; contain: strict;
-  bottom: calc(max(14px, calc(var(--safe-b) + 4px)) + 70px);
+/* Feste Höhe (svh): ändert sich nicht, wenn beim Scrollen die Browserleiste ein- und ausfährt – sonst springt das Feuerwerk */
+#fw { position: fixed; top: 0; left: 0; right: 0; z-index: 40; pointer-events: none; overflow: hidden; contain: strict;
+  --fw-h: 100vh; height: calc(var(--fw-h) - max(14px, calc(var(--safe-b) + 4px)) - 70px);
   -webkit-mask-image: linear-gradient(#000 55%, transparent); mask-image: linear-gradient(#000 55%, transparent);
   transition: opacity .3s ease; }
+@supports (height: 100svh) { #fw { --fw-h: 100svh; } }
 #fw[hidden] { display: none; }
 #fw canvas { display: block; }
 html.sheet-open #fw { opacity: 0; }
-html.splashing #fw { z-index: 1001; bottom: 0; right: 0; -webkit-mask-image: none; mask-image: none; opacity: 1; } /* während der Startanimation darüber, wie der Schnee */
+html.splashing #fw { z-index: 1001; height: 100%; right: 0; -webkit-mask-image: none; mask-image: none; opacity: 1; } /* während der Startanimation darüber, wie der Schnee */
 @media (min-width: 700px) and (min-height: 500px) {
-  html:not(.phone-ua) #fw { bottom: 0; right: calc(76px + max(14px, calc(env(safe-area-inset-right, 0px) + 8px)) + 4px); }
-  html.splashing:not(.phone-ua) #fw { right: 0; }
+  html:not(.phone-ua) #fw { height: var(--fw-h); right: calc(76px + max(14px, calc(env(safe-area-inset-right, 0px) + 8px)) + 4px); }
+  html.splashing:not(.phone-ua) #fw { height: 100%; right: 0; }
 }
 .nye-card { text-align: center; padding: 16px 14px 14px; margin-bottom: 14px; position: relative; overflow: hidden;
   background: linear-gradient(135deg, color-mix(in srgb, #f5c451 16%, transparent), color-mix(in srgb, #8b5cf6 16%, transparent)); }
@@ -2641,6 +2643,7 @@ html.lite-glass .sheet-body .card, html.lite-glass .sheet-body .chip-glass, html
    ohne Maske bis ganz unten (hinter die Leiste): die weiche Ausblend-Maske kostet Chrome in jedem Bild einen
    zusätzlichen Durchgang über den ganzen Bildschirm. */
 html.lite-glass #snow { bottom: 0; right: 0; -webkit-mask-image: none; mask-image: none; }
+html.lite-glass:not(.splashing) #fw { height: var(--fw-h); right: 0; -webkit-mask-image: none; mask-image: none; } /* Feuerwerk ebenso */
 
 /* Chrome ohne flüssige Grafik (z. B. PC ohne Grafikbeschleunigung): Der fallende Schnee zwingt Chrome, in jedem Bild
    den ganzen Bildschirm neu zusammenzusetzen. Misst die App beim Start, dass das Gerät das nicht schafft,
